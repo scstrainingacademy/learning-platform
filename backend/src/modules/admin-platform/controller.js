@@ -1,6 +1,7 @@
 import nodemailer from 'nodemailer';
 import { ObjectId } from 'mongodb';
 import { initializeCatalog, nextCatalogId, recordAdminAction } from '../../data/persistent-store.js';
+import { uploadImage, validateImageFile } from '../../utils/cloudinary.js';
 import { getAuthenticatedUser } from '../auth/service.js';
 
 const COURSE_FIELDS = ['title', 'category', 'level', 'instructor', 'duration', 'lessons', 'price', 'oldPrice', 'image', 'color', 'status'];
@@ -496,10 +497,14 @@ export async function listPublicContent(_request, response, next) {
   try {
     const database = await initializeCatalog();
     const now = new Date();
+    const publishedNow = {
+      status: 'published',
+      $or: [{ publishAt: null }, { publishAt: { $lte: now } }],
+    };
     const [banners, announcements, faqs, promotions] = await Promise.all([
-      database.collection('banners').find({ status: 'published', $or: [{ publishAt: { $exists: false } }, { publishAt: { $lte: now } }] }).sort({ createdAt: -1 }).limit(10).toArray(),
-      database.collection('announcements').find({ status: 'published', $or: [{ publishAt: { $exists: false } }, { publishAt: { $lte: now } }] }).sort({ createdAt: -1 }).limit(20).toArray(),
-      database.collection('help_content').find({ type: 'faq', status: 'published', $or: [{ publishAt: { $exists: false } }, { publishAt: { $lte: now } }] }).sort({ createdAt: 1 }).limit(100).toArray(),
+      database.collection('banners').find(publishedNow).sort({ createdAt: -1 }).limit(10).toArray(),
+      database.collection('announcements').find(publishedNow).sort({ createdAt: -1 }).limit(20).toArray(),
+      database.collection('help_content').find({ type: 'faq', ...publishedNow }).sort({ createdAt: 1 }).limit(100).toArray(),
       database.collection('promotions').aggregate([
         { $match: { startsAt: { $lte: now }, endsAt: { $gte: now } } },
         { $lookup: { from: 'courses', localField: 'courseId', foreignField: 'id', as: 'course' } },
@@ -572,6 +577,16 @@ export async function listContent(request, response, next) {
   }
 }
 
+export async function uploadBannerImage(request, response, next) {
+  try {
+    validateImageFile(request.file, 5 * 1024 * 1024, 'Banner image');
+    const { url } = await uploadImage(request.file, 'skillpath/homepage-banners');
+    return response.json({ url });
+  } catch (error) {
+    return next(error);
+  }
+}
+
 export async function createContent(request, response, next) {
   try {
     const collectionName = String(request.params.type || '');
@@ -581,13 +596,18 @@ export async function createContent(request, response, next) {
     const body = String(request.body?.body || '').trim();
     if (!title || title.length > 180 || !body || body.length > 20000) return sendError(response, 400, 'Title and content are required and within the supported size.');
     const status = ['draft', 'published', 'archived'].includes(request.body?.status) ? request.body.status : 'draft';
+    const publishAt = parseDate(request.body?.publishAt, 'publishAt');
+    if (!publishAt) return sendError(response, 400, 'A publish date and time are required.');
+    const image = String(request.body?.image || '').trim();
+    if (collectionName === 'banners' && image && !isWebUrl(image)) return sendError(response, 400, 'image must be an HTTP or HTTPS URL.');
     const item = {
       title,
       body,
       type: collectionName === 'help' ? String(request.body?.kind || 'faq') : collectionName,
       status,
       link: String(request.body?.link || '').trim(),
-      publishAt: parseDate(request.body?.publishAt, 'publishAt'),
+      ...(collectionName === 'banners' && image ? { image } : {}),
+      publishAt,
       createdAt: new Date(),
       updatedAt: new Date(),
       createdBy: request.admin.email,
@@ -616,6 +636,11 @@ export async function updateContent(request, response, next) {
     if (request.body?.title !== undefined) changes.title = String(request.body.title).trim().slice(0, 180);
     if (request.body?.body !== undefined) changes.body = String(request.body.body).slice(0, 20000);
     if (request.body?.publishAt !== undefined) changes.publishAt = parseDate(request.body.publishAt, 'publishAt');
+    if (collectionName === 'banners' && request.body?.image !== undefined) {
+      const image = String(request.body.image || '').trim();
+      if (image && !isWebUrl(image)) return sendError(response, 400, 'image must be an HTTP or HTTPS URL.');
+      changes.image = image;
+    }
     changes.updatedAt = new Date();
     const database = await initializeCatalog();
     const result = await database.collection(collections[collectionName]).findOneAndUpdate({ _id }, { $set: changes }, { returnDocument: 'after' });

@@ -935,7 +935,7 @@ function ScsProfilePage({ adminLearnerId = '', adminToken = '', logoSrc = '/imag
   return (
     <div className="min-h-screen overflow-x-clip bg-[#FFFFFF] font-['DM_Sans',_sans-serif] text-[#17262b]">
       <style>{"@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=DM+Sans:wght@400;500;600;700&display=swap');"}</style>
-      <Navbar logoSrc={logoSrc} isHomePageOverride={isAdminPreview ? false : undefined} />
+      {!isAdminPreview && <Navbar logoSrc={logoSrc} />}
       {loading ? <ProfilePageSkeleton /> : (
       <main className="mx-auto max-w-[1240px] px-4 pb-20 pt-6 sm:px-7 lg:px-8 lg:pt-8">
         {loadError && <p className="mb-4 rounded-lg border border-[#e8b9b4] bg-[#fdf1ef] p-3 text-sm text-[#8f2d26]" role="alert">{loadError}</p>}

@@ -675,7 +675,7 @@ function LearnerPhoto({ learner, onError, className = '' }) {
   );
 }
 
-function AdminDashboardPage({ onLogout }) {
+function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
   const [courses, setCourses] = useState([]);
   const [mockInterviews, setMockInterviews] = useState([]);
   const [homepageCourseIds, setHomepageCourseIds] = useState([]);
@@ -702,7 +702,7 @@ function AdminDashboardPage({ onLogout }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [view, setView] = useState(getInitialAdminView);
+  const [view, setView] = useState(initialView || getInitialAdminView);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -1176,6 +1176,11 @@ function AdminDashboardPage({ onLogout }) {
     enrollmentLearnerRequest.current += 1;
     setSelectedEnrollmentLearner(null);
     setEnrollmentLearnerLoading(false);
+    if (pageContent) {
+      sessionStorage.setItem(ADMIN_VIEW_KEY, nextView);
+      window.location.assign('/');
+      return;
+    }
     setView(nextView);
     setSidebarOpen(false);
     window.scrollTo({ top: 0 });
@@ -1239,9 +1244,9 @@ function AdminDashboardPage({ onLogout }) {
       ...(showEnrollments ? ['enrollments'] : []),
       ...toolPanels.map(([id]) => `tools:${id}`),
     ];
-    if (!allowedViews.includes(view)) setView('overview');
-  }, [adminRole, showCatalog, showLearners, showEnrollments, toolPanels, view]);
-  const viewTitle = activeToolPanel
+    if (!pageContent && !allowedViews.includes(view)) setView('overview');
+  }, [adminRole, pageContent, showCatalog, showLearners, showEnrollments, toolPanels, view]);
+  const viewTitle = pageContent ? 'Learner profile' : activeToolPanel
     ? activeToolPanel[1]
     : { overview: 'Dashboard', courses: 'Courses', 'homepage-courses': 'Homepage courses', learners: 'Learners', enrollments: 'Enrollments' }[view];
   const formatCount = (value) => Number(value || 0).toLocaleString('en-IN');
@@ -1265,6 +1270,8 @@ function AdminDashboardPage({ onLogout }) {
     showEnrollments && { icon: ClipboardList, title: 'Review enrollments', text: 'Track and update learner progress', onClick: () => goTo('enrollments') },
     toolPanels.length > 0 && { icon: Activity, title: toolPanels[0][1], text: 'Open your platform tools', onClick: () => goTo(`tools:${toolPanels[0][0]}`) },
   ].filter(Boolean);
+
+  const MainContainer = pageContent ? 'div' : 'main';
 
   return (
     <div className="min-h-screen bg-white font-['DM_Sans',sans-serif] text-slate-800 antialiased">
@@ -1384,7 +1391,9 @@ function AdminDashboardPage({ onLogout }) {
 
         <div aria-hidden="true" className="h-[96px] shrink-0 max-[720px]:h-[78px]" />
 
-        <main aria-busy={loading} className={`w-full px-4 sm:px-6 lg:px-8 ${view === 'overview' ? 'space-y-4 py-4 lg:py-5' : view === 'courses' ? 'space-y-3 py-3 lg:py-4' : 'space-y-6 py-6 lg:py-8'}`}>
+        <MainContainer aria-busy={loading && !pageContent} className={`w-full px-4 sm:px-6 lg:px-8 ${view === 'overview' ? 'space-y-4 py-4 lg:py-5' : view === 'courses' ? 'space-y-3 py-3 lg:py-4' : 'space-y-6 py-6 lg:py-8'}`}>
+          {pageContent || (
+            <>
           {error && <Banner onDismiss={() => setError('')} tone="error">{error}</Banner>}
           {notice && <Banner onDismiss={() => setNotice('')} tone="success">{notice}</Banner>}
 
@@ -2075,8 +2084,10 @@ function AdminDashboardPage({ onLogout }) {
           )}
           </div>
           {loading && <AdminSectionSkeleton view={view} />}
+            </>
+          )}
 
-        </main>
+        </MainContainer>
       </div>
 
       {/* ------------------------- Course create / edit drawer ------------------------- */}
@@ -2503,7 +2514,8 @@ function AdminOperationsPage({ courses, learners, onRefresh, panel, onPanelChang
   const [promotions, setPromotions] = useState([]);
   const [contentType, setContentType] = useState('announcements');
   const [content, setContent] = useState([]);
-  const [contentForm, setContentForm] = useState({ title: '', body: '', link: '', status: 'draft', publishAt: '', kind: 'faq' });
+  const [contentForm, setContentForm] = useState({ title: '', body: '', image: '', status: 'draft', publishAt: '', kind: 'faq' });
+  const [bannerImageUploading, setBannerImageUploading] = useState(false);
   const [campaign, setCampaign] = useState({ subject: '', body: '' });
   const [tickets, setTickets] = useState([]);
   const [reviews, setReviews] = useState([]);
@@ -2819,8 +2831,31 @@ function AdminOperationsPage({ courses, learners, onRefresh, panel, onPanelChang
       await apiRequest(`/api/admin/platform/content/${contentType}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(contentForm),
       });
-      setContentForm({ title: '', body: '', link: '', status: 'draft', publishAt: '', kind: 'faq' });
+      setContentForm({ title: '', body: '', image: '', status: 'draft', publishAt: '', kind: 'faq' });
     }, 'Content item created.', loadContent);
+  }
+
+  async function uploadBannerImage(event) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+      setError('Banner image must be a JPEG, PNG, or WebP image smaller than 5 MB.');
+      return;
+    }
+
+    setBannerImageUploading(true);
+    setError('');
+    try {
+      const formData = new FormData();
+      formData.append('image', file);
+      const { url } = await apiRequest('/api/admin/platform/content-banner-image', { method: 'POST', body: formData });
+      setContentForm((current) => ({ ...current, image: url }));
+    } catch (uploadError) {
+      setError(uploadError.message);
+    } finally {
+      setBannerImageUploading(false);
+    }
   }
 
   async function sendCampaign(event) {
@@ -3356,10 +3391,18 @@ function AdminOperationsPage({ courses, learners, onRefresh, panel, onPanelChang
                   <Field label="Title" onChange={(title) => setContentForm({ ...contentForm, title })} required value={contentForm.title} />
                   {contentType === 'help' && <label className={labelClass}>Content type<select className={inputClass} onChange={(event) => setContentForm({ ...contentForm, kind: event.target.value })} value={contentForm.kind}><option value="faq">FAQ</option><option value="policy">Policy / help article</option></select></label>}
                   <label className={`${labelClass} sm:col-span-2`}>Message / content<textarea className={inputClass} onChange={(event) => setContentForm({ ...contentForm, body: event.target.value })} required rows="3" value={contentForm.body} /></label>
-                  {contentType === 'banners' && <Field label="Link (optional)" onChange={(link) => setContentForm({ ...contentForm, link })} placeholder="https://" value={contentForm.link} />}
+                  {contentType === 'banners' && <div className="sm:col-span-2">
+                    <label className={labelClass}>
+                      Banner image (optional)
+                      <input accept="image/jpeg,image/png,image/webp" className={inputClass} disabled={bannerImageUploading} onChange={uploadBannerImage} type="file" />
+                      <span className="text-xs font-normal text-slate-500">JPEG, PNG, or WebP · max 5 MB</span>
+                    </label>
+                    {bannerImageUploading && <p className="mt-2 text-xs text-slate-500">Uploading image…</p>}
+                    {contentForm.image && <img alt="Banner preview" className="mt-3 h-36 w-full rounded-lg border border-slate-200 bg-slate-100 object-cover" src={contentForm.image} />}
+                  </div>}
                   <label className={labelClass}>Status<select className={inputClass} onChange={(event) => setContentForm({ ...contentForm, status: event.target.value })} value={contentForm.status}><option value="draft">Draft</option><option value="published">Published</option></select></label>
-                  <Field label="Schedule publish (optional)" onChange={(publishAt) => setContentForm({ ...contentForm, publishAt })} type="datetime-local" value={contentForm.publishAt} />
-                  <div className="sm:col-span-2"><button className={buttonClass}>Save content</button></div>
+                  <Field label="Schedule publish" onChange={(publishAt) => setContentForm({ ...contentForm, publishAt })} required type="datetime-local" value={contentForm.publishAt} />
+                  <div className="sm:col-span-2"><button className={buttonClass} disabled={bannerImageUploading}>Save content</button></div>
                 </OperationsForm>
               </div>
             </Card>
@@ -3368,6 +3411,7 @@ function AdminOperationsPage({ courses, learners, onRefresh, panel, onPanelChang
               {content.map((item) => (
                 <article className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm" key={item.id}>
                   <div className="min-w-0 flex-1">
+                    {contentType === 'banners' && item.image && <img alt="" className="mb-3 h-28 w-full max-w-sm rounded-lg border border-slate-200 bg-slate-100 object-cover" loading="lazy" src={item.image} />}
                     <div className="flex flex-wrap items-center gap-2"><strong className="text-sm text-slate-900">{item.title}</strong><Badge tone={statusTone(item.status)}>{item.status}</Badge><span className="text-[11px] uppercase tracking-wide text-slate-400">{item.type}</span></div>
                     <p className="m-0 mt-1.5 max-w-2xl text-xs leading-5 text-slate-500">{item.body}</p>
                   </div>

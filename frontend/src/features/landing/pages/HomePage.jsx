@@ -1,9 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import {
-  ArrowRight, ArrowUpRight, Blocks, BriefcaseBusiness, Check, ChevronDown, ChevronLeft, ChevronRight, Code2, Heart,
-  MessageCircle, Palette, PhoneCall, Sparkles, Star, UserRoundCheck, Video, Zap,
+  ArrowRight, ArrowUpRight, Blocks, BriefcaseBusiness, Check, ChevronDown, Code2, Heart,
+  MessageCircle, Palette, PhoneCall, Star, UserRoundCheck, Video, X, Zap,
 } from 'lucide-react';
 import Navbar from '../components/Navbar.jsx';
 import Footer from '../components/Footer.jsx';
@@ -28,12 +29,6 @@ const courseOutcomes = [
     text: 'Apply your new skills, build your portfolio, and take confident next steps in your career.',
   },
 ];
-
-const hangingBannerSlideVariants = {
-  enter: (direction) => ({ x: direction > 0 ? 48 : -48, opacity: 0 }),
-  center: { x: 0, opacity: 1 },
-  exit: (direction) => ({ x: direction > 0 ? -48 : 48, opacity: 0 }),
-};
 
 const benefits = [
   {
@@ -220,17 +215,14 @@ function HomePage() {
   const [wishlistCourseIds, setWishlistCourseIds] = useState([]);
   const [cartError, setCartError] = useState('');
   const [publicContent, setPublicContent] = useState({ banners: [], announcements: [], promotions: [] });
-  const [activeHangingBannerIndex, setActiveHangingBannerIndex] = useState(0);
-  const [bannerSlideDirection, setBannerSlideDirection] = useState(1);
-  const [isHangingBannerHovered, setIsHangingBannerHovered] = useState(false);
-  const [isHangingBannerFocused, setIsHangingBannerFocused] = useState(false);
+  const [bannerQueue, setBannerQueue] = useState([]);
   const [featuredCoursesError, setFeaturedCoursesError] = useState('');
   const [featuredCourses, setFeaturedCourses] = useState([]);
   const partnerTrackRef = useRef(null);
-  const bannerTouchStartXRef = useRef(null);
+  const initializedBannerSignatureRef = useRef('');
   const shouldReduceMotion = useReducedMotion();
-  const hangingBannerItems = [
-    ...publicContent.banners.map((banner) => ({ ...banner, type: 'banner' })),
+  const hangingBannerItems = useMemo(() => [
+    ...publicContent.banners.map((banner) => ({ ...banner, id: `banner-${banner.id}`, type: 'banner' })),
     ...publicContent.promotions.map((promotion) => ({
       id: `promotion-${promotion.id}`,
       type: 'promotion',
@@ -238,17 +230,12 @@ function HomePage() {
       body: promotion.bannerText || promotion.courseTitle,
       link: `/learn/catalog-${promotion.courseId}`,
     })),
-  ];
-  const bannerItemCount = hangingBannerItems.length;
-  const activeHangingBanner = bannerItemCount > 0
-    ? hangingBannerItems[activeHangingBannerIndex % bannerItemCount]
-    : null;
-
-  const showHangingBanner = (direction) => {
-    if (bannerItemCount < 2) return;
-    setBannerSlideDirection(direction);
-    setActiveHangingBannerIndex((current) => (current + direction + bannerItemCount) % bannerItemCount);
-  };
+  ], [publicContent.banners, publicContent.promotions]);
+  const bannerSignature = hangingBannerItems.map((item) => item.id).join('|');
+  const activeHangingBanner = hangingBannerItems.find((item) => item.id === bannerQueue[0]) || null;
+  const dismissBanner = () => setBannerQueue((current) => current.slice(1));
+  const bannerRollEnter = { duration: shouldReduceMotion ? 0 : 1.1, delay: shouldReduceMotion ? 0 : 0.2, ease: [0.65, 0, 0.35, 1] };
+  const bannerRollExit = { duration: shouldReduceMotion ? 0 : 0.65, ease: [0.4, 0, 0.2, 1] };
 
   useEffect(() => {
     const updateCart = (cart) => setCartCourseIds(cart.map((item) => item.id));
@@ -277,21 +264,36 @@ function HomePage() {
   }, []);
 
   useEffect(() => {
-    setActiveHangingBannerIndex((current) => (bannerItemCount > 0 ? current % bannerItemCount : 0));
-  }, [bannerItemCount]);
+    if (!hangingBannerItems.length) {
+      setBannerQueue([]);
+      initializedBannerSignatureRef.current = '';
+      return;
+    }
+    if (initializedBannerSignatureRef.current === bannerSignature) return;
+    initializedBannerSignatureRef.current = bannerSignature;
+
+    const randomized = [...hangingBannerItems];
+    for (let index = randomized.length - 1; index > 0; index -= 1) {
+      const randomIndex = Math.floor(Math.random() * (index + 1));
+      [randomized[index], randomized[randomIndex]] = [randomized[randomIndex], randomized[index]];
+    }
+    setBannerQueue(randomized.map((item) => item.id));
+  }, [bannerSignature]);
 
   useEffect(() => {
-    if (shouldReduceMotion || isHangingBannerHovered || isHangingBannerFocused || bannerItemCount < 2) {
-      return undefined;
-    }
+    if (!activeHangingBanner) return undefined;
 
-    const timer = window.setInterval(() => {
-      setBannerSlideDirection(1);
-      setActiveHangingBannerIndex((current) => (current + 1) % bannerItemCount);
-    }, 5500);
-
-    return () => window.clearInterval(timer);
-  }, [activeHangingBannerIndex, bannerItemCount, isHangingBannerFocused, isHangingBannerHovered, shouldReduceMotion]);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') setBannerQueue((current) => current.slice(1));
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [Boolean(activeHangingBanner)]);
 
   useEffect(() => {
     let active = true;
@@ -371,100 +373,73 @@ function HomePage() {
   }, []);
 
   return (
-    <div className={`marketing-page ${homeTailwindStyles} ${bannerItemCount > 0 ? 'has-hanging-banners' : ''}`}>
+    <div className={`marketing-page ${homeTailwindStyles}`}>
       <Navbar />
+      {createPortal(
+        <AnimatePresence mode="wait">
+          {activeHangingBanner && (
+            <motion.div
+              animate={{ opacity: 1 }}
+              className="homepage-banner-popup-backdrop"
+              exit={{ opacity: 0, transition: { duration: shouldReduceMotion ? 0 : 0.25, delay: shouldReduceMotion ? 0 : 0.45 } }}
+              initial={{ opacity: 0 }}
+              key={activeHangingBanner.id}
+              onClick={dismissBanner}
+              transition={{ duration: shouldReduceMotion ? 0 : 0.2 }}
+            >
+              <section
+                aria-labelledby={`homepage-banner-title-${activeHangingBanner.id}`}
+                aria-modal="true"
+                className="homepage-banner-popup"
+                onClick={(event) => event.stopPropagation()}
+                role="dialog"
+              >
+                <button aria-label="Close banner" autoFocus className="homepage-banner-popup-close" onClick={dismissBanner} type="button">
+                  <X aria-hidden="true" size={16} />
+                </button>
+                <div aria-hidden="true" className="homepage-banner-rail" />
+                <motion.div
+                  animate={{ clipPath: 'inset(0% 0% 0% 0%)' }}
+                  className="homepage-banner-roll"
+                  exit={{ clipPath: 'inset(0% 0% 100% 0%)', transition: bannerRollExit }}
+                  initial={{ clipPath: shouldReduceMotion ? 'inset(0% 0% 0% 0%)' : 'inset(0% 0% 100% 0%)' }}
+                  transition={bannerRollEnter}
+                >
+                  <div className="homepage-banner-paper">
+                    <div aria-hidden="true" className="homepage-banner-poster-photo">
+                      <img alt="" src={activeHangingBanner.image || '/images/1.png'} />
+                      <svg className="homepage-banner-wave homepage-banner-wave--photo" preserveAspectRatio="none" viewBox="0 0 100 20">
+                        <path d="M0 0H100V9C72 20 36 -2 0 12Z" />
+                      </svg>
+                    </div>
+                    <section className="homepage-banner-poster-feature">
+                      <svg aria-hidden="true" className="homepage-banner-wave homepage-banner-wave--feature" preserveAspectRatio="none" viewBox="0 0 100 20">
+                        <path d="M0 20V10C28 22 58 -4 100 8V20Z" />
+                      </svg>
+                      <h2 id={`homepage-banner-title-${activeHangingBanner.id}`}>{activeHangingBanner.title}</h2>
+                      <p>{activeHangingBanner.body}</p>
+                    </section>
+                  </div>
+                  <motion.div
+                    animate={{ y: '0%' }}
+                    aria-hidden="true"
+                    className="homepage-banner-roll-travel"
+                    exit={{ y: '-100%', transition: bannerRollExit }}
+                    initial={{ y: shouldReduceMotion ? '0%' : '-100%' }}
+                    transition={bannerRollEnter}
+                  >
+                    <div className="homepage-banner-rail" />
+                  </motion.div>
+                </motion.div>
+              </section>
+            </motion.div>
+          )}
+        </AnimatePresence>,
+        document.body,
+      )}
 
       <main>
         <section className="landing-hero">
-          {activeHangingBanner && (
-            <aside
-              className="homepage-hanging-banners"
-              role="region"
-              aria-roledescription="carousel"
-              aria-label="Featured banners and promotions"
-              onPointerEnter={(event) => {
-                if (event.pointerType !== 'touch') setIsHangingBannerHovered(true);
-              }}
-              onPointerLeave={(event) => {
-                if (event.pointerType !== 'touch') setIsHangingBannerHovered(false);
-              }}
-              onFocusCapture={() => setIsHangingBannerFocused(true)}
-              onBlurCapture={(event) => {
-                if (!event.currentTarget.contains(event.relatedTarget)) setIsHangingBannerFocused(false);
-              }}
-              onTouchStart={(event) => {
-                bannerTouchStartXRef.current = event.touches[0]?.clientX ?? null;
-              }}
-              onTouchEnd={(event) => {
-                const startX = bannerTouchStartXRef.current;
-                const endX = event.changedTouches[0]?.clientX;
-                bannerTouchStartXRef.current = null;
-                if (startX === null || endX === undefined || Math.abs(endX - startX) < 40) return;
-                showHangingBanner(endX < startX ? 1 : -1);
-              }}
-            >
-              <article
-                className="homepage-hanging-banner"
-                aria-roledescription="slide"
-                aria-label={`Banner ${activeHangingBannerIndex + 1} of ${bannerItemCount}`}
-              >
-                <span className="homepage-banner-thread" aria-hidden="true" />
-                <div
-                  className="homepage-banner-sign"
-                >
-                  <div className="homepage-banner-content-viewport">
-                    <AnimatePresence initial={false} mode="sync" custom={bannerSlideDirection}>
-                      <motion.div
-                        key={activeHangingBanner.id}
-                        custom={bannerSlideDirection}
-                        variants={hangingBannerSlideVariants}
-                        initial={shouldReduceMotion ? false : 'enter'}
-                        animate="center"
-                        exit={shouldReduceMotion ? undefined : 'exit'}
-                        transition={{
-                          duration: shouldReduceMotion ? 0 : 0.55,
-                          ease: [0.22, 1, 0.36, 1],
-                        }}
-                        className="homepage-banner-slide"
-                      >
-                        <div>
-                          {activeHangingBanner.type === 'promotion' && <p className="homepage-banner-kicker">Limited-time promotion</p>}
-                          <h2>{activeHangingBanner.title}</h2>
-                          <p>{activeHangingBanner.body}</p>
-                        </div>
-                        {activeHangingBanner.link && (
-                          <a href={activeHangingBanner.link}>
-                            {activeHangingBanner.type === 'promotion' ? 'Explore course' : 'Learn more'}
-                          </a>
-                        )}
-                      </motion.div>
-                    </AnimatePresence>
-                  </div>
-                  {bannerItemCount > 1 && (
-                    <nav className="homepage-banner-controls" aria-label="Banner navigation">
-                      <button
-                        type="button"
-                        aria-label="Previous banner"
-                        onClick={() => showHangingBanner(-1)}
-                      >
-                        <ChevronLeft size={14} aria-hidden="true" />
-                      </button>
-                      <span aria-label={`Slide ${activeHangingBannerIndex + 1} of ${bannerItemCount}`}>
-                        {activeHangingBannerIndex + 1} / {bannerItemCount}
-                      </span>
-                      <button
-                        type="button"
-                        aria-label="Next banner"
-                        onClick={() => showHangingBanner(1)}
-                      >
-                        <ChevronRight size={14} aria-hidden="true" />
-                      </button>
-                    </nav>
-                  )}
-                </div>
-              </article>
-            </aside>
-          )}
           <video
             className="hero-background-video"
             src="/videos/hero.mp4"

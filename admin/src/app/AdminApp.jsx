@@ -22,7 +22,11 @@ function AdminApp() {
     return <AdminLoginPage onLogin={signIn} message={authMessage} />;
   }
   if (learnerProfileId) {
-    return <ScsProfilePage adminLearnerId={learnerProfileId} adminToken={getAdminToken()} logoSrc="/academy-logo-cropped.png" />;
+    return <AdminDashboardPage
+      initialView="learners"
+      onLogout={signOut}
+      pageContent={<ScsProfilePage adminLearnerId={learnerProfileId} adminToken={getAdminToken()} logoSrc="/academy-logo-cropped.png" />}
+    />;
   }
   return <AdminDashboardPage onLogout={signOut} />;
 }

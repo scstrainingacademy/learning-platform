@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import multer from 'multer';
 import { requireAdminRoles } from '../admin-auth/controller.js';
 import { getAuthenticatedUser } from '../auth/service.js';
 import {
@@ -11,13 +12,23 @@ import {
   listContent, listCourseSections, listCoupons, listPromotions, listPublicContent,
   listReviews, listReviewsPublic, listSettings, listSupportTickets,
   moderateReview, revokeEnrollment, saveSettings,
-  sendCampaign, transferEnrollment, updateContent, validateCoupon,
+  sendCampaign, transferEnrollment, updateContent, uploadBannerImage, validateCoupon,
   updateCoupon, updateCourseSection, updateLesson, updateSupportTicket, listLearnerProfile, listCourseContent,
 } from './controller.js';
 
 const adminRouter = Router();
 const publicRouter = Router();
 const supportRouter = Router();
+const bannerImageUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+  fileFilter: (_request, file, callback) => {
+    if (['image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype)) return callback(null, true);
+    const error = new Error('Banner image must be a JPEG, PNG, or WebP image.');
+    error.statusCode = 400;
+    return callback(error);
+  },
+});
 const contactSubmissionWindows = new Map();
 const CONTACT_WINDOW_MS = 15 * 60 * 1000;
 const CONTACT_MAX_SUBMISSIONS = 5;
@@ -86,6 +97,7 @@ adminRouter.delete('/promotions/:id', requireAdminRoles('owner', 'course_manager
 
 adminRouter.get('/settings', requireAdminRoles('owner'), listSettings);
 adminRouter.put('/settings', requireAdminRoles('owner'), saveSettings);
+adminRouter.post('/content-banner-image', requireAdminRoles('owner', 'course_manager', 'support'), bannerImageUpload.single('image'), uploadBannerImage);
 adminRouter.get('/content/:type', requireAdminRoles('owner', 'course_manager', 'support'), listContent);
 adminRouter.post('/content/:type', requireAdminRoles('owner', 'course_manager', 'support'), createContent);
 adminRouter.patch('/content/:type/:id', requireAdminRoles('owner', 'course_manager', 'support'), updateContent);
