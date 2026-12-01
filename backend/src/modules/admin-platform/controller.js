@@ -409,13 +409,24 @@ export async function createPromotion(request, response, next) {
     const courseId = Number(request.body?.courseId);
     const startsAt = parseDate(request.body?.startsAt, 'startsAt');
     const endsAt = parseDate(request.body?.endsAt, 'endsAt');
+    const image = String(request.body?.image || '').trim();
     if (!title || title.length > 120 || !Number.isSafeInteger(courseId) || !startsAt || !endsAt || startsAt >= endsAt) {
       return sendError(response, 400, 'Provide a title, course, and valid promotion start/end dates.');
     }
+    if (image && !isWebUrl(image)) return sendError(response, 400, 'image must be an HTTP or HTTPS URL.');
     const database = await initializeCatalog();
     const course = await getCourse(database, courseId);
     if (course.status !== 'published') return sendError(response, 400, 'Promotions can only be scheduled for published courses.');
-    const promotion = { title, courseId, courseTitle: course.title, startsAt, endsAt, bannerText: String(request.body?.bannerText || '').slice(0, 240), createdAt: new Date() };
+    const promotion = {
+      title,
+      courseId,
+      courseTitle: course.title,
+      startsAt,
+      endsAt,
+      bannerText: String(request.body?.bannerText || '').slice(0, 240),
+      ...(image ? { image } : {}),
+      createdAt: new Date(),
+    };
     const result = await database.collection('promotions').insertOne(promotion);
     await recordAdminAction(request, 'promotion.created', 'promotion', result.insertedId, { title });
     response.status(201).json({ id: String(result.insertedId), ...promotion });
@@ -451,10 +462,8 @@ export async function listSettings(_request, response, next) {
   try {
     const database = await initializeCatalog();
     const settings = await database.collection('platform_settings').findOne({ _id: 'main' });
-    const courses = await database.collection('courses').distinct('category');
     response.json({
-      settings: settings?.values || { platformName: 'SCS Academy', supportEmail: '', timezone: 'Asia/Kolkata', notifications: { email: false, announcements: true } },
-      categories: settings?.values?.categories || courses.filter(Boolean).sort(),
+      settings: { supportEmail: settings?.values?.supportEmail || '' },
       integrations: {
         razorpay: Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET),
         smtp: Boolean(process.env.SMTP_USER && process.env.SMTP_PASSWORD),
@@ -470,20 +479,15 @@ export async function saveSettings(request, response, next) {
   try {
     const values = request.body?.settings;
     if (!values || typeof values !== 'object' || Array.isArray(values)) return sendError(response, 400, 'settings must be an object.');
-    const allowed = ['platformName', 'supportEmail', 'timezone', 'notifications', 'categories'];
-    const settings = Object.fromEntries(allowed.filter((key) => values[key] !== undefined).map((key) => [key, values[key]]));
-    if (settings.platformName !== undefined && (typeof settings.platformName !== 'string' || settings.platformName.trim().length > 120)) return sendError(response, 400, 'platformName must be at most 120 characters.');
-    if (settings.supportEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(settings.supportEmail)) return sendError(response, 400, 'supportEmail must be a valid email address.');
-    if (settings.notifications && typeof settings.notifications !== 'object') return sendError(response, 400, 'notifications must be an object.');
-    if (settings.categories !== undefined && (!Array.isArray(settings.categories)
-      || settings.categories.length > 100
-      || settings.categories.some((category) => typeof category !== 'string' || !category.trim() || category.length > 80))) {
-      return sendError(response, 400, 'categories must be an array of up to 100 non-empty names.');
+    if (values.supportEmail !== undefined && (typeof values.supportEmail !== 'string'
+      || (values.supportEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.supportEmail.trim())))) {
+      return sendError(response, 400, 'supportEmail must be a valid email address.');
     }
+    const settings = { supportEmail: values.supportEmail?.trim() || '' };
     const database = await initializeCatalog();
     await database.collection('platform_settings').updateOne(
       { _id: 'main' },
-      { $set: { values: settings, updatedAt: new Date(), updatedBy: request.admin.email } },
+      { $set: { 'values.supportEmail': settings.supportEmail, updatedAt: new Date(), updatedBy: request.admin.email } },
       { upsert: true },
     );
     await recordAdminAction(request, 'settings.updated', 'settings', 'main', { keys: Object.keys(settings) });

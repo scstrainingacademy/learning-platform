@@ -1,6 +1,7 @@
 import {
-  completeAdminPasswordReset, createAdminUser, deleteAdminSession, getAdminSession, listAdminUsers, loginAdmin,
-  requestAdminEmailChange, requestAdminPasswordReset, updateAdminUser, verifyAdminEmailChange,
+  completeAdminPasswordReset, createAdminUser, deleteAdminProfilePhoto, deleteAdminSession, getAdminProfile,
+  getAdminSession, listAdminUsers, loginAdmin, requestAdminEmailChange, requestAdminPasswordReset,
+  updateAdminProfile, updateAdminUser, verifyAdminEmailChange,
 } from './service.js';
 
 function bearerToken(request) {
@@ -53,6 +54,30 @@ export async function verifyEmailChange(request, response, next) {
 export async function requestPasswordReset(request, response, next) {
   try {
     return response.json(await requestAdminPasswordReset(request.admin));
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function currentAdminProfile(request, response, next) {
+  try {
+    return response.json(await getAdminProfile(request.admin));
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function updateCurrentAdminProfile(request, response, next) {
+  try {
+    return response.json(await updateAdminProfile(request.admin, { name: request.body?.name, file: request.file }));
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function deleteCurrentAdminProfilePhoto(request, response, next) {
+  try {
+    return response.json(await deleteAdminProfilePhoto(request.admin));
   } catch (error) {
     return next(error);
   }

@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { sendEmail } from '../../utils/mail.js';
+import { deleteCloudinaryImage, uploadImage, validateImageFile } from '../../utils/cloudinary.js';
 import { connectDatabase } from '../auth/service.js';
 
 const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
@@ -245,6 +246,80 @@ function getAdminIdentity(admin) {
   if (admin.id) return { identityKey: `managed:${admin.id}`, adminUserId: admin.id };
   if (admin.sourceEmail) return { identityKey: `environment:${admin.sourceEmail}`, sourceEmail: admin.sourceEmail };
   throw makeError('This admin session cannot manage account security. Sign in again.', 401);
+}
+
+function getAdminProfileIdentity(admin) {
+  if (admin.id) return `managed:${admin.id}`;
+  if (admin.sourceEmail) return `environment:${admin.sourceEmail}`;
+  if (admin.email) return `legacy:${String(admin.email).trim().toLowerCase()}`;
+  throw makeError('This admin session cannot access a profile. Sign in again.', 401);
+}
+
+export async function getAdminProfile(admin) {
+  const identityKey = getAdminProfileIdentity(admin);
+  const database = await connectDatabase();
+  const profile = await database.collection('admin_profiles').findOne(
+    { identityKey },
+    { projection: { name: 1, photoUrl: 1 } },
+  );
+  return { name: profile?.name || '', photoUrl: profile?.photoUrl || '' };
+}
+
+export async function updateAdminProfile(admin, { name: rawName, file }) {
+  const name = String(rawName || '').trim();
+  if (!name || name.length > 80) throw makeError('Enter a name between 1 and 80 characters.', 400);
+  if (file) validateImageFile(file, 2 * 1024 * 1024, 'Profile photo');
+
+  const identityKey = getAdminProfileIdentity(admin);
+  const database = await connectDatabase();
+  const profiles = database.collection('admin_profiles');
+  const existing = await profiles.findOne({ identityKey });
+  const uploaded = file ? await uploadImage(file, 'skillpath/admin-profile-avatars') : null;
+  const changes = { name, updatedAt: new Date() };
+  if (uploaded) {
+    changes.photoUrl = uploaded.url;
+    changes.photoPublicId = uploaded.publicId;
+  }
+
+  try {
+    await profiles.updateOne(
+      { identityKey },
+      { $set: changes, $setOnInsert: { identityKey, createdAt: new Date() } },
+      { upsert: true },
+    );
+  } catch (error) {
+    if (uploaded) {
+      try {
+        await deleteCloudinaryImage(uploaded.publicId);
+      } catch (cleanupError) {
+        error.cleanupError = cleanupError;
+      }
+    }
+    throw error;
+  }
+
+  if (uploaded && existing?.photoPublicId) await deleteCloudinaryImage(existing.photoPublicId);
+  return getAdminProfile(admin);
+}
+
+export async function deleteAdminProfilePhoto(admin) {
+  const identityKey = getAdminProfileIdentity(admin);
+  const database = await connectDatabase();
+  const profiles = database.collection('admin_profiles');
+  const existing = await profiles.findOne({ identityKey });
+  if (existing?.photoPublicId) {
+    await profiles.updateOne(
+      { identityKey },
+      { $unset: { photoUrl: '', photoPublicId: '' }, $set: { updatedAt: new Date() } },
+    );
+    await deleteCloudinaryImage(existing.photoPublicId);
+  } else if (existing?.photoUrl) {
+    await profiles.updateOne(
+      { identityKey },
+      { $unset: { photoUrl: '' }, $set: { updatedAt: new Date() } },
+    );
+  }
+  return getAdminProfile(admin);
 }
 
 function normalizeAdminEmail(value) {

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowUpRight, BookOpen, Check, ChevronDown, ChevronFirst, ChevronLeft, ChevronRight, CircleAlert, ListFilter, LogOut,
+  ArrowUpRight, BookOpen, Camera, Check, ChevronDown, ChevronFirst, ChevronLeft, ChevronRight, CircleAlert, ListFilter, LogOut,
   GraduationCap, LayoutDashboard, Menu, Pencil, Plus, RefreshCw, Search, Trash2, X,
   Activity, BadgePercent, BookOpenCheck, ClipboardList, Download, Inbox, LibraryBig, Megaphone, MessageSquare, Shield, Ticket, Users, UsersRound, Wallet,
 } from 'lucide-react';
@@ -29,12 +29,13 @@ const panels = [
   ['learning', 'Course content', BookOpen],
   ['learners', 'Learners & Enrollments', Users],
   ['payments', 'Orders & Promotions', Wallet],
-  ['content', 'Content & campaigns', Megaphone],
+  ['content', 'Content & Campaigns', Megaphone],
   ['support', 'Support & reviews', MessageSquare],
   ['settings', 'Settings & admin access', Shield],
 ];
 
 const LEARNER_PAGE_SIZE = 10;
+const PROFILE_PHOTO_MAX_SIZE = 2 * 1024 * 1024;
 
 const rolePanels = {
   owner: panels.map(([id]) => id),
@@ -52,7 +53,8 @@ const roleLabels = {
 
 const ADMIN_VIEW_KEY = 'skillpath-admin-view';
 
-function ImageCropDialog({ file, error, uploading, onCancel, onApply }) {
+function ImageCropDialog({ file, error, uploading, onCancel, onApply, purpose = 'cover', maxOutputSize = 5 * 1024 * 1024 }) {
+  const isProfilePhoto = purpose === 'profile-photo';
   const imageRef = useRef(null);
   const cropStageRef = useRef(null);
   const [imageSource, setImageSource] = useState('');
@@ -117,21 +119,22 @@ function ImageCropDialog({ file, error, uploading, onCancel, onApply }) {
       const outputType = file.type === 'image/png' ? 'image/png' : file.type === 'image/webp' ? 'image/webp' : 'image/jpeg';
       const blob = await new Promise((resolve) => canvas.toBlob(resolve, outputType, 0.92));
       if (!blob) throw new Error('Cropped image could not be created.');
-      if (blob.size > 5 * 1024 * 1024) throw new Error('Cropped image must be smaller than 5 MB.');
+      if (blob.size > maxOutputSize) throw new Error(`Cropped image must be smaller than ${Math.floor(maxOutputSize / (1024 * 1024))} MB.`);
       const extension = blob.type === 'image/jpeg' ? 'jpg' : blob.type.split('/')[1] || 'png';
-      await onApply(new File([blob], `cover-crop.${extension}`, { type: blob.type }));
+      const filePrefix = isProfilePhoto ? 'profile-photo' : purpose === 'banner' ? 'banner-crop' : 'cover-crop';
+      await onApply(new File([blob], `${filePrefix}.${extension}`, { type: blob.type }));
     } catch (cropFailure) {
       setCropError(cropFailure.message);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950/60 p-4" role="dialog" aria-modal="true" aria-labelledby="image-crop-title">
+    <div className="fixed inset-0 z-[90] grid place-items-center bg-slate-950/60 p-4" role="dialog" aria-modal="true" aria-labelledby="image-crop-title">
       <section className="w-full max-w-3xl overflow-hidden rounded-xl bg-white shadow-2xl">
         <header className="flex items-start justify-between gap-4 border-b border-slate-200 px-5 py-4">
           <div>
-            <h2 className="m-0 text-base font-bold text-slate-900" id="image-crop-title">Crop and adjust cover</h2>
-            <p className="m-0 mt-1 text-xs text-slate-500">Drag or resize the selection freely. The preview will use this crop.</p>
+            <h2 className="m-0 text-base font-bold text-slate-900" id="image-crop-title">{isProfilePhoto ? 'Crop and adjust profile photo' : purpose === 'banner' ? 'Crop and adjust banner image' : 'Crop and adjust cover'}</h2>
+            <p className="m-0 mt-1 text-xs text-slate-500">Drag the selection to reposition it, or resize it freely before applying.</p>
           </div>
           <button className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" disabled={uploading} onClick={onCancel} type="button" aria-label="Cancel image crop"><X size={18} /></button>
         </header>
@@ -147,7 +150,7 @@ function ImageCropDialog({ file, error, uploading, onCancel, onApply }) {
             >
               <img
                 ref={imageRef}
-                alt="Select the area to use as the cover image"
+                alt={`Select the area to use as the ${isProfilePhoto ? 'profile photo' : purpose === 'banner' ? 'banner image' : 'cover image'}`}
                 className="block max-w-full"
                 height={imageDisplaySize.height || undefined}
                 onError={() => setCropError('This image could not be opened. Please choose another file.')}
@@ -162,7 +165,9 @@ function ImageCropDialog({ file, error, uploading, onCancel, onApply }) {
         {(cropError || error) && <p className="m-0 px-5 pt-3 text-sm text-red-700" role="alert">{cropError || error}</p>}
         <footer className="flex justify-end gap-3 border-t border-slate-200 px-5 py-4">
           <button className={softButtonClass} disabled={uploading} onClick={onCancel} type="button">Cancel</button>
-          <button className={buttonClass} disabled={uploading || !crop.width} onClick={applyCrop} type="button">{uploading ? 'Uploading…' : 'Crop and upload'}</button>
+          <button className={buttonClass} disabled={uploading || !crop.width} onClick={applyCrop} type="button">
+            {uploading ? 'Uploading…' : isProfilePhoto ? 'Apply crop' : 'Crop and upload'}
+          </button>
         </footer>
       </section>
     </div>
@@ -688,6 +693,15 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
   const [overview, setOverview] = useState({ courses: 0, learners: 0, enrollments: 0, revenue: 0, orders: 0, openSupportTickets: 0, recentActivity: [] });
   const [adminRole, setAdminRole] = useState('');
   const [adminEmail, setAdminEmail] = useState('');
+  const [adminProfileName, setAdminProfileName] = useState('');
+  const [adminProfilePhoto, setAdminProfilePhoto] = useState('');
+  const [profileEditorOpen, setProfileEditorOpen] = useState(false);
+  const [profileNameDraft, setProfileNameDraft] = useState('');
+  const [profilePhotoFile, setProfilePhotoFile] = useState(null);
+  const [profilePhotoPreview, setProfilePhotoPreview] = useState('');
+  const [profileError, setProfileError] = useState('');
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [profilePhotoDeleting, setProfilePhotoDeleting] = useState(false);
   const [learners, setLearners] = useState([]);
   const [learnerPage, setLearnerPage] = useState(1);
   const [learnerTotal, setLearnerTotal] = useState(0);
@@ -726,6 +740,18 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
   const learnerSearchInitialized = useRef(false);
   const enrollmentLearnerRequest = useRef(0);
   const handleLearnerPhotoError = useCallback((photoError) => setError(photoError.message), []);
+  const adminNameForDisplay = adminProfileName.trim() || adminEmail.split('@')[0] || 'Platform admin';
+  const adminInitials = adminNameForDisplay.split(/[\s._-]+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || 'AD';
+
+  useEffect(() => {
+    if (!profilePhotoFile) {
+      setProfilePhotoPreview('');
+      return undefined;
+    }
+    const previewUrl = URL.createObjectURL(profilePhotoFile);
+    setProfilePhotoPreview(previewUrl);
+    return () => URL.revokeObjectURL(previewUrl);
+  }, [profilePhotoFile]);
 
   const refresh = async () => {
     setLoading(true);
@@ -734,6 +760,9 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
       const { admin } = await apiRequest('/api/admin-auth/me');
       setAdminRole(admin.role);
       setAdminEmail(admin.email);
+      const profile = await apiRequest('/api/admin-auth/account/profile');
+      setAdminProfileName(profile.name || '');
+      setAdminProfilePhoto(profile.photoUrl || '');
       const canManageCatalog = ['owner', 'course_manager'].includes(admin.role);
       const canManageLearners = ['owner', 'course_manager', 'support'].includes(admin.role);
       const canViewEnrollments = ['owner', 'course_manager', 'support', 'finance'].includes(admin.role);
@@ -760,6 +789,51 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
       setError(requestError.message);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const openProfileEditor = () => {
+    setProfileNameDraft(adminProfileName);
+    setProfilePhotoFile(null);
+    setProfileError('');
+    setProfileEditorOpen(true);
+    setProfileOpen(false);
+  };
+
+  const saveAdminProfile = async (event) => {
+    event.preventDefault();
+    setProfileSaving(true);
+    setProfileError('');
+    try {
+      const formData = new FormData();
+      formData.append('name', profileNameDraft.trim());
+      if (profilePhotoFile) formData.append('avatar', profilePhotoFile);
+      const profile = await apiRequest('/api/admin-auth/account/profile', { method: 'PATCH', body: formData });
+      setAdminProfileName(profile.name || '');
+      setAdminProfilePhoto(profile.photoUrl || '');
+      setProfilePhotoFile(null);
+      setProfileEditorOpen(false);
+      setNotice('Profile updated successfully.');
+    } catch (requestError) {
+      setProfileError(requestError.message);
+    } finally {
+      setProfileSaving(false);
+    }
+  };
+
+  const removeAdminProfilePhoto = async () => {
+    setProfilePhotoDeleting(true);
+    setProfileError('');
+    try {
+      const profile = await apiRequest('/api/admin-auth/account/profile/photo', { method: 'DELETE' });
+      setAdminProfileName(profile.name || '');
+      setAdminProfilePhoto(profile.photoUrl || '');
+      setProfilePhotoFile(null);
+      setNotice('Profile photo deleted.');
+    } catch (requestError) {
+      setProfileError(requestError.message);
+    } finally {
+      setProfilePhotoDeleting(false);
     }
   };
 
@@ -823,17 +897,25 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
+    const reportCropError = target === 'admin-profile' ? setProfileError : setError;
+    const imageLabel = target === 'admin-profile' ? 'Profile photo' : 'Cover image';
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
-      setError('Cover image must be a JPEG, PNG, or WebP image smaller than 5 MB.');
+      reportCropError(`${imageLabel} must be a JPEG, PNG, or WebP image smaller than 5 MB.`);
       return;
     }
 
-    setError('');
+    reportCropError('');
     setImageCropRequest({ file, target });
   };
 
   const uploadCroppedImage = async (file) => {
     if (!imageCropRequest) return;
+    if (imageCropRequest.target === 'admin-profile') {
+      setProfilePhotoFile(file);
+      setProfileError('');
+      setImageCropRequest(null);
+      return;
+    }
     setImageUploading(true);
     setError('');
     try {
@@ -861,6 +943,7 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
 
   const handleCoverImageUpload = (event) => startImageCrop(event, 'course');
   const handleMockInterviewImageUpload = (event) => startImageCrop(event, 'mock-interview');
+  const handleProfilePhotoUpload = (event) => startImageCrop(event, 'admin-profile');
 
   const openNewMockInterview = () => {
     setEditingMockInterviewId(null);
@@ -1326,9 +1409,11 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
 
         <div className={`shrink-0 border-t border-slate-100 p-3 ${sidebarCollapsed ? 'lg:px-2' : ''}`}>
           <div className={`flex items-center rounded-xl bg-slate-50 p-2.5 transition-[gap] duration-300 ${sidebarCollapsed ? 'justify-center gap-1 lg:flex-col lg:gap-2 lg:px-1.5' : 'gap-3'}`}>
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-violet-100 text-xs font-bold text-violet-700">AD</span>
+            <span className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full bg-violet-100 text-xs font-bold text-violet-700">
+              {adminProfilePhoto ? <img alt="" className="h-full w-full object-cover" src={adminProfilePhoto} /> : adminInitials}
+            </span>
             <div className={`min-w-0 flex-1 overflow-hidden whitespace-nowrap leading-tight transition-[max-width,opacity] duration-200 ${sidebarCollapsed ? 'max-w-0 opacity-0 lg:hidden' : 'max-w-40 opacity-100'}`}>
-              <strong className="block truncate text-sm text-slate-800">Platform admin</strong>
+              <strong className="block truncate text-sm text-slate-800">{adminNameForDisplay}</strong>
               <small className="block truncate text-xs text-slate-500">{roleLabels[adminRole] || 'Administrator'}</small>
             </div>
             <button aria-label="Sign out" className="rounded-lg border-0 bg-transparent p-2 text-slate-400 transition hover:bg-white hover:text-rose-600" onClick={onLogout} title="Sign out" type="button"><LogOut size={16} /></button>
@@ -1364,20 +1449,24 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
                 <button
                   aria-expanded={profileOpen}
                   aria-label="Open admin account menu"
-                  className="grid size-10 place-items-center rounded-full border-2 border-white bg-[#7A1F2B] p-0 text-sm font-bold uppercase text-white shadow-[0_0_0_1px_#e1e5ec] transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500"
+                  className="grid size-10 place-items-center overflow-hidden rounded-full border-2 border-white bg-[#7A1F2B] p-0 text-sm font-bold uppercase text-white shadow-[0_0_0_1px_#e1e5ec] transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500"
                   onClick={() => setProfileOpen((open) => !open)}
                   type="button"
                 >
-                  {(adminEmail.split('@')[0] || 'AD').slice(0, 2).toUpperCase()}
+                  {adminProfilePhoto ? <img alt="" className="h-full w-full object-cover" src={adminProfilePhoto} /> : adminInitials}
                 </button>
                 {profileOpen && (
                   <>
                     <button aria-label="Close admin account menu" className="fixed inset-0 z-30 cursor-default border-0 bg-transparent" onClick={() => setProfileOpen(false)} type="button" />
                     <div className="absolute right-0 top-full z-40 mt-3 w-64 overflow-hidden rounded-xl border border-slate-200 bg-white p-2 shadow-[0_16px_40px_#10101b20]">
                       <div className="border-b border-slate-100 px-3 py-2.5">
-                        <strong className="block truncate text-sm text-slate-800">{adminEmail || 'Platform admin'}</strong>
+                        <strong className="block truncate text-sm text-slate-800">{adminNameForDisplay}</strong>
+                        <span className="mt-0.5 block truncate text-xs text-slate-500">{adminEmail}</span>
                         <span className="mt-0.5 block text-xs text-slate-500">{roleLabels[adminRole] || 'Administrator'}</span>
                       </div>
+                      <button className="mt-1 flex w-full items-center gap-2 rounded-lg border-0 bg-transparent px-3 py-2.5 text-left text-sm font-medium text-slate-700 transition hover:bg-slate-50" onClick={openProfileEditor} type="button">
+                        <Camera size={16} /> Profile
+                      </button>
                       <button className="mt-1 flex w-full items-center gap-2 rounded-lg border-0 bg-transparent px-3 py-2.5 text-left text-sm font-medium text-rose-600 transition hover:bg-rose-50" onClick={onLogout} type="button">
                         <LogOut size={16} /> Sign out
                       </button>
@@ -2348,9 +2437,15 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
       {imageCropRequest && (
         <ImageCropDialog
           file={imageCropRequest.file}
-          error={error}
-          uploading={imageUploading}
-          onCancel={() => { setImageCropRequest(null); setError(''); }}
+          error={imageCropRequest.target === 'admin-profile' ? profileError : error}
+          uploading={imageCropRequest.target === 'admin-profile' ? profileSaving : imageUploading}
+          purpose={imageCropRequest.target === 'admin-profile' ? 'profile-photo' : 'cover'}
+          maxOutputSize={imageCropRequest.target === 'admin-profile' ? PROFILE_PHOTO_MAX_SIZE : undefined}
+          onCancel={() => {
+            setImageCropRequest(null);
+            if (imageCropRequest.target === 'admin-profile') setProfileError('');
+            else setError('');
+          }}
           onApply={uploadCroppedImage}
         />
       )}
@@ -2468,6 +2563,60 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
           </section>
         </div>
       )}
+      {profileEditorOpen && (
+        <div className="fixed inset-0 z-[80] grid place-items-center p-4">
+          <button aria-label="Close profile editor" className="absolute inset-0 cursor-default border-0 bg-slate-950/45" disabled={profileSaving || profilePhotoDeleting} onClick={() => setProfileEditorOpen(false)} type="button" />
+          <section aria-labelledby="admin-profile-title" aria-modal="true" className="relative z-10 w-full max-w-lg rounded-2xl bg-white p-5 shadow-[0_24px_70px_#10101b40] sm:p-7" role="dialog">
+            <div className="mb-6 flex items-start justify-between gap-4">
+              <div>
+                <h2 className="m-0 text-xl font-bold text-slate-900" id="admin-profile-title">Admin profile</h2>
+                <p className="m-0 mt-1 text-sm text-slate-500">Update the name and photo shown in the admin dashboard.</p>
+              </div>
+              <button aria-label="Close profile editor" className="rounded-lg border-0 bg-transparent p-2 text-slate-500 hover:bg-slate-100" disabled={profileSaving || profilePhotoDeleting} onClick={() => setProfileEditorOpen(false)} type="button"><X size={18} /></button>
+            </div>
+            <form className="grid gap-5" onSubmit={saveAdminProfile}>
+              <div className="flex flex-wrap items-center gap-4">
+                <span className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-full bg-violet-100 text-lg font-bold text-violet-700">
+                  {profilePhotoPreview || adminProfilePhoto
+                    ? <img alt="Profile preview" className="h-full w-full object-cover" src={profilePhotoPreview || adminProfilePhoto} />
+                    : adminInitials}
+                </span>
+                <div className="grid justify-items-start gap-1.5">
+                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50">
+                    <Camera size={15} /> Choose photo
+                    <input
+                      accept="image/jpeg,image/png,image/webp"
+                      className="sr-only"
+                      disabled={profileSaving || profilePhotoDeleting}
+                      onChange={handleProfilePhotoUpload}
+                      type="file"
+                    />
+                  </label>
+                  <span className="text-xs text-slate-500">JPEG, PNG or WebP; source up to 5 MB, cropped image under 2 MB.</span>
+                </div>
+                {profilePhotoFile ? (
+                  <button className="text-sm font-semibold text-slate-500 underline decoration-slate-300 underline-offset-2" onClick={() => setProfilePhotoFile(null)} type="button">Clear selection</button>
+                ) : adminProfilePhoto ? (
+                  <button className="text-sm font-semibold text-rose-600 underline decoration-rose-200 underline-offset-2 disabled:opacity-50" disabled={profileSaving || profilePhotoDeleting} onClick={removeAdminProfilePhoto} type="button">
+                    {profilePhotoDeleting ? 'Deleting…' : 'Delete photo'}
+                  </button>
+                ) : null}
+              </div>
+              <label className={labelClass}>
+                <span>Name<span className="text-rose-500"> *</span></span>
+                <input autoComplete="name" className={inputClass} maxLength={80} onChange={(event) => setProfileNameDraft(event.target.value)} required value={profileNameDraft} />
+              </label>
+              {profileError && <p className="m-0 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700" role="alert">{profileError}</p>}
+              <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
+                <button className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50" disabled={profileSaving || profilePhotoDeleting} onClick={() => setProfileEditorOpen(false)} type="button">Cancel</button>
+                <button className="rounded-lg border-0 bg-violet-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-violet-800 disabled:opacity-50" disabled={profileSaving || profilePhotoDeleting} type="submit">
+                  {profileSaving ? 'Saving…' : 'Save profile'}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
     </div>
   );
 }
@@ -2510,22 +2659,24 @@ function AdminOperationsPage({ courses, learners, onRefresh, panel, onPanelChang
   const [orderSearch, setOrderSearch] = useState('');
   const [couponForm, setCouponForm] = useState({ code: '', discountType: 'percent', value: 10, startsAt: '', endsAt: '' });
   const [coupons, setCoupons] = useState([]);
-  const [promotionForm, setPromotionForm] = useState({ title: '', courseId: '', startsAt: '', endsAt: '', bannerText: '' });
+  const [promotionForm, setPromotionForm] = useState({ title: '', courseId: '', startsAt: '', endsAt: '', bannerText: '', image: '' });
   const [promotions, setPromotions] = useState([]);
   const [contentType, setContentType] = useState('announcements');
   const [content, setContent] = useState([]);
   const [contentForm, setContentForm] = useState({ title: '', body: '', image: '', status: 'draft', publishAt: '', kind: 'faq' });
   const [bannerImageUploading, setBannerImageUploading] = useState(false);
+  const [bannerImageCropRequest, setBannerImageCropRequest] = useState(null);
   const [campaign, setCampaign] = useState({ subject: '', body: '' });
   const [tickets, setTickets] = useState([]);
   const [reviews, setReviews] = useState([]);
-  const [settings, setSettings] = useState({ platformName: '', supportEmail: '', timezone: 'Asia/Kolkata', categories: [], notifications: { email: false, announcements: true } });
+  const [settings, setSettings] = useState({ supportEmail: '', integrations: {} });
   const [settingsCategory, setSettingsCategory] = useState('');
   const [admins, setAdmins] = useState([]);
   const [adminForm, setAdminForm] = useState({ email: '', password: '', role: 'course_manager' });
   const [accountEmail, setAccountEmail] = useState('');
   const [newAccountEmail, setNewAccountEmail] = useState('');
-  const [emailOtp, setEmailOtp] = useState('');
+  const [emailOtpDigits, setEmailOtpDigits] = useState(() => Array(6).fill(''));
+  const emailOtpInputRefs = useRef([]);
   const [emailOtpRequested, setEmailOtpRequested] = useState(false);
 
   const visibleLearners = useMemo(() => learnerResults || learners, [learnerResults, learners]);
@@ -2686,7 +2837,7 @@ function AdminOperationsPage({ courses, learners, onRefresh, panel, onPanelChang
   async function loadSettings() {
     try {
       const data = await apiRequest('/api/admin/platform/settings');
-      setSettings({ ...data.settings, categories: data.categories, integrations: data.integrations });
+      setSettings({ supportEmail: data.settings?.supportEmail || '', integrations: data.integrations || {} });
     } catch (requestError) { if (requestError.status !== 403) setError(requestError.message); }
   }
   async function loadAdmins() {
@@ -2821,7 +2972,7 @@ function AdminOperationsPage({ courses, learners, onRefresh, panel, onPanelChang
           endsAt: dateInputBoundaryToIso(promotionForm.endsAt, true),
         }),
       });
-      setPromotionForm({ title: '', courseId: '', startsAt: '', endsAt: '', bannerText: '' });
+      setPromotionForm({ title: '', courseId: '', startsAt: '', endsAt: '', bannerText: '', image: '' });
     }, 'Promotion scheduled.', loadPromotions);
   }
 
@@ -2835,7 +2986,7 @@ function AdminOperationsPage({ courses, learners, onRefresh, panel, onPanelChang
     }, 'Content item created.', loadContent);
   }
 
-  async function uploadBannerImage(event) {
+  function startBannerImageCrop(event, target) {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
@@ -2844,13 +2995,24 @@ function AdminOperationsPage({ courses, learners, onRefresh, panel, onPanelChang
       return;
     }
 
+    setError('');
+    setBannerImageCropRequest({ file, target });
+  }
+
+  async function uploadBannerImage(file) {
+    if (!bannerImageCropRequest) return;
     setBannerImageUploading(true);
     setError('');
     try {
       const formData = new FormData();
       formData.append('image', file);
       const { url } = await apiRequest('/api/admin/platform/content-banner-image', { method: 'POST', body: formData });
-      setContentForm((current) => ({ ...current, image: url }));
+      if (bannerImageCropRequest.target === 'promotion') {
+        setPromotionForm((current) => ({ ...current, image: url }));
+      } else {
+        setContentForm((current) => ({ ...current, image: url }));
+      }
+      setBannerImageCropRequest(null);
     } catch (uploadError) {
       setError(uploadError.message);
     } finally {
@@ -2860,16 +3022,17 @@ function AdminOperationsPage({ courses, learners, onRefresh, panel, onPanelChang
 
   async function sendCampaign(event) {
     event.preventDefault();
-    await perform(() => apiRequest('/api/admin/platform/campaigns/send', {
+    const result = await perform(() => apiRequest('/api/admin/platform/campaigns/send', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(campaign),
     }), 'Campaign processed.');
+    if (result) setCampaign({ subject: '', body: '' });
   }
 
   async function saveSettings(event) {
     event.preventDefault();
     await perform(() => apiRequest('/api/admin/platform/settings', {
       method: 'PUT', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ settings: { ...settings, categories: settings.categories } }),
+      body: JSON.stringify({ settings: { supportEmail: settings.supportEmail } }),
     }), 'Platform settings saved.', loadSettings);
   }
 
@@ -2882,8 +3045,25 @@ function AdminOperationsPage({ courses, learners, onRefresh, panel, onPanelChang
     }), 'Verification code sent.');
     if (result) {
       setEmailOtpRequested(true);
-      setEmailOtp('');
+      setEmailOtpDigits(Array(6).fill(''));
     }
+  }
+
+  function updateEmailOtpDigit(index, value) {
+    const digits = String(value).replace(/\D/g, '').slice(0, 6 - index);
+    if (!digits) {
+      setEmailOtpDigits((current) => current.map((digit, position) => (position === index ? '' : digit)));
+      return;
+    }
+
+    setEmailOtpDigits((current) => {
+      const next = [...current];
+      digits.split('').forEach((digit, offset) => {
+        next[index + offset] = digit;
+      });
+      return next;
+    });
+    emailOtpInputRefs.current[Math.min(index + digits.length, 5)]?.focus();
   }
 
   async function verifyEmailOtp(event) {
@@ -2891,12 +3071,12 @@ function AdminOperationsPage({ courses, learners, onRefresh, panel, onPanelChang
     const result = await perform(() => apiRequest('/api/admin-auth/account/email/verify', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: newAccountEmail, otp: emailOtp }),
+      body: JSON.stringify({ email: newAccountEmail, otp: emailOtpDigits.join('') }),
     }), 'Admin email updated.');
     if (result) {
       setAccountEmail(result.email);
       setNewAccountEmail(result.email);
-      setEmailOtp('');
+      setEmailOtpDigits(Array(6).fill(''));
       setEmailOtpRequested(false);
       await onRefresh();
     }
@@ -3331,8 +3511,21 @@ function AdminOperationsPage({ courses, learners, onRefresh, panel, onPanelChang
                 <label className={labelClass}>Course<select className={`${inputClass} !rounded-none`} onChange={(event) => setPromotionForm({ ...promotionForm, courseId: event.target.value })} required value={promotionForm.courseId}><option value="">Select course</option>{courses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select></label>
                 <Field className="!rounded-none" label="Starts" onChange={(startsAt) => setPromotionForm({ ...promotionForm, startsAt })} required type="date" value={promotionForm.startsAt} />
                 <Field className="!rounded-none" label="Ends" onChange={(endsAt) => setPromotionForm({ ...promotionForm, endsAt })} required type="date" value={promotionForm.endsAt} />
+                <div className="sm:col-span-2">
+                  <label className={labelClass}>
+                    Banner image (optional)
+                    <input accept="image/jpeg,image/png,image/webp" className={inputClass} disabled={bannerImageUploading || Boolean(bannerImageCropRequest)} onChange={(event) => startBannerImageCrop(event, 'promotion')} type="file" />
+                    <span className="text-xs font-normal text-slate-500">JPEG, PNG, or WebP · max 5 MB · crop before uploading</span>
+                  </label>
+                  {promotionForm.image && (
+                    <div className="mt-3 flex flex-wrap items-start gap-3">
+                      <img alt="Promotion banner preview" className="h-28 w-full max-w-sm border border-slate-200 bg-slate-100 object-cover" src={promotionForm.image} />
+                      <button className={linkClass} onClick={() => setPromotionForm((current) => ({ ...current, image: '' }))} type="button">Remove image</button>
+                    </div>
+                  )}
+                </div>
                 <div className="sm:col-span-2"><Field className="!rounded-none" label="Banner text" onChange={(bannerText) => setPromotionForm({ ...promotionForm, bannerText })} value={promotionForm.bannerText} /></div>
-                <div className="sm:col-span-2"><button className={`${buttonClass} !rounded-none w-full sm:w-auto`} disabled={busy}>Schedule promotion</button></div>
+                <div className="sm:col-span-2"><button className={`${buttonClass} !rounded-none w-full sm:w-auto`} disabled={busy || bannerImageUploading || Boolean(bannerImageCropRequest)}>Schedule promotion</button></div>
               </OperationsForm>
             </Card>
           </div>
@@ -3344,7 +3537,7 @@ function AdminOperationsPage({ courses, learners, onRefresh, panel, onPanelChang
 
           {['owner', 'course_manager'].includes(role) && (
             <DataTable className="!rounded-none" headers={['Promotion', 'Course', 'Starts', 'Ends', 'Action']} title="Scheduled promotions">
-              {promotions.map((promo) => <tr key={promo.id}><Cell>{promo.title}<div className="text-xs text-slate-400">{promo.bannerText}</div></Cell><Cell>{promo.courseTitle}</Cell><Cell>{new Date(promo.startsAt).toLocaleString()}</Cell><Cell>{new Date(promo.endsAt).toLocaleString()}</Cell><Cell><button className={dangerLinkClass} onClick={() => perform(() => apiRequest(`/api/admin/platform/promotions/${promo.id}`, { method: 'DELETE' }), 'Promotion removed.', loadPromotions)} type="button">Remove</button></Cell></tr>)}
+              {promotions.map((promo) => <tr key={promo.id}><Cell>{promo.image && <img alt="" className="mb-2 h-12 w-20 object-cover" src={promo.image} />}<strong>{promo.title}</strong><div className="text-xs text-slate-400">{promo.bannerText}</div></Cell><Cell>{promo.courseTitle}</Cell><Cell>{new Date(promo.startsAt).toLocaleString()}</Cell><Cell>{new Date(promo.endsAt).toLocaleString()}</Cell><Cell><button className={dangerLinkClass} onClick={() => perform(() => apiRequest(`/api/admin/platform/promotions/${promo.id}`, { method: 'DELETE' }), 'Promotion removed.', loadPromotions)} type="button">Remove</button></Cell></tr>)}
               {!promotions.length && <EmptyRow cols={5}>No promotions scheduled.</EmptyRow>}
             </DataTable>
           )}
@@ -3379,12 +3572,12 @@ function AdminOperationsPage({ courses, learners, onRefresh, panel, onPanelChang
 
       {/* ------------------------------ Content & campaigns ------------------------------ */}
       {panel === 'content' && (
-        <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="admin-content-campaigns grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
           <div className="space-y-6">
-            <Card description="Pick a content type, then add or manage items" title="Content library">
+            <Card description="Pick a content type, then add or manage items" title="Content library" sharpCorners>
               <div className="space-y-5">
                 <div className="flex flex-wrap items-end gap-2">
-                  <label className={`${labelClass} min-w-48`}>Manage<select className={inputClass} onChange={(event) => setContentType(event.target.value)} value={contentType}><option value="announcements">Announcements</option><option value="banners">Homepage banners</option><option value="help">FAQs &amp; policies</option><option value="templates">Email templates</option></select></label>
+                  <label className={`${labelClass} min-w-48`}>Manage<select className={inputClass} onChange={(event) => setContentType(event.target.value)} value={contentType}><option value="announcements">Announcements</option><option value="banners">Homepage banners</option><option value="help">FAQs &amp; policies</option></select></label>
                   <button className={softButtonClass} onClick={loadContent} type="button"><RefreshCw size={14} />Reload</button>
                 </div>
                 <OperationsForm onSubmit={createContent}>
@@ -3394,15 +3587,15 @@ function AdminOperationsPage({ courses, learners, onRefresh, panel, onPanelChang
                   {contentType === 'banners' && <div className="sm:col-span-2">
                     <label className={labelClass}>
                       Banner image (optional)
-                      <input accept="image/jpeg,image/png,image/webp" className={inputClass} disabled={bannerImageUploading} onChange={uploadBannerImage} type="file" />
-                      <span className="text-xs font-normal text-slate-500">JPEG, PNG, or WebP · max 5 MB</span>
+                      <input accept="image/jpeg,image/png,image/webp" className={inputClass} disabled={bannerImageUploading || Boolean(bannerImageCropRequest)} onChange={(event) => startBannerImageCrop(event, 'content')} type="file" />
+                      <span className="text-xs font-normal text-slate-500">JPEG, PNG, or WebP · max 5 MB · crop before uploading</span>
                     </label>
                     {bannerImageUploading && <p className="mt-2 text-xs text-slate-500">Uploading image…</p>}
                     {contentForm.image && <img alt="Banner preview" className="mt-3 h-36 w-full rounded-lg border border-slate-200 bg-slate-100 object-cover" src={contentForm.image} />}
                   </div>}
                   <label className={labelClass}>Status<select className={inputClass} onChange={(event) => setContentForm({ ...contentForm, status: event.target.value })} value={contentForm.status}><option value="draft">Draft</option><option value="published">Published</option></select></label>
                   <Field label="Schedule publish" onChange={(publishAt) => setContentForm({ ...contentForm, publishAt })} required type="datetime-local" value={contentForm.publishAt} />
-                  <div className="sm:col-span-2"><button className={buttonClass} disabled={bannerImageUploading}>Save content</button></div>
+                  <div className="sm:col-span-2"><button className={buttonClass} disabled={bannerImageUploading || Boolean(bannerImageCropRequest)}>Save content</button></div>
                 </OperationsForm>
               </div>
             </Card>
@@ -3426,11 +3619,10 @@ function AdminOperationsPage({ courses, learners, onRefresh, panel, onPanelChang
           </div>
 
           {['owner', 'support'].includes(role) && (
-            <Card description="Send an email to opted-in learners" icon={Megaphone} title="Email campaign">
+            <Card description="Send an email to opted-in learners" icon={Megaphone} title="Email campaign" sharpCorners>
               <OperationsForm onSubmit={sendCampaign}>
                 <div className="sm:col-span-2"><Field label="Subject" onChange={(subject) => setCampaign({ ...campaign, subject })} required value={campaign.subject} /></div>
                 <label className={`${labelClass} sm:col-span-2`}>Plain text email<textarea className={inputClass} onChange={(event) => setCampaign({ ...campaign, body: event.target.value })} required rows="6" value={campaign.body} /></label>
-                <p className="m-0 rounded-lg bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-500 sm:col-span-2">Requires SMTP configuration. Sends to active, opted-in email accounts only; delivery counts are recorded.</p>
                 <div className="sm:col-span-2"><button className={`${buttonClass} w-full`} disabled={busy}>Send campaign</button></div>
               </OperationsForm>
             </Card>
@@ -3497,15 +3689,11 @@ function AdminOperationsPage({ courses, learners, onRefresh, panel, onPanelChang
 
       {/* ----------------------------- Settings & admin access ----------------------------- */}
       {panel === 'settings' && (
-        <div className="grid items-start gap-6 xl:grid-cols-2">
+        <div className="admin-settings-access grid items-stretch gap-4 xl:grid-cols-2">
           {role === 'owner' && (
             <Card description="General configuration and integration status" icon={Shield} title="Platform settings &amp; integrations">
               <form className="space-y-4" onSubmit={saveSettings}>
-                <Field label="Platform name" onChange={(platformName) => setSettings({ ...settings, platformName })} value={settings.platformName || ''} />
                 <Field label="Support email" onChange={(supportEmail) => setSettings({ ...settings, supportEmail })} type="email" value={settings.supportEmail || ''} />
-                <Field label="Timezone" onChange={(timezone) => setSettings({ ...settings, timezone })} value={settings.timezone || ''} />
-                <label className={labelClass}>Course categories (comma separated)<input className={inputClass} onChange={(event) => setSettings({ ...settings, categories: event.target.value.split(',').map((item) => item.trim()).filter(Boolean) })} value={(settings.categories || []).join(', ')} /></label>
-                <label className="flex items-center gap-2.5 text-sm text-slate-700"><input checked={settings.notifications?.announcements ?? true} className="h-4 w-4 rounded border-slate-300 accent-violet-600" onChange={(event) => setSettings({ ...settings, notifications: { ...settings.notifications, announcements: event.target.checked } })} type="checkbox" />Enable learner announcements</label>
                 <button className={buttonClass}>Save settings</button>
                 <div className="border-t border-slate-100 pt-4">
                   <strong className="text-sm text-slate-900">Integration readiness</strong>
@@ -3517,8 +3705,8 @@ function AdminOperationsPage({ courses, learners, onRefresh, panel, onPanelChang
           )}
 
           <Card description="Manage the email and password used to sign in" icon={Shield} title="Admin sign-in &amp; security">
-            <div className="space-y-5">
-              <section className="space-y-3">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <section className="space-y-3 border-b border-slate-100 pb-4 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-4">
                 <div>
                   <strong className="text-sm text-slate-900">Current email</strong>
                   <p className="m-0 mt-1 break-all text-sm text-slate-600">{accountEmail}</p>
@@ -3526,14 +3714,36 @@ function AdminOperationsPage({ courses, learners, onRefresh, panel, onPanelChang
                 <form className="space-y-3" onSubmit={emailOtpRequested ? verifyEmailOtp : requestEmailOtp}>
                   <Field label="New email" onChange={setNewAccountEmail} required type="email" value={newAccountEmail} />
                   {emailOtpRequested && (
-                    <Field
-                      label="Six-digit verification code"
-                      maxLength="6"
-                      onChange={setEmailOtp}
-                      required
-                      value={emailOtp}
-                      inputMode="numeric"
-                    />
+                    <label className={labelClass}>
+                      <span>Six-digit verification code <span className="text-rose-500">*</span></span>
+                      <span className="flex items-center gap-1.5" role="group" aria-label="Six-digit verification code">
+                        {emailOtpDigits.map((digit, index) => (
+                          <input
+                            key={index}
+                            ref={(element) => { emailOtpInputRefs.current[index] = element; }}
+                            aria-label={`Verification digit ${index + 1} of 6`}
+                            autoComplete={index === 0 ? 'one-time-code' : 'off'}
+                            className="admin-otp-digit h-10 w-9 rounded-md border border-slate-300 bg-white text-center text-base font-semibold text-slate-900 shadow-sm outline-none transition focus:border-violet-500 focus:ring-4 focus:ring-violet-500/10"
+                            inputMode="numeric"
+                            maxLength="1"
+                            onChange={(event) => updateEmailOtpDigit(index, event.target.value)}
+                            onKeyDown={(event) => {
+                              if (event.key === 'ArrowLeft' && index > 0) emailOtpInputRefs.current[index - 1]?.focus();
+                              if (event.key === 'ArrowRight' && index < 5) emailOtpInputRefs.current[index + 1]?.focus();
+                              if (event.key === 'Backspace' && !digit && index > 0) emailOtpInputRefs.current[index - 1]?.focus();
+                            }}
+                            onPaste={(event) => {
+                              event.preventDefault();
+                              updateEmailOtpDigit(index, event.clipboardData.getData('text'));
+                            }}
+                            pattern="[0-9]"
+                            required
+                            type="text"
+                            value={digit}
+                          />
+                        ))}
+                      </span>
+                    </label>
                   )}
                   <button className={buttonClass} disabled={busy} type="submit">
                     {emailOtpRequested ? 'Verify code and change email' : 'Send verification code'}
@@ -3541,17 +3751,17 @@ function AdminOperationsPage({ courses, learners, onRefresh, panel, onPanelChang
                   {emailOtpRequested && <button className={linkClass} disabled={busy} onClick={requestEmailOtp} type="button">Send a new code</button>}
                 </form>
               </section>
-              <section className="border-t border-slate-100 pt-4">
+              <section className="space-y-3">
                 <strong className="text-sm text-slate-900">Change password</strong>
-                <p className="m-0 mb-3 mt-1 text-xs leading-5 text-slate-500">We’ll send a one-time password reset link to your current email. The link expires after 30 minutes.</p>
+                <p className="m-0 text-xs leading-5 text-slate-500">We’ll send a one-time password reset link to your current email. The link expires after 30 minutes.</p>
                 <button className={softButtonClass} disabled={busy || !accountEmail} onClick={sendPasswordResetLink} type="button">Email password reset link</button>
               </section>
             </div>
           </Card>
 
           {role === 'owner' && (
-            <Card description="Create admins and control what they can access" icon={Users} title="Admin accounts &amp; roles">
-              <div className="space-y-5">
+            <Card className="xl:col-span-2" description="Create admins and control what they can access" icon={Users} title="Admin accounts &amp; roles">
+              <div className="space-y-4">
                 <OperationsForm onSubmit={createAdmin}>
                   <Field label="Admin email" onChange={(email) => setAdminForm({ ...adminForm, email })} required type="email" value={adminForm.email} />
                   <Field label="Initial password (12+ characters)" minLength="12" onChange={(password) => setAdminForm({ ...adminForm, password })} required type="password" value={adminForm.password} />
@@ -3569,11 +3779,23 @@ function AdminOperationsPage({ courses, learners, onRefresh, panel, onPanelChang
                     </tr>
                   ))}
                 </DataTable>
-                <p className="m-0 rounded-lg bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-500">Roles: owner manages settings and admins; course manager manages catalog and enrollments; support manages learner access, tickets and reviews; finance manages reports, orders, refunds and coupons.</p>
               </div>
             </Card>
           )}
         </div>
+      )}
+      {bannerImageCropRequest && (
+        <ImageCropDialog
+          file={bannerImageCropRequest.file}
+          error={error}
+          uploading={bannerImageUploading}
+          purpose="banner"
+          onCancel={() => {
+            setBannerImageCropRequest(null);
+            setError('');
+          }}
+          onApply={uploadBannerImage}
+        />
       )}
         </>
       )}

@@ -3,8 +3,9 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import {
-  ArrowRight, ArrowUpRight, Blocks, BriefcaseBusiness, Check, ChevronDown, Code2, Heart,
-  MessageCircle, Palette, PhoneCall, Star, UserRoundCheck, Video, X, Zap,
+  ArrowRight, ArrowUpRight, BadgeCheck, Building2, Check, ChevronDown, CircleCheck, CircleX,
+  Code2, GraduationCap, Heart, MessageCircle, Monitor, PhoneCall, Rocket, Star,
+  TriangleAlert, UserRound, Video, X,
 } from 'lucide-react';
 import Navbar from '../components/Navbar.jsx';
 import Footer from '../components/Footer.jsx';
@@ -12,54 +13,174 @@ import { addToCart, getCart, subscribeToCart } from '../../../services/cart.js';
 import { getWishlist, subscribeToWishlist, toggleWishlist } from '../../../services/wishlist.js';
 import { getJson } from '../../../services/api.js';
 
-const courseOutcomes = [
+const toolkitItems = [
   {
-    icon: Palette,
-    title: 'Hands-on learning',
-    text: 'Build practical skills through real projects and workflows used across the AEC industry.',
+    image: '/images/Ravit.png',
+    title: 'Autodesk Revit',
+    category: 'Arch + Struct + MEP',
+    text: 'Full parametric 3D modeling, rebar detailing, structural framing, HVAC ducting, plumbing layouts, and smart family generation up to LOD 400.',
+    tags: ['LOD 100-400', 'BOQ Schedule'],
   },
   {
-    icon: MessageCircle,
-    title: 'Personalized support',
-    text: 'Get guidance and feedback as you learn from experienced industry professionals.',
+    image: '/images/N-MAN.png',
+    title: 'Navisworks Manage',
+    category: 'Clash & 4D Simulation',
+    text: 'Federate multi-disciplinary models, run hard/soft clash detection tests, create clash matrix reports, and simulate 4D time-liner construction schedules.',
+    tags: ['Hard Clashes', '4D TimeLiner'],
   },
   {
-    icon: Zap,
-    title: 'Measurable outcomes',
-    text: 'Apply your new skills, build your portfolio, and take confident next steps in your career.',
-  },
-];
-
-const benefits = [
-  {
-    icon: Blocks,
-    label: 'PROJECT-BASED',
-    title: 'Practice on real projects',
-    text: 'Apply BIM and design concepts to guided AEC projects, building practical skills you can use from day one.',
-    tone: 'mint',
+    image: '/images/C3D.png',
+    title: 'Autodesk Civil 3D',
+    category: 'Site & Corridor Modeling',
+    text: 'Create digital terrain models (DTM), contour gradings, road corridor alignments, stormwater pipe networks, and earthwork cut-fill calculations.',
+    tags: ['DTM Surfaces', 'Cut & Fill'],
   },
   {
-    icon: UserRoundCheck,
-    label: 'EXPERT GUIDANCE',
-    title: 'Learn alongside industry experts',
-    text: 'Get focused feedback, personal guidance, and live sessions led by professionals working in the industry.',
-    tone: 'violet',
-  },
-  {
-    icon: BriefcaseBusiness,
-    label: 'CAREER-READY',
-    title: 'Build a portfolio that stands out',
-    text: 'Turn completed projects into a portfolio that demonstrates your skills and supports your next career move.',
-    tone: 'coral',
+    image: '/images/B-3D.png',
+    title: 'BIM 360 & ISO 19650',
+    category: 'Cloud CDE & Standards',
+    text: 'Master Common Data Environment (CDE) management, cloud worksharing, issue management, and ISO 19650 compliant naming conventions.',
+    tags: ['ISO 19650', 'Cloud Worksharing'],
   },
 ];
 
-const benefitGridVariants = {
+const careerTrackComparisons = [
+  {
+    id: 'traditional',
+    label: 'TRADITIONAL CIVIL SITE PATH',
+    title: 'Traditional Low-Scale Site Track',
+    icon: TriangleAlert,
+    itemIcon: CircleX,
+    footerLabel: 'Career Trajectory:',
+    footerText: 'Low Starting Scale · Flat Growth',
+    items: [
+      { lead: 'Stagnant Compensation:', text: ' Limited pay scales despite exhausting outdoor shifts in extreme weather.' },
+      { lead: '2D AutoCAD is saturated:', text: ' Thousands of diploma and degree graduates compete for generic, low-growth drafting roles.' },
+      { lead: 'Zero Global Mobility:', text: ' Minimal exposure to high-paying international Middle East / GCC, UK, and Australian consulting workflows.' },
+      { lead: 'Slow Growth Trajectory:', text: ' Years spent struggling with low-scale increments without parametric digital coordination skills.' },
+    ],
+  },
+  {
+    id: 'digital',
+    label: 'HIGH-GROWTH DIGITAL TRACK',
+    title: 'High-Growth Digital & BIM Track',
+    icon: BadgeCheck,
+    itemIcon: CircleCheck,
+    footerLabel: 'Career Progression:',
+    footerText: 'High-Growth Package Scale · 3x Acceleration',
+    items: [
+      { lead: 'Modern Consulting Work Environment:', text: ' High-impact parametric 3D modeling, clash resolution, and 4D simulation.' },
+      { lead: 'Surging Industry Demand:', text: ' Government mandates (Metros, Airports, NHAI Smart Cities) demand certified BIM engineers.' },
+      { lead: 'High-Growth Global & Overseas Opportunities:', text: ' Fast-track recruitment across UAE, Qatar, Saudi Arabia, and Tier-1 GCC design hubs.' },
+      { lead: 'Accelerated Career Leap:', text: ' Hand recruiters multi-disciplinary Navisworks clash reports and parametric family libraries.' },
+    ],
+  },
+];
+
+const learningPathPhases = [
+  {
+    number: '01',
+    title: 'Phase 1: BIM Core Principles & Project Setup Foundations',
+    duration: 'Duration: Weeks 1 - 2 | Coordinate Systems & Level Controls',
+    modules: [
+      'Evolution from 2D drafting to Information-Rich 3D Digital Twin',
+      'Project Shared Coordinates, True North vs Project North',
+      'LOD Definitions: LOD 100 to LOD 400 requirements',
+      'Building Grid and Level Controls in multi-level structures',
+    ],
+    assignment: 'Configuring a multi-tower master coordinate system in Revit with template standardization, datum alignment, and view templates.',
+  },
+  {
+    number: '02',
+    title: 'Phase 2: Architectural & Structural BIM Modeling (LOD 350)',
+    duration: 'Duration: Weeks 3 - 5 | Rebar Detailing, Framing & Smart Documentation',
+    modules: [
+      'Compound walls, parametric curtain wall systems & custom profiles',
+      'Structural RC columns, beams, footings & raft foundations',
+      'Structural rebar placement, bar bending schedules (BBS), and lap lengths',
+      'Automated construction drawing sheets, callouts, and schedule extraction',
+    ],
+    assignment: 'Complete structural modeling of a G+8 commercial building with reinforcement detailing and automated BBS generation ready for site approval.',
+  },
+  {
+    number: '03',
+    title: 'Phase 3: MEP Building Systems & Navisworks Clash Matrix',
+    duration: 'Duration: Weeks 6 - 8 | HVAC, Plumbing, Fire Fighting & Multi-Disciplinary Coordination',
+    modules: [
+      'HVAC duct sizing, fittings, air terminal placement, and slope calculations',
+      'Sanitary drainage, water supply piping, and fire sprinkler layouts',
+      'Navisworks model federation (.nwc, .nwf, .nwd formats)',
+      'Clash Detective setup: Hard vs Soft tolerance clash grouping and HTML reporting',
+    ],
+    assignment: 'Federating Architecture, Structure, and MEP models to identify over 150 site clashes and delivering an official Clash Resolution Matrix report.',
+  },
+  {
+    number: '04',
+    title: 'Phase 4: Civil 3D Infrastructure & Live Industry Capstone Portfolio',
+    duration: 'Duration: Weeks 9 - 12 | Corridor Design, CDE Management & Recruiter Pitch Deck',
+    modules: [
+      'Civil 3D point survey import, TIN surface creation, and earthwork volumes',
+      'Horizontal & vertical alignment, assemblies, road corridor modeling',
+      'Autodesk Construction Cloud (ACC) upload, review workflow & markups',
+      'Portfolio publishing: PDF drawing set, cloud model link & clash documentation',
+    ],
+    assignment: 'Submitting two end-to-end commercial & highway projects with complete recruiter-facing documentation ready to showcase during job interviews.',
+  },
+];
+
+const eligibleProfiles = [
+  {
+    icon: GraduationCap,
+    title: 'Diploma in Civil Engineering (Polytechnic)',
+    description: '2nd/3rd year students or pass-outs wanting practical, billable software skills early to bypass low-wage manual site labor.',
+  },
+  {
+    icon: UserRound,
+    title: 'B.Tech / B.E. in Civil Engineering',
+    description: 'Pre-final, final-year students, or fresh engineering graduates aiming for BIM Design Engineer and Coordinator profiles in India & overseas.',
+  },
+  {
+    icon: Building2,
+    title: 'Working Civil Site & QA/QC Engineers',
+    description: 'Engineers with 1-4 years on-site experience seeking a high-paying transition into air-conditioned BIM consulting and digital engineering teams.',
+  },
+];
+
+const flexibleLearningTracks = [
+  {
+    icon: Monitor,
+    label: 'CLASSROOM HUB',
+    title: 'Bhubaneswar Offline Workstation Lab',
+    tone: 'bg-[#d6e5ff] text-[#12385f]',
+    iconTone: 'text-[#a46100]',
+    details: [
+      'High-speed dual-monitor workstations',
+      'Face-to-face master mentor feedback',
+      'Dedicated Saturday clash resolution hackathons',
+      'Located at Infocity / Tech Hub, Bhubaneswar',
+    ],
+  },
+  {
+    icon: Video,
+    label: 'LIVE INTERACTIVE',
+    title: 'Live Online Evening & Weekend Batch',
+    tone: 'bg-[#67efb7] text-[#07513d]',
+    iconTone: 'text-[#006247]',
+    details: [
+      'Real-time screen-sharing & live model reviews',
+      'Lifetime access to recorded session backups',
+      'Bilingual mentor assistance (Odia/Hindi + English)',
+      'Serving Cuttack, Rourkela, Sambalpur & Pan-India',
+    ],
+  },
+];
+
+const toolkitGridVariants = {
   hidden: {},
   visible: { transition: { staggerChildren: 0.13 } },
 };
 
-const benefitCardVariants = {
+const toolkitCardVariants = {
   hidden: { opacity: 0, y: 24 },
   visible: {
     opacity: 1,
@@ -72,6 +193,28 @@ const courseGuidanceSlides = [
   { src: '/images/course-guidance-1.png', alt: 'Learning advisor guiding a student through course options' },
   { src: '/images/course-guidance-2.png', alt: 'Online course consultation with a learning advisor' },
   { src: '/images/course-guidance-3.png', alt: 'Advisor presenting BIM course choices during a video call' },
+];
+
+const industryPartners = [
+  { alt: 'Tata', logo: '/images/industry-partners/tata.png' },
+  { alt: 'Larsen & Toubro', logo: '/images/industry-partners/larsen-toubro.png' },
+  { alt: 'Mini Signs & Displays', logo: '/images/industry-partners/mini-signs.png' },
+  { alt: 'Aramco', logo: '/images/industry-partners/aramco.png' },
+  { alt: 'GMR', logo: '/images/industry-partners/gmr.png' },
+  { alt: 'Estithmar', logo: '/images/industry-partners/estithmar.png' },
+  { alt: 'MapmyIndia', logo: '/images/industry-partners/mapmyindia.png' },
+  { alt: 'ACC', logo: '/images/industry-partners/ACC.png' },
+  { alt: 'OroWare', logo: '/images/industry-partners/oroware.png' },
+  { alt: 'Twigs', logo: '/images/industry-partners/twigs.png' },
+  { alt: 'Gensler', logo: '/images/industry-partners/gensler.png' },
+  { alt: 'JLS', logo: '/images/industry-partners/jls.png' },
+  { alt: 'Hexagon', logo: '/images/industry-partners/hexagon.png' },
+  { alt: 'M&P', logo: '/images/industry-partners/mp.png' },
+  { alt: 'CBD', logo: '/images/industry-partners/cbd.png' },
+  { alt: 'Yelp', logo: '/images/industry-partners/yelp.png' },
+  { alt: 'Genesis', logo: '/images/industry-partners/genesis.png' },
+  { alt: 'AlcoTec', logo: '/images/industry-partners/alcotec.png' },
+  { alt: 'BIMlite', logo: '/images/industry-partners/bimlite.png' },
 ];
 
 const homeTailwindStyles = `
@@ -153,7 +296,7 @@ const homeTailwindStyles = `
   [&_.course-bottom-cta]:[display:flex] [&_.course-bottom-cta]:[justify-content:space-between] [&_.course-bottom-cta]:[align-items:center] [&_.course-bottom-cta]:[gap:15px] [&_.course-bottom-cta]:[margin-top:18px]
   [&_.course-bottom-cta]:[padding-top:15px] [&_.course-bottom-cta]:[border-top:1px_solid_#ffffff15] [&_.course-bottom-cta]:[color:#aaa7b5] [&_.course-bottom-cta]:[font-size:var(--font-size-caption)] [&_.course-bottom-cta_a]:[display:flex]
   [&_.course-bottom-cta_a]:[align-items:center] [&_.course-bottom-cta_a]:[gap:6px] [&_.course-bottom-cta_a]:[color:#c7b9ff] [&_.course-bottom-cta_a]:[font-weight:700] [&_.story-section]:[display:grid]
-  [&_.story-section]:[grid-template-columns:1fr_.9fr] [&_.story-section]:[gap:clamp(30px,_7vw,_90px)] [&_.story-section]:[align-items:center] [&_.story-section]:[padding:85px_clamp(25px,_9.2vw,_145px)] [&_.story-section]:[background:#f6f5f9]
+  [&_.story-section]:[grid-template-columns:1fr_.9fr] [&_.story-section]:[gap:clamp(30px,_7vw,_90px)] [&_.story-section]:[align-items:center] [&_.story-section]:[padding:85px_clamp(25px,_9.2vw,_145px)] [&_.story-section]:[background:#fff]
   [&_.story-section]:[color:#292633] [&_.story-image]:[height:340px] [&_.story-image]:[position:relative] [&_.story-image]:[overflow:hidden] [&_.story-image]:[border-radius:10px]
   [&_.story-image]:[background:#d6d1de] [&_.story-image_img]:[width:100%] [&_.story-image_img]:[height:100%] [&_.story-image_img]:[object-fit:cover] [&_.story-image_img]:[filter:saturate(.77)]
   [&_.story-image::after]:[position:absolute] [&_.story-image::after]:[inset:45%_0_0] [&_.story-image::after]:[background:linear-gradient(transparent,_#181521a6)] [&_.story-image::after]:[content:''] [&_.story-image-tag]:[position:absolute]
@@ -218,8 +361,9 @@ function HomePage() {
   const [bannerQueue, setBannerQueue] = useState([]);
   const [featuredCoursesError, setFeaturedCoursesError] = useState('');
   const [featuredCourses, setFeaturedCourses] = useState([]);
-  const partnerTrackRef = useRef(null);
+  const [openLearningPhases, setOpenLearningPhases] = useState(() => learningPathPhases.map((phase) => phase.number));
   const initializedBannerSignatureRef = useRef('');
+  const partnerTrackRef = useRef(null);
   const shouldReduceMotion = useReducedMotion();
   const hangingBannerItems = useMemo(() => [
     ...publicContent.banners.map((banner) => ({ ...banner, id: `banner-${banner.id}`, type: 'banner' })),
@@ -228,6 +372,7 @@ function HomePage() {
       type: 'promotion',
       title: promotion.title,
       body: promotion.bannerText || promotion.courseTitle,
+      image: promotion.image,
       link: `/learn/catalog-${promotion.courseId}`,
     })),
   ], [publicContent.banners, publicContent.promotions]);
@@ -236,6 +381,19 @@ function HomePage() {
   const dismissBanner = () => setBannerQueue((current) => current.slice(1));
   const bannerRollEnter = { duration: shouldReduceMotion ? 0 : 1.1, delay: shouldReduceMotion ? 0 : 0.2, ease: [0.65, 0, 0.35, 1] };
   const bannerRollExit = { duration: shouldReduceMotion ? 0 : 0.65, ease: [0.4, 0, 0.2, 1] };
+
+  useEffect(() => {
+    if (shouldReduceMotion) return undefined;
+
+    const track = partnerTrackRef.current;
+    if (!track) return undefined;
+
+    const animation = track.animate(
+      [{ transform: 'translateX(0)' }, { transform: 'translateX(-50%)' }],
+      { duration: 36000, iterations: Infinity, easing: 'linear' },
+    );
+    return () => animation.cancel();
+  }, [shouldReduceMotion]);
 
   useEffect(() => {
     const updateCart = (cart) => setCartCourseIds(cart.map((item) => item.id));
@@ -360,18 +518,6 @@ function HomePage() {
     return () => window.clearInterval(timer);
   }, [shouldReduceMotion]);
 
-  useEffect(() => {
-    const track = partnerTrackRef.current;
-    if (!track || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
-
-    const animation = track.animate(
-      [{ transform: 'translateX(0)' }, { transform: 'translateX(-50%)' }],
-      { duration: 24000, iterations: Infinity, easing: 'linear' },
-    );
-
-    return () => animation.cancel();
-  }, []);
-
   return (
     <div className={`marketing-page ${homeTailwindStyles}`}>
       <Navbar />
@@ -394,9 +540,6 @@ function HomePage() {
                 onClick={(event) => event.stopPropagation()}
                 role="dialog"
               >
-                <button aria-label="Close banner" autoFocus className="homepage-banner-popup-close" onClick={dismissBanner} type="button">
-                  <X aria-hidden="true" size={16} />
-                </button>
                 <div aria-hidden="true" className="homepage-banner-rail" />
                 <motion.div
                   animate={{ clipPath: 'inset(0% 0% 0% 0%)' }}
@@ -406,6 +549,9 @@ function HomePage() {
                   transition={bannerRollEnter}
                 >
                   <div className="homepage-banner-paper">
+                    <button aria-label="Close banner" autoFocus className="homepage-banner-popup-close" onClick={dismissBanner} type="button">
+                      <X aria-hidden="true" size={14} />
+                    </button>
                     <div aria-hidden="true" className="homepage-banner-poster-photo">
                       <img alt="" src={activeHangingBanner.image || '/images/1.png'} />
                       <svg className="homepage-banner-wave homepage-banner-wave--photo" preserveAspectRatio="none" viewBox="0 0 100 20">
@@ -455,23 +601,41 @@ function HomePage() {
           <div className="hero-content">
             <h1>Become the <span>architect</span> of ideas<br />and the <span>engineer</span> of<br className="hero-heading-break" /> innovation.</h1>
             <p className="hero-description">Practical courses. Real projects. People who want to see you grow. Build skills for a career that feels like yours.</p>
-            <div className="mb-3 mt-4 overflow-hidden py-2">
+            <div className="mb-3 mt-4">
               <span className="flex items-center gap-2 text-[15px] font-bold text-white">
                 In association with
                 <span className="inline-flex items-center gap-1 rounded-full border border-white/30 bg-white/10 px-2 py-0.5 text-[10px] font-medium tracking-wide text-white">
                   <Check size={12} aria-hidden="true" /> Verified
                 </span>
               </span>
-              <div ref={partnerTrackRef} className="mt-3 flex w-max text-white/85" aria-label="Association partners">
-                {[0, 1].map((copy) => (
-                  <div key={copy} aria-hidden={copy === 1} className="flex shrink-0 items-center gap-x-8 pr-8">
-                    <span className="text-[13px] font-bold tracking-[.08em]">AUTODESK</span>
-                    <span className="text-[13px] font-bold tracking-[.1em]">NSDC</span>
-                    <span className="font-[Manrope] text-[17px] font-extrabold tracking-[-.04em]">CIOB</span>
-                    <span className="font-[Manrope] text-[15px] font-semibold tracking-[-.03em]">Bentley</span>
+              {shouldReduceMotion ? (
+                <ul aria-label="Association partner logos" className="mt-3 flex max-w-[650px] flex-wrap items-center gap-4">
+                  {industryPartners.map(({ alt, logo }) => (
+                    <li className="flex items-center" key={alt}>
+                      <img alt={alt} className="h-7 w-20 rounded bg-white px-1 py-0.5 object-contain" src={logo} />
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <div aria-label="Association partner logos" className="mt-3 max-w-[650px] overflow-hidden" role="group">
+                  <div className="flex w-max" ref={partnerTrackRef}>
+                    {[false, true].map((isDuplicate) => (
+                      <ul
+                        aria-hidden={isDuplicate || undefined}
+                        aria-label={isDuplicate ? undefined : 'Association partners'}
+                        className="flex shrink-0 items-center gap-8 pr-8"
+                        key={String(isDuplicate)}
+                      >
+                        {industryPartners.map(({ alt, logo }) => (
+                          <li className="flex items-center" key={alt}>
+                            <img alt={isDuplicate ? '' : alt} className="h-7 w-20 rounded bg-white px-1 py-0.5 object-contain" src={logo} />
+                          </li>
+                        ))}
+                      </ul>
+                    ))}
                   </div>
-                ))}
-              </div>
+                </div>
+              )}
             </div>
             <div className="hero-actions">
               <a className="hero-primary" href="#courses">Find your course <ArrowRight size={17} /></a>
@@ -495,41 +659,102 @@ function HomePage() {
         </section>
 
         <section
-          className="landing-section learning-section"
+          className="landing-section !bg-[#faf9f6] !px-[clamp(20px,7vw,100px)] !py-[72px] !text-[#092744] max-[720px]:!px-[20px] max-[720px]:!py-[52px]"
           id="how-it-works"
-          style={{
-            backgroundImage: "linear-gradient(rgba(12, 11, 20, 0.72), rgba(12, 11, 20, 0.72)), url('/images/learning-section-bg.jpg')",
-            backgroundAttachment: 'fixed',
-            backgroundPosition: 'center',
-            backgroundSize: 'cover',
-            borderBottom: '1px solid rgba(255, 255, 255, 0.28)',
-          }}
         >
-          <div className="section-intro"><div><h2>Not just more learning.<br /><span>Learning that goes somewhere.</span></h2></div><p>We bring the right people, useful skills, and real practice together—so your next step feels a little closer.</p></div>
-          <motion.div
-            className="benefit-grid"
-            variants={benefitGridVariants}
-            initial={shouldReduceMotion ? false : 'hidden'}
-            whileInView={shouldReduceMotion ? undefined : 'visible'}
-            viewport={{ once: true, amount: 0.2 }}
-          >
-            {benefits.map(({ icon: Icon, label, title, text, tone }) => (
-              <motion.article
-                className="benefit-card"
-                key={title}
-                variants={benefitCardVariants}
-                whileHover={shouldReduceMotion ? undefined : { y: -7, scale: 1.015 }}
-              >
-                <span className="benefit-card-glow" aria-hidden="true" />
-                <div className="benefit-card-top">
-                  <div className={`benefit-icon ${tone}`}><Icon size={21} strokeWidth={1.8} /></div>
-                </div>
-                <span className="benefit-card-label">{label}</span>
-                <h3>{title}</h3>
-                <p>{text}</p>
-              </motion.article>
-            ))}
-          </motion.div>
+          <div className="mx-auto max-w-[1184px]">
+            <div className="mb-10 flex items-end justify-between gap-8 max-[720px]:mb-6 max-[720px]:flex-col max-[720px]:items-start max-[720px]:gap-3">
+              <div>
+                <p className="mb-2 text-[12px] font-bold tracking-[.12em] text-[#a46100]">INDUSTRY STANDARD TOOLS</p>
+                <h2 className="m-0 font-[Manrope] text-[clamp(1.9rem,3.8vw,2.4rem)] font-bold leading-[1.15] tracking-[-.045em] text-[#092744]">The Full-Stack BIM Engineering Toolkit</h2>
+              </div>
+              <p className="mb-1 max-w-[420px] text-[15px] leading-[1.5] text-[#263d55] max-[720px]:max-w-[540px]">Learn the official Autodesk software eco-system implemented across L&amp;T, Atkins, Jacobs, and Tata Projects.</p>
+            </div>
+            <motion.div
+              className="grid grid-cols-4 gap-[22px] max-[960px]:grid-cols-2 max-[600px]:grid-cols-1"
+              variants={toolkitGridVariants}
+              initial={shouldReduceMotion ? false : 'hidden'}
+              whileInView={shouldReduceMotion ? undefined : 'visible'}
+              viewport={{ once: true, amount: 0.2 }}
+            >
+              {toolkitItems.map(({ image, title, category, text, tags }) => (
+                <motion.article
+                  className="flex min-h-[324px] flex-col rounded-[14px] border border-[#efedf4] bg-white p-6 shadow-[0_2px_8px_rgba(27,38,61,0.025)] transition-shadow hover:shadow-[0_10px_28px_rgba(27,38,61,0.09)]"
+                  key={title}
+                  variants={toolkitCardVariants}
+                  whileHover={shouldReduceMotion ? undefined : { y: -5 }}
+                >
+                  <div className="mb-[18px] flex h-[76px] items-center gap-3">
+                    <img alt="" className="h-14 w-14 shrink-0 object-contain" src={image} />
+                    <div className="min-w-0">
+                      <h3 className="mb-1 whitespace-nowrap font-[Manrope] text-[15px] font-bold leading-[1.25] tracking-[-.025em] text-[#092744]">{title}</h3>
+                      <span className="whitespace-nowrap text-[12px] font-medium tracking-[.02em] text-[#a46100]">{category}</span>
+                    </div>
+                  </div>
+                  <p className="mb-5 text-[14px] leading-[1.43] text-[#34475d]">{text}</p>
+                  <div className="mt-auto flex flex-wrap gap-[6px]">
+                    {tags.map((tag) => <span className="rounded-[3px] bg-[#eceeff] px-2 py-[3px] text-[11px] leading-[1.2] text-[#253c65]" key={tag}>{tag}</span>)}
+                  </div>
+                </motion.article>
+              ))}
+            </motion.div>
+          </div>
+        </section>
+
+        <section className="landing-section border-y border-[#e7e5df] !bg-white !px-[clamp(20px,7vw,100px)] !pt-[71px] !pb-[72px] !text-[#092744] max-[720px]:!px-[20px] max-[720px]:!pt-[51px] max-[720px]:!pb-[52px]">
+          <div className="mx-auto max-w-[1184px]">
+            <header className="mx-auto mb-11 max-w-[780px] text-center max-[720px]:mb-8">
+              <p className="mb-3 text-[12px] font-bold uppercase tracking-[.14em] text-[#a46100]">Industry Reality Check</p>
+              <h2 className="m-0 font-[Manrope] text-[clamp(1.8rem,3.4vw,2.4rem)] font-bold leading-[1.2] tracking-[-.045em] text-[#082744]">
+                Why Civil Freshers Get Stuck in Low-Scale Jobs While BIM Modelers Achieve High Growth
+              </h2>
+              <p className="mb-0 mt-4 text-[15px] leading-[1.55] text-[#34475d]">
+                EPC mega-contractors are rapidly moving away from low-paying manual 2D CAD drafting to high-growth, high-value 3D-5D BIM coordination.
+              </p>
+            </header>
+
+            <div className="grid grid-cols-2 gap-7 max-[900px]:grid-cols-1">
+              {careerTrackComparisons.map((track) => {
+                const isDigital = track.id === 'digital';
+                const TrackIcon = track.icon;
+                const ItemIcon = track.itemIcon;
+
+                return (
+                  <article
+                    className="relative flex min-h-[462px] flex-col overflow-hidden rounded-[12px] border border-[#efedf4] bg-white p-8 shadow-[0_6px_18px_rgba(15,35,67,0.08)] max-[640px]:min-h-0 max-[640px]:p-5"
+                    key={track.id}
+                  >
+                    <span aria-hidden="true" className="pointer-events-none absolute -right-0 -top-0 h-32 w-32 rounded-bl-full bg-[#f1f3f5]" />
+                    <div className="relative z-10 mb-5 flex items-center justify-between gap-4">
+                      <span className={`inline-flex items-center gap-1.5 rounded-[4px] px-3 py-1 text-[11px] font-bold tracking-[.04em] ${isDigital ? 'bg-[#00472e] text-[#16d18c]' : 'bg-[#ffe0df] text-[#a90f13]'}`}>
+                        {isDigital && <Rocket aria-hidden="true" size={13} />}
+                        {track.label}
+                      </span>
+                      <TrackIcon aria-hidden="true" className={`shrink-0 ${isDigital ? 'text-[#00523b]' : 'text-[#d71920]'}`} size={25} />
+                    </div>
+
+                    <h3 className="relative z-10 mb-5 font-[Manrope] text-[23px] font-bold leading-[1.25] tracking-[-.03em] text-[#092744]">
+                      {track.title}
+                    </h3>
+
+                    <ul className="relative z-10 m-0 mb-7 list-none space-y-3.5 p-0">
+                      {track.items.map((item) => (
+                        <li className="flex items-start gap-3 text-[14px] leading-[1.5] text-[#263d55]" key={item.lead}>
+                          <ItemIcon aria-hidden="true" className={`mt-[2px] shrink-0 ${isDigital ? 'text-[#00775a]' : 'text-[#d71920]'}`} size={15} />
+                          <span><strong className="font-bold text-[#132c45]">{item.lead}</strong>{item.text}</span>
+                        </li>
+                      ))}
+                    </ul>
+
+                    <div className={`relative z-10 mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-[8px] px-4 py-3.5 text-[12px] ${isDigital ? 'bg-[#062b49] text-white' : 'bg-[#e0e7ff] text-[#34475d]'}`}>
+                      <span>{track.footerLabel}</span>
+                      <strong className={`font-mono font-bold ${isDigital ? 'text-[#ffc18e]' : 'text-[#112c49]'}`}>{track.footerText}</strong>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </div>
         </section>
 
         <section
@@ -543,7 +768,7 @@ function HomePage() {
         >
           <div className="mx-auto mb-7 max-w-[650px] text-center">
             <div className="mb-3 flex items-center justify-center gap-3 text-base font-bold tracking-[.18em] text-[#f4f1ff]"><span className="h-px w-8 bg-gradient-to-r from-transparent via-[#b6a3ff] to-transparent" /> OUR COURSES <span className="h-px w-8 bg-gradient-to-r from-transparent via-[#b6a3ff] to-transparent" /></div>
-            <h2 className="m-0 font-[Manrope] text-[clamp(1.8125rem,4vw,2.75rem)] font-bold leading-[1.12] tracking-[-.045em] text-[#f7f5ff]">The future of AEC begins with you</h2>
+            <h2 className="m-0 font-[Manrope] text-[clamp(1.8125rem,4vw,2.75rem)] font-bold leading-[1.12] tracking-[-.045em] text-[#f7f5ff]">The future of BIM begins with you</h2>
             <p className="mx-auto mb-0 mt-3 max-w-[560px] text-base leading-[1.7] text-[#aaa6b8]">Build in-demand skills through practical programs designed for the architecture, engineering, and construction industry.</p>
           </div>
 
@@ -651,19 +876,115 @@ function HomePage() {
             {!featuredCourses.length && !featuredCoursesError && <p className="col-span-full text-center text-sm text-[#aaa6b8]">Featured courses will appear here soon.</p>}
           </div>
 
-          <div className="mx-auto mt-14 max-w-[920px]">
-            <div className="mb-5 text-center">
-              <h3 className="m-0 font-[Manrope] text-xl font-bold tracking-tight text-[#f4f1ff]">Skill development that drives results</h3>
-              <p className="mb-0 mt-2 text-sm text-[#aaa6b8]">Make today’s most in-demand skills work for your next career move.</p>
+        </section>
+
+        <section
+          className="landing-section border-b border-[#e7e5df] !bg-[#faf9f6] !px-[clamp(20px,7vw,100px)] !py-[72px] !text-[#092744] max-[720px]:!px-[20px] max-[720px]:!py-[52px]"
+          id="learning-path"
+        >
+          <div className="mx-auto max-w-[1184px]">
+            <header className="mb-10 max-w-[780px]">
+              <p className="mb-2 text-[12px] font-bold tracking-[.13em] text-[#a46100]">4-PHASE LEARNING PATH</p>
+              <h2 className="m-0 font-[Manrope] text-[clamp(1.9rem,3.8vw,2.4rem)] font-bold leading-[1.15] tracking-[-.045em] text-[#092744]">From Zero to Job-Ready BIM Modeler in 12 Weeks</h2>
+              <p className="mb-0 mt-3 text-[15px] leading-[1.6] text-[#34475d]">Engineered by senior AEC consultants to turn civil theory into practical, billable corporate modeling capabilities.</p>
+            </header>
+
+            <div className="space-y-4">
+              {learningPathPhases.map((phase) => {
+                const isOpen = openLearningPhases.includes(phase.number);
+                const contentId = `learning-phase-content-${phase.number}`;
+
+                return (
+                  <article className="overflow-hidden rounded-[12px] border border-[#e8e5de] bg-[#fffdfa] shadow-[0_1px_3px_rgba(15,35,67,0.04)]" key={phase.number}>
+                    <button
+                      aria-controls={contentId}
+                      aria-expanded={isOpen}
+                      className="flex w-full cursor-pointer items-center gap-4 bg-transparent px-6 py-5 text-left max-[640px]:gap-3 max-[640px]:px-4"
+                      onClick={() => setOpenLearningPhases((current) => (
+                        current.includes(phase.number)
+                          ? current.filter((number) => number !== phase.number)
+                          : [...current, phase.number]
+                      ))}
+                      type="button"
+                    >
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[9px] bg-[#d6e5ff] text-[15px] font-bold text-[#092744]">{phase.number}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-[Manrope] text-[19px] font-bold leading-[1.3] tracking-[-.02em] text-[#092744] max-[640px]:text-[16px]">{phase.title}</span>
+                      <span className="mt-1 block text-[13px] leading-[1.4] text-[#34475d]">{phase.duration}</span>
+                    </span>
+                    <ChevronDown aria-hidden="true" className={`shrink-0 text-[#092744] transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`} size={18} />
+                    </button>
+
+                    <div
+                      aria-hidden={!isOpen}
+                      className={`grid overflow-hidden transition-[grid-template-rows] duration-500 ease-in-out motion-reduce:transition-none ${isOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}
+                      id={contentId}
+                    >
+                      <div className="min-h-0 overflow-hidden">
+                        <div className="grid grid-cols-2 gap-4 border-t border-[#eeebe4] px-6 py-5 max-[720px]:grid-cols-1 max-[640px]:px-4">
+                          <div className="rounded-[9px] bg-[#f4f3ef] p-4">
+                            <h3 className="mb-2 text-[12px] font-bold text-[#092744]">Key Learning Modules:</h3>
+                            <ul className="m-0 list-disc space-y-1 pl-5 text-[14px] leading-[1.45] text-[#34475d]">
+                              {phase.modules.map((module) => <li key={module}>{module}</li>)}
+                            </ul>
+                          </div>
+                          <div className="rounded-[9px] bg-[#f4f3ef] p-4">
+                            <h3 className="mb-2 text-[12px] font-bold text-[#a46100]">Practical Lab Assignment:</h3>
+                            <p className="m-0 text-[14px] leading-[1.45] text-[#34475d]">{phase.assignment}</p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
             </div>
-            <div className="grid grid-cols-3 gap-x-6 gap-y-5 max-[720px]:grid-cols-1 max-[720px]:gap-4">
-              {courseOutcomes.map(({ icon: Icon, title, text }) => (
-                <article key={title} className="rounded-lg border border-white/[0.08] bg-[#14141f] p-4">
-                  <Icon className="text-[#36d6b1]" size={19} aria-hidden="true" />
-                  <h4 className="mb-1 mt-3 text-base font-bold text-white">{title}</h4>
-                  <p className="m-0 text-sm leading-relaxed text-[#aaa7b5]">{text}</p>
-                </article>
-              ))}
+          </div>
+        </section>
+
+        <section className="landing-section border-b border-[#e7e5df] !bg-white !px-[clamp(20px,7vw,100px)] !py-[72px] !text-[#092744] max-[720px]:!px-[20px] max-[720px]:!py-[52px]" id="career-mobility">
+          <div className="mx-auto max-w-[1184px]">
+            <header className="mx-auto mb-11 max-w-[740px] text-center max-[720px]:mb-8">
+              <p className="mb-2 text-[12px] font-bold tracking-[.13em] text-[#a46100]">DESIGNED FOR CAREER MOBILITY</p>
+              <h2 className="m-0 font-[Manrope] text-[clamp(1.9rem,3.8vw,2.4rem)] font-bold leading-[1.15] tracking-[-.045em] text-[#092744]">Who Can Join &amp; Available Batch Modes</h2>
+              <p className="mb-0 mt-3 text-[15px] leading-[1.6] text-[#34475d]">Tailored learning tracks for diploma candidates, degree engineers, and working site professionals.</p>
+            </header>
+
+            <div className="grid grid-cols-[1.2fr_.8fr] gap-8 max-[900px]:grid-cols-1">
+              <section aria-labelledby="eligible-profiles-heading">
+                <h3 className="mb-4 font-[Manrope] text-[20px] font-bold text-[#092744]" id="eligible-profiles-heading">Eligible Profiles</h3>
+                <div className="grid gap-3">
+                  {eligibleProfiles.map(({ icon: Icon, title, description }) => (
+                    <article className="flex items-start gap-4 rounded-[12px] bg-[#f7f6f2] p-5 max-[640px]:gap-3 max-[640px]:p-4" key={title}>
+                      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[9px] bg-[#e6edff] text-[#092744]">
+                        <Icon aria-hidden="true" size={21} />
+                      </span>
+                      <div>
+                        <h4 className="mb-1 font-[Manrope] text-[17px] font-bold leading-[1.3] tracking-[-.02em] text-[#092744]">{title}</h4>
+                        <p className="m-0 text-[14px] leading-[1.5] text-[#34475d]">{description}</p>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </section>
+
+              <section aria-labelledby="learning-tracks-heading">
+                <h3 className="mb-4 font-[Manrope] text-[20px] font-bold text-[#092744]" id="learning-tracks-heading">Flexible Learning Tracks</h3>
+                <div className="grid gap-3">
+                  {flexibleLearningTracks.map(({ icon: Icon, label, title, tone, iconTone, details }) => (
+                    <article className="rounded-[12px] border border-[#ebe8e1] bg-white p-5 shadow-[0_8px_24px_rgba(15,35,67,0.10)] transition-shadow hover:shadow-[0_12px_30px_rgba(15,35,67,0.14)] max-[640px]:p-4" key={label}>
+                      <div className="mb-3 flex items-center justify-between gap-4">
+                        <span className={`rounded-[4px] px-3 py-1 text-[11px] font-bold tracking-[.04em] ${tone}`}>{label}</span>
+                        <Icon aria-hidden="true" className={`shrink-0 ${iconTone}`} size={19} />
+                      </div>
+                      <h4 className="mb-3 font-[Manrope] text-[18px] font-bold leading-[1.3] tracking-[-.02em] text-[#092744]">{title}</h4>
+                      <ul className="m-0 list-disc space-y-1 pl-5 text-[14px] leading-[1.45] text-[#34475d]">
+                        {details.map((detail) => <li key={detail}>{detail}</li>)}
+                      </ul>
+                    </article>
+                  ))}
+                </div>
+              </section>
             </div>
           </div>
         </section>

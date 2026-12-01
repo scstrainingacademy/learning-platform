@@ -1,6 +1,20 @@
 @import "tailwindcss";
 @source "../../frontend/src";
 
+.admin-content-campaigns .rounded-md,
+.admin-content-campaigns .rounded-lg,
+.admin-content-campaigns .rounded-xl,
+.admin-content-campaigns .rounded-2xl {
+  border-radius: 0 !important;
+}
+
+.admin-settings-access .rounded-md:not(.admin-otp-digit),
+.admin-settings-access .rounded-lg,
+.admin-settings-access .rounded-xl,
+.admin-settings-access .rounded-2xl {
+  border-radius: 0 !important;
+}
+
 @theme {
   --color-violet-50: #fbf5f0;
   --color-violet-100: #f3e5e3;
