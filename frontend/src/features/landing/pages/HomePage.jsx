@@ -364,6 +364,8 @@ function HomePage() {
   const [openLearningPhases, setOpenLearningPhases] = useState(() => learningPathPhases.map((phase) => phase.number));
   const initializedBannerSignatureRef = useRef('');
   const partnerTrackRef = useRef(null);
+  const footerRef = useRef(null);
+  const [isFooterVisible, setIsFooterVisible] = useState(false);
   const shouldReduceMotion = useReducedMotion();
   const hangingBannerItems = useMemo(() => [
     ...publicContent.banners.map((banner) => ({ ...banner, id: `banner-${banner.id}`, type: 'banner' })),
@@ -419,6 +421,20 @@ function HomePage() {
     getJson('/api/platform/content')
       .then(setPublicContent)
       .catch((error) => console.error('Failed to load academy updates:', error));
+  }, []);
+
+  useEffect(() => {
+    const footer = footerRef.current;
+    if (!footer || typeof IntersectionObserver === 'undefined') {
+      setIsFooterVisible(true);
+      return undefined;
+    }
+
+    const observer = new IntersectionObserver(([entry]) => {
+      setIsFooterVisible(entry.isIntersecting);
+    });
+    observer.observe(footer);
+    return () => observer.disconnect();
   }, []);
 
   useEffect(() => {
@@ -644,14 +660,6 @@ function HomePage() {
           </div>
           <a href="#courses" className="hero-scroll"><span /> SCROLL TO EXPLORE <ChevronDown size={13} /></a>
         </section>
-
-        {publicContent.announcements.length > 0 && (
-          <section className="space-y-2 bg-[#f7f5fb] px-5 py-3 sm:px-8" aria-label="Academy updates">
-            {publicContent.announcements.map((announcement) => (
-              <article className="mx-auto max-w-6xl rounded-lg border border-violet-100 bg-white px-4 py-2 text-sm text-slate-700" key={announcement.id}><strong>{announcement.title}</strong><span className="ml-2">{announcement.body}</span></article>
-            ))}
-          </section>
-        )}
 
         <section className="trust-strip" aria-label="Learner outcomes">
           <p>GOOD THINGS HAPPEN WHEN YOU KEEP LEARNING</p>
@@ -1097,7 +1105,45 @@ function HomePage() {
         </span>
       </a>
 
-      <Footer />
+      {publicContent.announcements.length > 0 && (
+        <>
+          <section
+            className={`space-y-2 bg-[#111827] px-5 py-3 sm:px-8 ${isFooterVisible ? '' : 'invisible'}`}
+            aria-label="Academy updates"
+            aria-hidden={!isFooterVisible}
+          >
+            {publicContent.announcements.map((announcement) => (
+              <article className="mx-auto max-w-6xl px-4 py-2 text-sm text-slate-200" key={announcement.id}>
+                <span aria-hidden="true" className="relative mr-4 inline-flex size-5 align-middle">
+                  <span className="absolute inset-0 animate-[ping_1.4s_cubic-bezier(0,0,0.2,1)_infinite] rounded-full bg-yellow-300/70 motion-reduce:animate-none" />
+                  <span className="relative m-auto size-4 animate-[pulse_1.2s_ease-in-out_infinite] rounded-full bg-yellow-300 motion-reduce:animate-none" />
+                </span>
+                <strong className="text-white">{announcement.title}</strong><span className="ml-2">{announcement.body}</span>
+              </article>
+            ))}
+          </section>
+          {!isFooterVisible && (
+            <section
+              className="fixed inset-x-0 bottom-0 z-20 max-h-[35vh] space-y-2 overflow-y-auto bg-[#111827] px-5 py-3 pr-28 shadow-[0_-8px_24px_#00000012] sm:px-8 sm:pr-32"
+              aria-label="Academy updates"
+            >
+              {publicContent.announcements.map((announcement) => (
+                <article className="mx-auto max-w-6xl px-4 py-2 text-sm text-slate-200" key={announcement.id}>
+                  <span aria-hidden="true" className="relative mr-4 inline-flex size-5 align-middle">
+                    <span className="absolute inset-0 animate-[ping_1.4s_cubic-bezier(0,0,0.2,1)_infinite] rounded-full bg-yellow-300/70 motion-reduce:animate-none" />
+                    <span className="relative m-auto size-4 animate-[pulse_1.2s_ease-in-out_infinite] rounded-full bg-yellow-300 motion-reduce:animate-none" />
+                  </span>
+                  <strong className="text-white">{announcement.title}</strong><span className="ml-2">{announcement.body}</span>
+                </article>
+              ))}
+            </section>
+          )}
+        </>
+      )}
+
+      <div ref={footerRef}>
+        <Footer />
+      </div>
     </div>
   );
 }
