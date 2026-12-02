@@ -3,6 +3,7 @@ import twilio from 'twilio';
 import { sendEmail } from '../../utils/mail.js';
 import { MongoClient } from 'mongodb';
 import { deleteCloudinaryImage, uploadImage, validateImageFile } from '../../utils/cloudinary.js';
+import { deletePrivateFile, downloadPrivateFile, uploadPrivateFile } from '../../utils/cpanel-sftp-storage.js';
 
 const OTP_TTL_MS = 10 * 60 * 1000;
 const RESEND_COOLDOWN_MS = 60 * 1000;
@@ -10,6 +11,14 @@ const MAX_ATTEMPTS = 5;
 
 let client;
 let database;
+
+function useCpanelFileStorage() {
+  const provider = String(process.env.UPLOAD_FILE_STORAGE || 'legacy').trim().toLowerCase();
+  if (!['legacy', 'cpanel-sftp'].includes(provider)) {
+    throw new Error('UPLOAD_FILE_STORAGE must be either "legacy" or "cpanel-sftp".');
+  }
+  return provider === 'cpanel-sftp';
+}
 
 export function getDatabase() {
   if (!database) {
@@ -479,7 +488,7 @@ export async function getUserProfile(userId) {
   const db = await getDatabase();
   const [user, profile] = await Promise.all([
     db.collection('users').findOne({ _id: userId }, { projection: { name: 1, identifier: 1, type: 1, phone: 1, phoneVerified: 1, passwordHash: 1, twoFactorEnabled: 1, emailMarketingConsent: 1 } }),
-    db.collection('profiles').findOne({ userId }, { projection: { _id: 0, userId: 0, 'resume.data': 0, 'avatar.data': 0, 'avatar.publicId': 0 } }),
+    db.collection('profiles').findOne({ userId }, { projection: { _id: 0, userId: 0, 'resume.data': 0, 'resume.storagePath': 0, 'avatar.data': 0, 'avatar.publicId': 0, 'avatar.storagePath': 0 } }),
   ]);
   return {
     name: user?.name || '',
@@ -519,28 +528,48 @@ export async function setEmailMarketingConsent(userId, consent) {
 
 export async function saveUserAvatar(userId, file) {
   validateImageFile(file, 2 * 1024 * 1024, 'Profile photo');
-  const uploaded = await uploadImage(file, 'skillpath/profile-avatars');
+  const useCpanelStorage = useCpanelFileStorage();
   const db = await getDatabase();
-  const existing = await db.collection('profiles').findOne({ userId }, { projection: { 'avatar.publicId': 1 } });
-  await db.collection('profiles').updateOne(
+  const profiles = db.collection('profiles');
+  const existing = await profiles.findOne(
     { userId },
-    {
-      $set: {
-        avatar: {
-          filename: file.originalname.slice(0, 180),
-          contentType: file.mimetype,
-          size: file.size,
-          url: uploaded.url,
-          publicId: uploaded.publicId,
+    { projection: { 'avatar.publicId': 1, 'avatar.storagePath': 1 } },
+  );
+  const uploaded = useCpanelStorage
+    ? { storagePath: await uploadPrivateFile(file.buffer, 'avatars', imageExtension(file.mimetype)) }
+    : await uploadImage(file, 'skillpath/profile-avatars');
+  try {
+    await profiles.updateOne(
+      { userId },
+      {
+        $set: {
+          avatar: {
+            filename: file.originalname.slice(0, 180),
+            contentType: file.mimetype,
+            size: file.size,
+            ...(useCpanelStorage
+              ? { storagePath: uploaded.storagePath }
+              : { url: uploaded.url, publicId: uploaded.publicId }),
+            updatedAt: new Date(),
+          },
+          userId,
           updatedAt: new Date(),
         },
-        userId,
-        updatedAt: new Date(),
+        $setOnInsert: { createdAt: new Date() },
       },
-      $setOnInsert: { createdAt: new Date() },
-    },
-    { upsert: true },
-  );
+      { upsert: true },
+    );
+  } catch (error) {
+    if (uploaded.storagePath) {
+      try {
+        await deletePrivateFile(uploaded.storagePath);
+      } catch (cleanupError) {
+        throw new AggregateError([error, cleanupError], 'Could not save the profile photo or clean up its cPanel upload.');
+      }
+    }
+    throw error;
+  }
+  if (existing?.avatar?.storagePath) await deletePrivateFile(existing.avatar.storagePath);
   if (existing?.avatar?.publicId) await deleteCloudinaryImage(existing.avatar.publicId);
   return { filename: file.originalname, contentType: file.mimetype, size: file.size };
 }
@@ -549,12 +578,18 @@ export async function getUserAvatar(userId) {
   const db = await getDatabase();
   const profile = await db.collection('profiles').findOne(
     { userId, avatar: { $exists: true } },
-    { projection: { _id: 0, 'avatar.data': 1, 'avatar.contentType': 1, 'avatar.url': 1 } },
+    { projection: { _id: 0, 'avatar.data': 1, 'avatar.contentType': 1, 'avatar.url': 1, 'avatar.storagePath': 1 } },
   );
-  if (!profile?.avatar?.url && !profile?.avatar?.data) {
+  if (!profile?.avatar?.url && !profile?.avatar?.storagePath && !profile?.avatar?.data) {
     const error = new Error('No profile photo has been uploaded.');
     error.statusCode = 404;
     throw error;
+  }
+  if (profile.avatar.storagePath) {
+    return {
+      ...profile.avatar,
+      data: await downloadPrivateFile(profile.avatar.storagePath),
+    };
   }
   if (profile.avatar.url) {
     const imageUrl = new URL(profile.avatar.url);
@@ -584,7 +619,7 @@ export async function removeUserAvatar(userId) {
   const db = await getDatabase();
   const existing = await db.collection('profiles').findOne(
     { userId, avatar: { $exists: true } },
-    { projection: { 'avatar.publicId': 1 } },
+    { projection: { 'avatar.publicId': 1, 'avatar.storagePath': 1 } },
   );
   if (!existing) {
     const error = new Error('No profile photo to remove.');
@@ -595,6 +630,7 @@ export async function removeUserAvatar(userId) {
     { userId },
     { $unset: { avatar: '' }, $set: { updatedAt: new Date() } },
   );
+  if (existing.avatar?.storagePath) await deletePrivateFile(existing.avatar.storagePath);
   if (existing.avatar?.publicId) await deleteCloudinaryImage(existing.avatar.publicId);
 }
 
@@ -609,6 +645,41 @@ export async function saveUserResume(userId, file) {
     const error = new Error('Resume must be a PDF, DOC, or DOCX file.');
     error.statusCode = 400;
     throw error;
+  }
+  if (useCpanelFileStorage()) {
+    const db = await getDatabase();
+    const profiles = db.collection('profiles');
+    const existing = await profiles.findOne({ userId }, { projection: { 'resume.storagePath': 1 } });
+    const storagePath = await uploadPrivateFile(file.buffer, 'resumes', `.${extension}`);
+    try {
+      await profiles.updateOne(
+        { userId },
+        {
+          $set: {
+            resume: {
+              filename: file.originalname.slice(0, 180),
+              contentType: file.mimetype,
+              size: file.size,
+              storagePath,
+              updatedAt: new Date(),
+            },
+            userId,
+            updatedAt: new Date(),
+          },
+          $setOnInsert: { createdAt: new Date() },
+        },
+        { upsert: true },
+      );
+    } catch (error) {
+      try {
+        await deletePrivateFile(storagePath);
+      } catch (cleanupError) {
+        throw new AggregateError([error, cleanupError], 'Could not save the resume or clean up its cPanel upload.');
+      }
+      throw error;
+    }
+    if (existing?.resume?.storagePath) await deletePrivateFile(existing.resume.storagePath);
+    return { filename: file.originalname, size: file.size };
   }
   const db = await getDatabase();
   await db.collection('profiles').updateOne(
@@ -635,13 +706,19 @@ export async function saveUserResume(userId, file) {
 export async function getUserResume(userId) {
   const db = await getDatabase();
   const profile = await db.collection('profiles').findOne(
-    { userId, 'resume.data': { $exists: true } },
-    { projection: { _id: 0, 'resume.data': 1, 'resume.contentType': 1, 'resume.filename': 1 } },
+    { userId, resume: { $exists: true } },
+    { projection: { _id: 0, 'resume.data': 1, 'resume.storagePath': 1, 'resume.contentType': 1, 'resume.filename': 1 } },
   );
-  if (!profile?.resume?.data) {
+  if (!profile?.resume?.storagePath && !profile?.resume?.data) {
     const error = new Error('No resume has been uploaded.');
     error.statusCode = 404;
     throw error;
+  }
+  if (profile.resume.storagePath) {
+    return {
+      ...profile.resume,
+      data: await downloadPrivateFile(profile.resume.storagePath),
+    };
   }
   const data = Buffer.isBuffer(profile.resume.data)
     ? profile.resume.data
@@ -651,15 +728,29 @@ export async function getUserResume(userId) {
 
 export async function removeUserResume(userId) {
   const db = await getDatabase();
-  const result = await db.collection('profiles').updateOne(
+  const profiles = db.collection('profiles');
+  const existing = await profiles.findOne(
     { userId, resume: { $exists: true } },
-    { $unset: { resume: '' }, $set: { updatedAt: new Date() } },
+    { projection: { 'resume.storagePath': 1 } },
   );
-  if (!result.modifiedCount) {
+  if (!existing) {
     const error = new Error('No resume to remove.');
     error.statusCode = 404;
     throw error;
   }
+  await profiles.updateOne(
+    { userId, resume: { $exists: true } },
+    { $unset: { resume: '' }, $set: { updatedAt: new Date() } },
+  );
+  if (existing.resume?.storagePath) await deletePrivateFile(existing.resume.storagePath);
+}
+
+function imageExtension(contentType) {
+  return {
+    'image/jpeg': '.jpg',
+    'image/png': '.png',
+    'image/webp': '.webp',
+  }[contentType];
 }
 
 const profileSections = new Set([
