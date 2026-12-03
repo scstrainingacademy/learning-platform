@@ -104,13 +104,14 @@ Learner profile photos and resumes use the existing storage providers by default
 
 ```text
 CPANEL_FTPS_HOST=your-cpanel-server-hostname
+CPANEL_FTPS_TLS_SERVERNAME=your-ftps-certificate-hostname # Required when CPANEL_FTPS_HOST is an IP address
 CPANEL_FTPS_PORT=21
 CPANEL_FTPS_USERNAME=your-ftp-account-username
 CPANEL_FTPS_PASSWORD=<password stored as a Render secret>
 CPANEL_FTPS_REMOTE_DIR=/home/your-cpanel-username/private_uploads
 ```
 
-Ask the hosting provider for the explicit FTPS hostname and port, FTP account credentials, passive-mode port range, and the exact remote path to a directory outside `public_html`. Prefer an FTP account restricted to that private folder; if its visible root is `/`, set `CPANEL_FTPS_REMOTE_DIR=/` only for that jailed account. Use a valid TLS certificate for the FTPS hostname; the backend verifies the certificate and never disables TLS verification. The FTPS server and its data connections must be reachable from Render. Keep the FTP password only in Render's environment settings. The backend serves files through authenticated profile endpoints. Existing Cloudinary photos and MongoDB-stored resumes remain readable, but are not copied automatically. Set `UPLOAD_FILE_STORAGE=legacy` or remove it to keep new uploads on their current providers.
+Ask the hosting provider for the explicit FTPS hostname and port, FTP account credentials, passive-mode port range, and the exact remote path to a directory outside `public_html`. Prefer an FTP account restricted to that private folder; if its visible root is `/`, set `CPANEL_FTPS_REMOTE_DIR=/` only for that jailed account. Use the certificate's DNS hostname in `CPANEL_FTPS_TLS_SERVERNAME` when connecting to an IP address. The backend verifies the TLS certificate and never disables TLS verification. The FTPS server and its data connections must be reachable from Render. Keep the FTP password only in Render's environment settings. The backend serves files through authenticated profile endpoints. Existing Cloudinary photos and MongoDB-stored resumes remain readable, but are not copied automatically. Set `UPLOAD_FILE_STORAGE=legacy` or remove it to keep new uploads on their current providers.
 
 Both React frontends use Tailwind CSS 4 through the Vite plugin. Keep static images and videos under `frontend/public/images` and `frontend/public/videos`, and reference them from the site with root-relative URLs such as `/images/logo.png`.
 

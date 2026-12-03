@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { isIP } from 'node:net';
 import path from 'node:path';
 import { Readable, Writable } from 'node:stream';
 import { Client } from 'basic-ftp';
@@ -27,12 +28,17 @@ function normalizeRemoteDirectory(value) {
 
 export function getCpanelFtpsConfig(environment = process.env) {
   const host = String(environment.CPANEL_FTPS_HOST || '').trim();
+  const configuredTlsServername = String(environment.CPANEL_FTPS_TLS_SERVERNAME || '').trim();
   const username = String(environment.CPANEL_FTPS_USERNAME || '').trim();
   const password = String(environment.CPANEL_FTPS_PASSWORD || '');
   const port = Number(environment.CPANEL_FTPS_PORT || 21);
+  const tlsServername = configuredTlsServername || (isIP(host) ? '' : host);
 
   if (!host || !username || !password) {
     throw configurationError('Set CPANEL_FTPS_HOST, CPANEL_FTPS_USERNAME, and CPANEL_FTPS_PASSWORD to enable cPanel storage.');
+  }
+  if (!tlsServername || isIP(tlsServername)) {
+    throw configurationError('Set CPANEL_FTPS_TLS_SERVERNAME to the DNS hostname on the FTPS certificate when CPANEL_FTPS_HOST is an IP address.');
   }
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
     throw configurationError('CPANEL_FTPS_PORT must be a valid TCP port.');
@@ -44,7 +50,7 @@ export function getCpanelFtpsConfig(environment = process.env) {
     user: username,
     password,
     secure: true,
-    secureOptions: { rejectUnauthorized: true, servername: host },
+    secureOptions: { rejectUnauthorized: true, servername: tlsServername },
     remoteDirectory: normalizeRemoteDirectory(environment.CPANEL_FTPS_REMOTE_DIR),
   };
 }

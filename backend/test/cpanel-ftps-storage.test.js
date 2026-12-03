@@ -41,3 +41,20 @@ test('supports an FTP account jailed to its private folder', () => {
 
   assert.equal(config.remoteDirectory, '/');
 });
+
+test('requires a DNS TLS hostname when connecting to an IP address', () => {
+  const ipHostEnvironment = validEnvironment({ CPANEL_FTPS_HOST: '176.9.80.28' });
+
+  assert.throws(
+    () => getCpanelFtpsConfig(ipHostEnvironment),
+    { message: /CPANEL_FTPS_TLS_SERVERNAME/ },
+  );
+
+  const config = getCpanelFtpsConfig({
+    ...ipHostEnvironment,
+    CPANEL_FTPS_TLS_SERVERNAME: 'ftp.example.test',
+  });
+  assert.equal(config.host, '176.9.80.28');
+  assert.equal(config.secureOptions.servername, 'ftp.example.test');
+  assert.equal(config.secureOptions.rejectUnauthorized, true);
+});
