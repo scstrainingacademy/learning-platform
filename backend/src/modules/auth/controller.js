@@ -80,6 +80,7 @@ export async function updateEmailMarketingConsent(request, response, next) {
 
 export async function uploadResume(request, response, next) {
   try {
+    console.info('[storage] resume upload endpoint reached');
     const user = await authenticatedUser(request);
     const resume = await saveUserResume(user._id, request.file);
     return response.json({ resume });

@@ -635,6 +635,8 @@ export async function removeUserAvatar(userId) {
 }
 
 export async function saveUserResume(userId, file) {
+  const useCpanelStorage = useCpanelFileStorage();
+  console.info('[storage] resume upload provider selected', useCpanelStorage ? 'cpanel-ftps' : 'legacy');
   if (!file || file.size > 5 * 1024 * 1024) {
     const error = new Error('Resume must be a file smaller than 5 MB.');
     error.statusCode = 400;
@@ -646,7 +648,7 @@ export async function saveUserResume(userId, file) {
     error.statusCode = 400;
     throw error;
   }
-  if (useCpanelFileStorage()) {
+  if (useCpanelStorage) {
     const db = await getDatabase();
     const profiles = db.collection('profiles');
     const existing = await profiles.findOne({ userId }, { projection: { 'resume.storagePath': 1 } });
