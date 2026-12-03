@@ -15,8 +15,24 @@ function authHeaders(initial = {}) {
   return headers;
 }
 
+async function fetchApi(url, options) {
+  const isLoginRequest = url === '/api/admin-auth/login' && options?.method?.toUpperCase() === 'POST';
+  const retryDelays = isLoginRequest ? [250, 500] : [];
+
+  for (const delay of retryDelays) {
+    try {
+      return await fetch(resolveApiUrl(url), options);
+    } catch (error) {
+      if (!(error instanceof TypeError)) throw error;
+      await new Promise((resolve) => setTimeout(resolve, delay));
+    }
+  }
+
+  return fetch(resolveApiUrl(url), options);
+}
+
 export async function apiRequest(url, options) {
-  const response = await fetch(resolveApiUrl(url), { ...options, headers: authHeaders(options?.headers || {}) });
+  const response = await fetchApi(url, { ...options, headers: authHeaders(options?.headers || {}) });
   if (response.status === 401) {
     clearAdminToken();
     window.dispatchEvent(new Event('admin-session-expired'));

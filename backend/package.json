@@ -20,7 +20,7 @@
     "multer": "^2.5.0",
     "nodemailer": "^10.3.1",
     "razorpay": "^2.9.8",
-    "ssh2-sftp-client": "^12.1.1",
+    "basic-ftp": "^6.2.6",
     "twilio": "^6.2.0"
   }
 }

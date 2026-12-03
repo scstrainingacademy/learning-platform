@@ -3,7 +3,7 @@ import twilio from 'twilio';
 import { sendEmail } from '../../utils/mail.js';
 import { MongoClient } from 'mongodb';
 import { deleteCloudinaryImage, uploadImage, validateImageFile } from '../../utils/cloudinary.js';
-import { deletePrivateFile, downloadPrivateFile, uploadPrivateFile } from '../../utils/cpanel-sftp-storage.js';
+import { deletePrivateFile, downloadPrivateFile, uploadPrivateFile } from '../../utils/cpanel-ftps-storage.js';
 
 const OTP_TTL_MS = 10 * 60 * 1000;
 const RESEND_COOLDOWN_MS = 60 * 1000;
@@ -14,10 +14,10 @@ let database;
 
 function useCpanelFileStorage() {
   const provider = String(process.env.UPLOAD_FILE_STORAGE || 'legacy').trim().toLowerCase();
-  if (!['legacy', 'cpanel-sftp'].includes(provider)) {
-    throw new Error('UPLOAD_FILE_STORAGE must be either "legacy" or "cpanel-sftp".');
+  if (!['legacy', 'cpanel-ftps'].includes(provider)) {
+    throw new Error('UPLOAD_FILE_STORAGE must be either "legacy" or "cpanel-ftps".');
   }
-  return provider === 'cpanel-sftp';
+  return provider === 'cpanel-ftps';
 }
 
 export function getDatabase() {
