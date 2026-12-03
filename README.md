@@ -100,7 +100,7 @@ Email identifiers are delivered through SMTP and phone identifiers must use E.16
 
 Course cover uploads from the admin dashboard and learner profile photos (when using the default storage mode) are stored in Cloudinary. Configure the three Cloudinary credentials above in the backend environment; credentials are never sent to either frontend. Pasting an existing course image URL remains supported.
 
-Learner profile photos and resumes use the existing storage providers by default. To store new learner uploads on cPanel instead, configure the backend on Render with `UPLOAD_FILE_STORAGE=cpanel-ftps` and these explicit FTPS variables. Avatar files are saved in `profile_photos/`; resumes are saved in `resumes/` under the configured directory:
+Learner and admin profile photos, and learner resumes, use the existing storage providers by default. To store new profile-photo and resume uploads on cPanel instead, configure the backend on Render with `UPLOAD_FILE_STORAGE=cpanel-ftps` and these explicit FTPS variables. Learner photos are saved in `profile_photos/`, admin photos in `admin_profile/`, and learner resumes in `resumes/` under the configured directory:
 
 ```text
 CPANEL_FTPS_HOST=your-cpanel-server-hostname
@@ -111,7 +111,7 @@ CPANEL_FTPS_PASSWORD=<password stored as a Render secret>
 CPANEL_FTPS_REMOTE_DIR=/home/your-cpanel-username/private_uploads
 ```
 
-Ask the hosting provider for the explicit FTPS hostname and port, FTP account credentials, passive-mode port range, and the exact remote path to a directory outside `public_html`. Prefer an FTP account restricted to that private folder; if its visible root is `/`, set `CPANEL_FTPS_REMOTE_DIR=/` only for that jailed account. Use the certificate's DNS hostname in `CPANEL_FTPS_TLS_SERVERNAME` when connecting to an IP address. The backend verifies the TLS certificate and never disables TLS verification. The FTPS server and its data connections must be reachable from Render. Keep the FTP password only in Render's environment settings. The backend serves files through authenticated profile endpoints. Existing Cloudinary photos and MongoDB-stored resumes remain readable, but are not copied automatically. Set `UPLOAD_FILE_STORAGE=legacy` or remove it to keep new uploads on their current providers.
+Ask the hosting provider for the explicit FTPS hostname and port, FTP account credentials, passive-mode port range, and the exact remote path to a directory outside `public_html`. Prefer an FTP account restricted to that private folder; if its visible root is `/`, set `CPANEL_FTPS_REMOTE_DIR=/` only for that jailed account. Use the certificate's DNS hostname in `CPANEL_FTPS_TLS_SERVERNAME` when connecting to an IP address. The backend verifies the TLS certificate and never disables TLS verification. The FTPS server and its data connections must be reachable from Render. Keep the FTP password only in Render's environment settings. The backend serves learner and admin profile photos through authenticated endpoints. Existing Cloudinary photos and MongoDB-stored learner resumes remain readable, but are not copied automatically. Set `UPLOAD_FILE_STORAGE=legacy` or remove it to keep new uploads on their current providers.
 
 Both React frontends use Tailwind CSS 4 through the Vite plugin. Keep static images and videos under `frontend/public/images` and `frontend/public/videos`, and reference them from the site with root-relative URLs such as `/images/logo.png`.
 

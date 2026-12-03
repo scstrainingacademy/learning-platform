@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import ReactCrop from 'react-image-crop';
 import 'react-image-crop/dist/ReactCrop.css';
-import { apiRequest, downloadAdminFile } from '../services/api.js';
+import { apiRequest, downloadAdminFile, getAdminBlob } from '../services/api.js';
 import { getAdminToken } from '../auth/adminSession.js';
 
 /* ------------------------------------------------------------------ */
@@ -52,6 +52,12 @@ const roleLabels = {
 };
 
 const ADMIN_VIEW_KEY = 'skillpath-admin-view';
+
+async function loadAdminProfilePhoto(photoUrl) {
+  if (!photoUrl) return '';
+  const blob = await getAdminBlob('/api/admin-auth/account/profile/photo');
+  return URL.createObjectURL(blob);
+}
 
 function ImageCropDialog({ file, error, uploading, onCancel, onApply, purpose = 'cover', maxOutputSize = 5 * 1024 * 1024 }) {
   const isProfilePhoto = purpose === 'profile-photo';
@@ -393,7 +399,7 @@ function SkeletonTable({ columns, rows = 5, title, sharp = false, avatars = fals
   return (
     <div className={`overflow-hidden border border-slate-200 bg-white ${sharp ? '' : 'rounded-xl'}`}>
       {title && <div className="border-b border-slate-100 px-4 py-3"><div className="h-4 w-28 rounded bg-slate-200" /></div>}
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto overscroll-x-contain">
         <table className={`w-full border-collapse ${minWidth === '900px' ? 'min-w-[900px]' : minWidth === '760px' ? 'min-w-[760px]' : 'min-w-[640px]'}`}>
           <thead>
             <tr>{Array.from({ length: columns }, (_, index) => <th className="border-b border-slate-200 px-4 py-3" key={index}><div className="h-2.5 w-3/4 rounded bg-slate-200" /></th>)}</tr>
@@ -585,7 +591,7 @@ function DataTable({ title, headers, children, compact = false, className = '' }
   return (
     <div className={`min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white ${className}`}>
       {title && <div className="border-b border-slate-100 px-4 py-3 text-sm font-semibold text-slate-900">{title}</div>}
-      <div className={compact ? 'w-full' : 'overflow-x-auto'}>
+      <div className={compact ? 'w-full' : 'overflow-x-auto overscroll-x-contain'}>
         <table className={`w-full border-collapse text-left ${compact ? 'table-fixed text-xs' : 'min-w-[640px] text-sm'}`}>
           <thead className={`${compact ? 'bg-slate-100 text-slate-600' : 'bg-slate-50 text-slate-500'} font-semibold uppercase tracking-wider ${compact ? 'text-[10px]' : 'text-[11px]'}`}>
             <tr>{headers.map((header) => <th className={`${compact ? 'whitespace-normal px-2 py-2' : 'whitespace-nowrap px-4 py-3'}`} key={header}>{header}</th>)}</tr>
@@ -753,6 +759,10 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
     return () => URL.revokeObjectURL(previewUrl);
   }, [profilePhotoFile]);
 
+  useEffect(() => () => {
+    if (adminProfilePhoto.startsWith('blob:')) URL.revokeObjectURL(adminProfilePhoto);
+  }, [adminProfilePhoto]);
+
   const refresh = async () => {
     setLoading(true);
     setError('');
@@ -762,7 +772,12 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
       setAdminEmail(admin.email);
       const profile = await apiRequest('/api/admin-auth/account/profile');
       setAdminProfileName(profile.name || '');
-      setAdminProfilePhoto(profile.photoUrl || '');
+      try {
+        setAdminProfilePhoto(await loadAdminProfilePhoto(profile.photoUrl));
+      } catch (photoError) {
+        setAdminProfilePhoto('');
+        setError(photoError.message);
+      }
       const canManageCatalog = ['owner', 'course_manager'].includes(admin.role);
       const canManageLearners = ['owner', 'course_manager', 'support'].includes(admin.role);
       const canViewEnrollments = ['owner', 'course_manager', 'support', 'finance'].includes(admin.role);
@@ -810,7 +825,7 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
       if (profilePhotoFile) formData.append('avatar', profilePhotoFile);
       const profile = await apiRequest('/api/admin-auth/account/profile', { method: 'PATCH', body: formData });
       setAdminProfileName(profile.name || '');
-      setAdminProfilePhoto(profile.photoUrl || '');
+      setAdminProfilePhoto(await loadAdminProfilePhoto(profile.photoUrl));
       setProfilePhotoFile(null);
       setProfileEditorOpen(false);
       setNotice('Profile updated successfully.');
@@ -827,7 +842,7 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
     try {
       const profile = await apiRequest('/api/admin-auth/account/profile/photo', { method: 'DELETE' });
       setAdminProfileName(profile.name || '');
-      setAdminProfilePhoto(profile.photoUrl || '');
+      setAdminProfilePhoto(await loadAdminProfilePhoto(profile.photoUrl));
       setProfilePhotoFile(null);
       setNotice('Profile photo deleted.');
     } catch (requestError) {
@@ -1357,7 +1372,7 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
   const MainContainer = pageContent ? 'div' : 'main';
 
   return (
-    <div className="min-h-screen bg-white font-['DM_Sans',sans-serif] text-slate-800 antialiased">
+    <div className="min-h-screen w-full min-w-0 overflow-x-clip bg-white font-['DM_Sans',sans-serif] text-slate-800 antialiased">
       {sidebarOpen && <button aria-label="Close menu" className="fixed inset-0 z-30 bg-slate-900/40 lg:hidden" onClick={() => setSidebarOpen(false)} type="button" />}
 
       {/* ------------------------------ Sidebar ------------------------------ */}
@@ -1424,7 +1439,7 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
       {/* -------------------------------- Main -------------------------------- */}
       <div className={`transition-[padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${sidebarCollapsed ? 'lg:pl-24' : 'lg:pl-72'}`}>
         <header className={`fixed right-0 top-0 z-50 h-[96px] px-4 pt-6 transition-[left] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] max-[720px]:h-[78px] max-[720px]:px-2 max-[720px]:pt-4 ${sidebarCollapsed ? 'left-0 lg:left-24' : 'left-0 lg:left-72'}`}>
-          <div className={`relative mx-0 flex h-[72px] w-full max-w-none items-center justify-between gap-[clamp(18px,3vw,40px)] border bg-white px-[clamp(18px,2.4vw,36px)] text-[#202330] transition-[translate,border-radius,box-shadow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none max-[720px]:h-[62px] max-[720px]:px-[18px] ${isScrolled ? '-translate-y-6 rounded-t-none rounded-b-[28px] border-transparent shadow-[0_8px_24px_#15162918] max-[720px]:-translate-y-4' : 'translate-y-0 rounded-2xl border-[#e7e9ef] shadow-[0_8px_30px_#15162920]'}`}>
+          <div className={`relative mx-0 flex h-[72px] w-full max-w-none min-w-0 items-center justify-between gap-[clamp(8px,2vw,40px)] border bg-white px-[clamp(10px,2.4vw,36px)] text-[#202330] transition-[translate,border-radius,box-shadow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none max-[720px]:h-[62px] max-[720px]:px-3 ${isScrolled ? '-translate-y-6 rounded-t-none rounded-b-[28px] border-transparent shadow-[0_8px_24px_#15162918] max-[720px]:-translate-y-4' : 'translate-y-0 rounded-2xl border-[#e7e9ef] shadow-[0_8px_30px_#15162920]'}`}>
             <div
               aria-hidden="true"
               className={`pointer-events-none absolute inset-0 rounded-[inherit] transition-opacity duration-500 motion-reduce:transition-none ${isScrolled ? 'opacity-100' : 'opacity-0'}`}
@@ -1434,7 +1449,7 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
             </div>
             <div className="flex min-w-0 items-center gap-3">
               <button aria-label="Open menu" className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-50 lg:hidden" onClick={() => setSidebarOpen(true)} type="button"><Menu size={18} /></button>
-              <button aria-label="Go to admin overview" className="inline-flex h-11 w-[126px] shrink-0 items-center border-0 bg-transparent p-0 sm:w-[145px]" onClick={() => goTo('overview')} type="button">
+              <button aria-label="Go to admin overview" className="inline-flex h-11 w-[112px] shrink-0 items-center border-0 bg-transparent p-0 min-[420px]:w-[126px] sm:w-[145px]" onClick={() => goTo('overview')} type="button">
                 <img className="h-full w-full object-contain" src="/academy-logo-cropped.png" alt="SCS Academy" />
               </button>
               <nav aria-label="Breadcrumb" className="hidden min-w-0 items-center gap-1.5 border-l border-slate-200 pl-3 text-sm sm:flex">
@@ -1480,7 +1495,7 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
 
         <div aria-hidden="true" className="h-[96px] shrink-0 max-[720px]:h-[78px]" />
 
-        <MainContainer aria-busy={loading && !pageContent} className={`w-full px-4 sm:px-6 lg:px-8 ${view === 'overview' ? 'space-y-4 py-4 lg:py-5' : view === 'courses' ? 'space-y-3 py-3 lg:py-4' : 'space-y-6 py-6 lg:py-8'}`}>
+        <MainContainer aria-busy={loading && !pageContent} className={`w-full min-w-0 px-3 sm:px-6 lg:px-8 ${view === 'overview' ? 'space-y-4 py-4 lg:py-5' : view === 'courses' ? 'space-y-3 py-3 lg:py-4' : 'space-y-6 py-6 lg:py-8'}`}>
           {pageContent || (
             <>
           {error && <Banner onDismiss={() => setError('')} tone="error">{error}</Banner>}
@@ -1532,7 +1547,7 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
                       </ul>
                     ) : <EmptyState description="Changes made by admins will show up here." icon={Activity} title="No administrative changes recorded yet." />}
                     {recentActivityPageCount > 1 && (
-                      <nav aria-label="Recent activity pages" className="mt-2 flex items-center justify-between border-t border-slate-200 pt-2">
+                      <nav aria-label="Recent activity pages" className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-2">
                         <button
                           aria-label="Previous recent activity page"
                           className={`${softButtonClass} !px-2.5 !py-1.5`}
@@ -1672,7 +1687,7 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
                   />
                 )}
                 {coursePageCount > 1 && (
-                  <nav aria-label="Course pages" className="flex items-center justify-between border-t border-slate-100 px-5 py-3">
+                  <nav aria-label="Course pages" className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-4 py-3 sm:px-5">
                     <button
                       className={`${softButtonClass} !px-2.5 !py-1.5`}
                       disabled={currentCoursePage === 1}
@@ -1790,7 +1805,7 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
 
               <section aria-label="Course catalog for homepage selection" className="overflow-hidden rounded-none border border-slate-200 bg-white shadow-sm">
                 {visibleHomepageCourses.length ? (
-                  <div className="overflow-x-auto">
+                  <div className="overflow-x-auto overscroll-x-contain">
                     <table className="w-full min-w-[1050px] border-collapse text-left text-sm">
                       <thead className="bg-slate-100 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-600">
                         <tr>
@@ -1894,8 +1909,56 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
                 title="Learners"
               />
 
-              <div className="overflow-hidden border border-slate-200 bg-white">
-                <div className="overflow-x-auto">
+              <div className="min-w-0 overflow-hidden border border-slate-200 bg-white">
+                <div aria-busy={loading} className="divide-y divide-slate-200 md:hidden">
+                  {loading ? Array.from({ length: 5 }, (_, index) => (
+                    <div aria-hidden="true" className="animate-pulse space-y-3 p-4" key={`learner-card-skeleton-${index}`}>
+                      <div className="h-4 w-2/3 rounded bg-slate-200" />
+                      <div className="h-3 w-4/5 rounded bg-slate-100" />
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="h-3 w-3/4 rounded bg-slate-100" />
+                        <div className="h-3 w-3/4 rounded bg-slate-100" />
+                      </div>
+                    </div>
+                  )) : learners.map((learner) => (
+                    <article className="space-y-3 p-4" key={learner.id}>
+                      <div className="flex min-w-0 items-center gap-3">
+                        <Avatar name={learner.name || learner.identifier} />
+                        <button
+                          className="min-w-0 flex-1 truncate border-0 bg-transparent p-0 text-left text-sm font-semibold text-blue-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+                          onClick={() => openLearnerProfile(learner)}
+                          type="button"
+                        >
+                          {learner.name || 'Unnamed learner'}
+                        </button>
+                        <Badge tone={statusTone(learner.status)}>{learner.status}</Badge>
+                      </div>
+                      {learner.type === 'email' || learner.identifier?.includes('@')
+                        ? <a className="block truncate text-sm text-blue-600 hover:underline" href={`mailto:${learner.identifier}`}>{learner.identifier}</a>
+                        : <p className="m-0 truncate text-sm text-slate-600">{learner.identifier || 'Email not available'}</p>}
+                      <dl className="grid grid-cols-2 gap-3 text-xs">
+                        <div className="min-w-0">
+                          <dt className="text-slate-500">Phone</dt>
+                          <dd className="mt-1 truncate text-slate-700">{learner.phone || 'Not available'}</dd>
+                        </div>
+                        <div>
+                          <dt className="text-slate-500">Joined</dt>
+                          <dd className="mt-1 text-slate-700">{learner.createdAt ? new Date(learner.createdAt).toLocaleDateString() : '—'}</dd>
+                        </div>
+                      </dl>
+                      <div className="flex justify-end border-t border-slate-100 pt-2">
+                        <button
+                          className={`border-0 bg-transparent p-1 text-xs font-semibold ${learner.status === 'suspended' ? 'text-slate-600 hover:text-slate-900' : 'text-rose-600 hover:text-rose-800'}`}
+                          onClick={() => changeLearnerStatus(learner)}
+                          type="button"
+                        >
+                          {learner.status === 'suspended' ? 'Restore learner' : 'Suspend learner'}
+                        </button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+                <div className="hidden overflow-x-auto overscroll-x-contain md:block">
                   <table className="w-full min-w-[900px] border-collapse text-left text-sm">
                     <thead className="bg-white text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
                       <tr>
@@ -1964,7 +2027,7 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
                 {!loading && !learners.length && <div className="px-4 py-10"><EmptyState description="Try a different name or email." icon={Users} title="No learner accounts found." /></div>}
               </div>
               {learnerTotal > LEARNER_PAGE_SIZE && (
-                <nav aria-label="Learner pages" className="flex items-center justify-between gap-3 border-t border-slate-200 pt-3">
+                <nav aria-label="Learner pages" className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3">
                   <button
                     className={`${softButtonClass} !rounded-none !px-2.5 !py-1.5`}
                     disabled={learnerPage <= 1 || loading || learnerListLoading}
@@ -1973,7 +2036,7 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
                   >
                     <ChevronLeft size={15} /> Previous
                   </button>
-                  <span className="text-center text-xs font-medium text-slate-500">
+                  <span className="order-first w-full text-center text-xs font-medium text-slate-500 sm:order-none sm:w-auto">
                     Showing {((learnerPage - 1) * LEARNER_PAGE_SIZE) + 1}–{Math.min(learnerPage * LEARNER_PAGE_SIZE, learnerTotal)} of {learnerTotal} learners · Page {learnerPage} of {Math.ceil(learnerTotal / LEARNER_PAGE_SIZE)}
                   </span>
                   <button
@@ -1993,8 +2056,8 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
           {view === 'enrollments' && showEnrollments && (
             <>
               {selectedEnrollmentLearner ? (
-                <section className="space-y-7">
-                  <header className="flex items-center justify-between gap-4 border-b border-slate-200 pb-6">
+                <section className="min-w-0 space-y-7">
+                  <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-4 sm:gap-4 sm:pb-6">
                     <div className="flex min-w-0 items-center gap-3">
                       <button
                         aria-label="Back to enrollments"
@@ -2007,8 +2070,8 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
                       </button>
                       <p className="m-0 min-w-0 truncate text-sm text-blue-600">{selectedEnrollmentLearner.learner?.identifier || 'Learner details'}</p>
                     </div>
-                    <div className="shrink-0">
-                      <span className="text-sm text-slate-500">
+                    <div className="w-full text-right sm:w-auto">
+                      <span className="text-xs text-slate-500 sm:text-sm">
                         {enrollmentLearnerLoading
                           ? 'Loading course records…'
                           : `${selectedEnrollmentLearner.enrollments?.length ?? 0} course${selectedEnrollmentLearner.enrollments?.length === 1 ? '' : 's'} enrolled`}
@@ -2020,7 +2083,40 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
                     <p className="m-0 py-12 text-center text-sm text-slate-500">Loading course enrollments…</p>
                   ) : selectedEnrollmentLearner.enrollments?.length ? (
                     <>
-                      <div className="overflow-x-auto">
+                      <div className="divide-y divide-slate-200 md:hidden">
+                        {visibleEnrollmentCourses.map((item) => {
+                          const progress = Math.min(100, Math.max(0, Number(item.progress) || 0));
+                          return (
+                            <article className="space-y-3 py-4" key={item.courseId}>
+                              <h3 className="m-0 text-sm font-semibold leading-5 text-slate-900">{item.courseTitle}</h3>
+                              <dl className="grid grid-cols-2 gap-x-3 gap-y-3 text-xs">
+                                <div className="min-w-0">
+                                  <dt className="text-slate-500">Instructor</dt>
+                                  <dd className="mt-1 truncate text-slate-700">{item.instructorName || 'Not specified'}</dd>
+                                </div>
+                                <div>
+                                  <dt className="text-slate-500">Date enrolled</dt>
+                                  <dd className="mt-1 text-slate-700">{formatAdminDate(item.purchasedAt || item.createdAt)}</dd>
+                                </div>
+                                <div>
+                                  <dt className="text-slate-500">Amount paid</dt>
+                                  <dd className="mt-1 font-medium text-emerald-700">{formatAdminCurrency(item.purchasePrice, item.currency)}</dd>
+                                </div>
+                                <div>
+                                  <dt className="text-slate-500">Course progress</dt>
+                                  <dd className="mt-1 flex items-center gap-2">
+                                    <span aria-label={`${progress}% complete`} className="h-1.5 w-16 overflow-hidden rounded-full bg-slate-100" role="img">
+                                      <span className="block h-full rounded-full bg-violet-500" style={{ width: `${progress}%` }} />
+                                    </span>
+                                    <span className="tabular-nums text-slate-600">{progress}%</span>
+                                  </dd>
+                                </div>
+                              </dl>
+                            </article>
+                          );
+                        })}
+                      </div>
+                      <div className="hidden overflow-x-auto overscroll-x-contain md:block">
                         <table className="w-full min-w-[820px] table-fixed border-collapse text-left text-sm">
                           <colgroup>
                             <col className="w-[27%]" />
@@ -2062,7 +2158,7 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
                         </table>
                       </div>
                       {enrollmentCoursePageCount > 1 && (
-                        <nav aria-label="Learner course pages" className="flex items-center justify-between border-t border-slate-200 pt-3">
+                        <nav aria-label="Learner course pages" className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3">
                           <button
                             aria-label="Previous course page"
                             className={`${softButtonClass} !px-2.5 !py-1.5`}
@@ -2072,7 +2168,7 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
                           >
                             <ChevronLeft size={15} /> Previous
                           </button>
-                          <span className="text-xs font-medium text-slate-500">
+                          <span className="order-first w-full text-center text-xs font-medium text-slate-500 sm:order-none sm:w-auto">
                             Showing {(currentEnrollmentCoursePage - 1) * enrollmentCoursesPerPage + 1}–{Math.min(currentEnrollmentCoursePage * enrollmentCoursesPerPage, learnerCourses.length)} of {learnerCourses.length} courses · Page {currentEnrollmentCoursePage} of {enrollmentCoursePageCount}
                           </span>
                           <button
@@ -2108,8 +2204,29 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
                     }
                     title="Enrollments"
                   />
-                  <div className="overflow-hidden border border-slate-200 bg-white">
-                    <div className="overflow-x-auto">
+                  <div className="min-w-0 overflow-hidden border border-slate-200 bg-white">
+                    <div className="divide-y divide-slate-200 md:hidden">
+                      {filteredEnrollments.map((enrollment) => (
+                        <article className="space-y-3 p-4" key={enrollment.id}>
+                          <div className="flex min-w-0 items-center gap-3">
+                            <Avatar name={enrollment.learnerName} />
+                            {enrollment.learnerId ? (
+                              <button className="min-w-0 flex-1 truncate border-0 bg-transparent p-0 text-left text-sm font-semibold text-blue-700 hover:underline" onClick={() => openEnrollmentLearner(enrollment)} type="button">
+                                {enrollment.learnerName}
+                              </button>
+                            ) : <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-800">{enrollment.learnerName}</span>}
+                          </div>
+                          {enrollment.learnerIdentifier?.includes('@')
+                            ? <a className="block truncate text-sm text-blue-600 hover:underline" href={`mailto:${enrollment.learnerIdentifier}`}>{enrollment.learnerIdentifier}</a>
+                            : <p className="m-0 text-sm text-slate-600">{enrollment.learnerIdentifier || 'Email not available'}</p>}
+                          <div className="border-t border-slate-100 pt-2">
+                            <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Course</span>
+                            <p className="m-0 mt-1 text-sm font-medium leading-5 text-slate-800">{enrollment.courseTitle}</p>
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                    <div className="hidden overflow-x-auto overscroll-x-contain md:block">
                       <table className="w-full min-w-[900px] border-collapse text-left text-sm">
                         <thead className="bg-white text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
                           <tr>
@@ -2184,7 +2301,7 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
         <div aria-labelledby="course-drawer-title" aria-modal="true" className="fixed inset-0 z-50 flex justify-end" role="dialog">
           <button aria-label="Close panel" className="absolute inset-0 cursor-default bg-slate-900/40" onClick={closeCourseDrawer} type="button" />
           <form className="relative flex h-full w-full max-w-xl flex-col bg-white shadow-2xl" id="course-form" onSubmit={submitCourse}>
-            <header className="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-5">
+            <header className="flex items-start justify-between gap-3 border-b border-slate-100 px-4 py-4 sm:gap-4 sm:px-6 sm:py-5">
               <div className="flex items-center gap-3">
                 <span className="grid h-10 w-10 place-items-center rounded-xl bg-violet-50 text-violet-600">{editingId ? <Pencil size={18} /> : <Plus size={18} />}</span>
                 <div>
@@ -2195,10 +2312,10 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
               <button aria-label="Close panel" className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700" onClick={closeCourseDrawer} type="button"><X size={18} /></button>
             </header>
 
-            <div className="flex-1 space-y-7 overflow-y-auto px-6 py-6">
+            <div className="flex-1 space-y-7 overflow-y-auto px-4 py-5 sm:px-6 sm:py-6">
               <section>
                 <h3 className="m-0 mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">Basic details</h3>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <label className={`${labelClass} sm:col-span-2`}>Course title<input className={inputClass} name="title" onChange={updateCourseField} placeholder="e.g. Product Design Fundamentals" required value={courseForm.title} /></label>
                   <label className={labelClass}>Level<select className={inputClass} name="level" onChange={updateCourseField} required value={courseForm.level}><option disabled value="">Select a level</option><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select></label>
                   <label className={`${labelClass} sm:col-span-2`}>Publishing<select className={inputClass} name="status" onChange={updateCourseField} required value={courseForm.status}><option disabled value="">Select publishing status</option><option value="published">Published</option><option value="draft">Draft</option></select></label>
@@ -2285,8 +2402,8 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
                 <div className="grid gap-4">
                   <div className={labelClass}>
                     <span>Course image URL</span>
-                    <div className="flex gap-2">
-                      <input className={`${inputClass} flex-1`} name="image" onChange={updateCourseField} placeholder="Paste image URL" required type="url" value={courseForm.image} />
+                    <div className="flex flex-wrap gap-2">
+                      <input className={`${inputClass} min-w-0 flex-1`} name="image" onChange={updateCourseField} placeholder="Paste image URL" required type="url" value={courseForm.image} />
                       <label className={`${softButtonClass} shrink-0 cursor-pointer !px-3`}>
                         Upload &amp; crop
                         <input accept="image/jpeg,image/png,image/webp" className="hidden" onChange={handleCoverImageUpload} type="file" />
@@ -2298,7 +2415,7 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
               </section>
             </div>
 
-            <footer className="flex items-center justify-end gap-3 border-t border-slate-100 bg-slate-50/60 px-6 py-4">
+            <footer className="flex flex-wrap items-center justify-end gap-3 border-t border-slate-100 bg-slate-50/60 px-4 py-4 sm:px-6">
               <button className={softButtonClass} onClick={closeCourseDrawer} type="button">Cancel</button>
               <button className={buttonClass} type="submit">{editingId ? <Pencil size={15} /> : <Plus size={16} />}{editingId ? 'Save changes' : 'Create course'}</button>
             </footer>
@@ -2310,7 +2427,7 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
         <div aria-labelledby="mock-interview-drawer-title" aria-modal="true" className="fixed inset-0 z-50 flex justify-end" role="dialog">
           <button aria-label="Close mock interview form" className="absolute inset-0 cursor-default bg-slate-900/40" onClick={closeMockInterviewDrawer} type="button" />
           <form className="relative flex h-full w-full max-w-xl flex-col bg-white shadow-2xl" onSubmit={submitMockInterview}>
-            <header className="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-5">
+            <header className="flex items-start justify-between gap-3 border-b border-slate-100 px-4 py-4 sm:gap-4 sm:px-6 sm:py-5">
               <div>
                 <h2 className="m-0 font-[Manrope,sans-serif] text-lg font-bold text-slate-900" id="mock-interview-drawer-title">
                   {editingMockInterviewId ? 'Edit mock interview' : 'Add mock interview'}
@@ -2320,7 +2437,7 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
               <button aria-label="Close mock interview form" className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700" onClick={closeMockInterviewDrawer} type="button"><X size={18} /></button>
             </header>
 
-            <div className="flex-1 space-y-5 overflow-y-auto px-6 py-6">
+            <div className="flex-1 space-y-5 overflow-y-auto px-4 py-5 sm:px-6 sm:py-6">
               <label className={labelClass}>
                 <span>Type</span>
                 <select
@@ -2389,7 +2506,7 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
               </label>
               <div className={labelClass}>
                 <span>Cover image</span>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <input
                     className={`${inputClass} flex-1`}
                     onChange={(event) => setMockInterviewForm((current) => ({ ...current, image: event.target.value }))}
@@ -2423,7 +2540,7 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
               </div>
             </div>
 
-            <footer className="flex items-center justify-end gap-3 border-t border-slate-100 bg-slate-50/60 px-6 py-4">
+            <footer className="flex flex-wrap items-center justify-end gap-3 border-t border-slate-100 bg-slate-50/60 px-4 py-4 sm:px-6">
               <button className={softButtonClass} onClick={closeMockInterviewDrawer} type="button">Cancel</button>
               <button className={buttonClass} type="submit">
                 {editingMockInterviewId ? <Pencil size={15} /> : <Plus size={16} />}
@@ -3159,7 +3276,7 @@ function AdminOperationsPage({ courses, learners, onRefresh, panel, onPanelChang
   }
 
   return (
-    <div className="space-y-6" id="platform-tools">
+    <div className="min-w-0 space-y-6" id="platform-tools">
       <PageHeader
         title={activePanel ? activePanel[1] : 'Platform operations'}
       />
@@ -3295,7 +3412,7 @@ function AdminOperationsPage({ courses, learners, onRefresh, panel, onPanelChang
             ))}
           </div>
 
-          <div aria-label="Reporting period" className="grid w-fit grid-cols-3 divide-x divide-slate-200 border border-slate-300 bg-white">
+          <div aria-label="Reporting period" className="grid w-full max-w-md grid-cols-3 divide-x divide-slate-200 border border-slate-300 bg-white sm:w-fit">
             {[
               ['month', 'This month'],
               ['sixMonths', 'Last 6 months'],
@@ -3408,7 +3525,27 @@ function AdminOperationsPage({ courses, learners, onRefresh, panel, onPanelChang
                 </label>
                 <button className={`${buttonClass} !rounded-none`} disabled={learnerLoading}>{learnerLoading ? 'Searching…' : 'Search'}</button>
               </form>
-              <DataTable className="!rounded-none" headers={['Learner', 'Email / phone', 'Status', 'Joined', 'Actions']} title="Learners">
+              <section className="space-y-3 md:hidden">
+                <h2 className="m-0 text-sm font-semibold text-slate-900">Learners</h2>
+                {visibleLearners.map((learner) => (
+                  <article className="space-y-3 border border-slate-200 bg-white p-4" key={learner.id}>
+                    <div className="flex min-w-0 items-center gap-3">
+                      <Avatar name={learner.name || learner.identifier} />
+                      <button className="min-w-0 flex-1 truncate border-0 bg-transparent p-0 text-left text-sm font-semibold text-violet-700 hover:underline" onClick={() => showLearner(learner)} type="button">
+                        {learner.name || 'Unnamed learner'}
+                      </button>
+                      <Badge tone={statusTone(learner.status)}>{learner.status}</Badge>
+                    </div>
+                    <p className="m-0 break-all text-xs text-slate-500">{learner.identifier}</p>
+                    <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-2 text-xs">
+                      <span className="text-slate-500">Joined {learner.createdAt ? new Date(learner.createdAt).toLocaleDateString() : '—'}</span>
+                      <button className={linkClass} onClick={() => showLearner(learner)} type="button">View</button>
+                    </div>
+                  </article>
+                ))}
+                {!visibleLearners.length && <EmptyState description="Try searching another learner." icon={Users} title="No learners found." />}
+              </section>
+              <DataTable className="!rounded-none hidden md:block" headers={['Learner', 'Email / phone', 'Status', 'Joined', 'Actions']} title="Learners">
                 {visibleLearners.map((learner) => (
                   <tr key={learner.id}>
                     <Cell><button className="border-0 bg-transparent p-0 text-left font-semibold text-violet-700 hover:underline" onClick={() => showLearner(learner)} type="button">{learner.name || 'Unnamed learner'}</button><div className="text-[10px] text-slate-400">{learner.id}</div></Cell>
@@ -3421,7 +3558,7 @@ function AdminOperationsPage({ courses, learners, onRefresh, panel, onPanelChang
                 {!visibleLearners.length && <EmptyRow cols={5}>No learners found.</EmptyRow>}
               </DataTable>
               {learnerTotal > LEARNER_PAGE_SIZE && (
-                <nav aria-label="Learner pages" className="flex items-center justify-between gap-3 border-t border-slate-200 pt-3">
+                <nav aria-label="Learner pages" className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3">
                   <button
                     className={`${softButtonClass} !rounded-none !px-2.5 !py-1.5`}
                     disabled={learnerPage <= 1 || learnerLoading}
@@ -3430,7 +3567,7 @@ function AdminOperationsPage({ courses, learners, onRefresh, panel, onPanelChang
                   >
                     <ChevronLeft size={15} /> Previous
                   </button>
-                  <span className="text-center text-xs font-medium text-slate-500">
+                  <span className="order-first w-full text-center text-xs font-medium text-slate-500 sm:order-none sm:w-auto">
                     Showing {((learnerPage - 1) * LEARNER_PAGE_SIZE) + 1}–{Math.min(learnerPage * LEARNER_PAGE_SIZE, learnerTotal)} of {learnerTotal} learners · Page {learnerPage} of {Math.ceil(learnerTotal / LEARNER_PAGE_SIZE)}
                   </span>
                   <button
@@ -3446,11 +3583,49 @@ function AdminOperationsPage({ courses, learners, onRefresh, panel, onPanelChang
             </div>
 
             <div className="space-y-4">
-              <form className="flex gap-2" onSubmit={(event) => { event.preventDefault(); loadEnrollments(); }}>
-                <input aria-label="Filter enrollments" className={`${inputClass} !rounded-none flex-1`} onChange={(event) => setEnrollmentSearch(event.target.value)} placeholder="Filter enrollments by learner or course" value={enrollmentSearch} />
+              <form className="flex flex-wrap gap-2" onSubmit={(event) => { event.preventDefault(); loadEnrollments(); }}>
+                <input aria-label="Filter enrollments" className={`${inputClass} !rounded-none min-w-0 flex-1`} onChange={(event) => setEnrollmentSearch(event.target.value)} placeholder="Filter enrollments by learner or course" value={enrollmentSearch} />
                 <button className={`${softButtonClass} !rounded-none`}>Filter</button>
               </form>
-              <DataTable className="!rounded-none" headers={['Learner', 'Course', 'Progress', 'Enrolled', 'Access']} title="Enrollments">
+              <section className="space-y-3 md:hidden">
+                <h2 className="m-0 text-sm font-semibold text-slate-900">Enrollments</h2>
+                {enrollments.map((item) => {
+                  const progress = Math.min(100, Math.max(0, Number(item.progress) || 0));
+                  return (
+                    <article className="space-y-3 border border-slate-200 bg-white p-4" key={item.id}>
+                      <div>
+                        <p className="m-0 text-sm font-semibold text-slate-900">{item.learnerName}</p>
+                        <p className="m-0 mt-1 break-all text-xs text-slate-500">{item.learnerIdentifier}</p>
+                      </div>
+                      <div className="border-t border-slate-100 pt-2">
+                        <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Course</span>
+                        <p className="m-0 mt-1 text-sm leading-5 text-slate-800">{item.courseTitle}</p>
+                      </div>
+                      <dl className="grid grid-cols-2 gap-3 text-xs">
+                        <div>
+                          <dt className="text-slate-500">Progress</dt>
+                          <dd className="mt-1 flex items-center gap-2">
+                            <span aria-label={`${progress}% complete`} className="h-1.5 w-14 overflow-hidden rounded-full bg-slate-100" role="img">
+                              <span className="block h-full rounded-full bg-violet-500" style={{ width: `${progress}%` }} />
+                            </span>
+                            <span className="text-slate-600">{progress}%</span>
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-slate-500">Enrolled</dt>
+                          <dd className="mt-1 text-slate-700">{item.createdAt ? new Date(item.createdAt).toLocaleDateString() : '—'}</dd>
+                        </div>
+                      </dl>
+                      <div className="flex flex-wrap justify-end gap-3 border-t border-slate-100 pt-2">
+                        <button className={dangerLinkClass} onClick={() => perform(() => apiRequest(`/api/admin/platform/enrollments/${item.id}`, { method: 'DELETE' }), 'Enrollment revoked.', loadEnrollments)} type="button">Revoke</button>
+                        {['owner', 'course_manager'].includes(role) && <button className={linkClass} onClick={() => { setError(''); setNotice(''); setTransferCourseId(''); setTransferCourseMenuOpen(false); setEnrollmentToTransfer(item); }} type="button">Transfer</button>}
+                      </div>
+                    </article>
+                  );
+                })}
+                {!enrollments.length && <EmptyState description="Enrollments will appear here once learners join a course." icon={ClipboardList} title="No enrollments found." />}
+              </section>
+              <DataTable className="!rounded-none hidden md:block" headers={['Learner', 'Course', 'Progress', 'Enrolled', 'Access']} title="Enrollments">
                 {enrollments.map((item) => (
                   <tr key={item.id}>
                     <Cell>{item.learnerName}<div className="text-xs text-slate-400">{item.learnerIdentifier}</div></Cell>

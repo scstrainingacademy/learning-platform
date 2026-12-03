@@ -6,6 +6,7 @@ import { Client } from 'basic-ftp';
 
 const fileCategoryDirectories = {
   avatars: 'profile_photos',
+  'admin-avatars': 'admin_profile',
   resumes: 'resumes',
 };
 

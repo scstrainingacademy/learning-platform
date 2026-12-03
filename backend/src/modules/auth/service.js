@@ -12,7 +12,7 @@ const MAX_ATTEMPTS = 5;
 let client;
 let database;
 
-function useCpanelFileStorage() {
+export function isCpanelFileStorageEnabled() {
   const provider = String(process.env.UPLOAD_FILE_STORAGE || 'legacy').trim().toLowerCase();
   if (!['legacy', 'cpanel-ftps'].includes(provider)) {
     throw new Error('UPLOAD_FILE_STORAGE must be either "legacy" or "cpanel-ftps".');
@@ -528,7 +528,7 @@ export async function setEmailMarketingConsent(userId, consent) {
 
 export async function saveUserAvatar(userId, file) {
   validateImageFile(file, 2 * 1024 * 1024, 'Profile photo');
-  const useCpanelStorage = useCpanelFileStorage();
+  const useCpanelStorage = isCpanelFileStorageEnabled();
   const db = await getDatabase();
   const profiles = db.collection('profiles');
   const existing = await profiles.findOne(
@@ -635,7 +635,7 @@ export async function removeUserAvatar(userId) {
 }
 
 export async function saveUserResume(userId, file) {
-  const useCpanelStorage = useCpanelFileStorage();
+  const useCpanelStorage = isCpanelFileStorageEnabled();
   console.info('[storage] resume upload provider selected', useCpanelStorage ? 'cpanel-ftps' : 'legacy');
   if (!file || file.size > 5 * 1024 * 1024) {
     const error = new Error('Resume must be a file smaller than 5 MB.');

@@ -70,3 +70,22 @@ export async function downloadAdminFile(url, suggestedName) {
   link.remove();
   URL.revokeObjectURL(objectUrl);
 }
+
+export async function getAdminBlob(url) {
+  const response = await fetch(resolveApiUrl(url), { headers: authHeaders() });
+  if (response.status === 401) {
+    clearAdminToken();
+    window.dispatchEvent(new Event('admin-session-expired'));
+  }
+  if (!response.ok) {
+    let message = 'The request could not be completed.';
+    try {
+      const data = await response.json();
+      message = data.error || message;
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+    }
+    throw new Error(message);
+  }
+  return response.blob();
+}

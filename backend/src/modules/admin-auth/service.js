@@ -1,7 +1,8 @@
 import crypto from 'node:crypto';
 import { sendEmail } from '../../utils/mail.js';
 import { deleteCloudinaryImage, uploadImage, validateImageFile } from '../../utils/cloudinary.js';
-import { connectDatabase } from '../auth/service.js';
+import { deletePrivateFile, downloadPrivateFile, uploadPrivateFile } from '../../utils/cpanel-ftps-storage.js';
+import { connectDatabase, isCpanelFileStorageEnabled } from '../auth/service.js';
 
 const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
 const EMAIL_CHANGE_TTL_MS = 10 * 60 * 1000;
@@ -260,9 +261,43 @@ export async function getAdminProfile(admin) {
   const database = await connectDatabase();
   const profile = await database.collection('admin_profiles').findOne(
     { identityKey },
-    { projection: { name: 1, photoUrl: 1 } },
+    { projection: { name: 1, photoUrl: 1, photoStoragePath: 1 } },
   );
-  return { name: profile?.name || '', photoUrl: profile?.photoUrl || '' };
+  return {
+    name: profile?.name || '',
+    photoUrl: (profile?.photoStoragePath || profile?.photoUrl)
+      ? '/api/admin-auth/account/profile/photo'
+      : '',
+  };
+}
+
+export async function getAdminProfilePhoto(admin) {
+  const identityKey = getAdminProfileIdentity(admin);
+  const database = await connectDatabase();
+  const profile = await database.collection('admin_profiles').findOne(
+    { identityKey },
+    { projection: { photoUrl: 1, photoStoragePath: 1, photoContentType: 1 } },
+  );
+  if (!profile?.photoStoragePath && !profile?.photoUrl) {
+    throw makeError('No profile photo has been uploaded.', 404);
+  }
+  if (profile.photoStoragePath) {
+    return {
+      contentType: profile.photoContentType || 'application/octet-stream',
+      data: await downloadPrivateFile(profile.photoStoragePath),
+    };
+  }
+
+  const photoUrl = new URL(profile.photoUrl);
+  if (photoUrl.protocol !== 'https:' || photoUrl.hostname !== 'res.cloudinary.com') {
+    throw makeError('The saved profile photo URL is invalid.', 502);
+  }
+  const imageResponse = await fetch(photoUrl);
+  if (!imageResponse.ok) throw makeError('The saved profile photo could not be retrieved from Cloudinary.', 502);
+  return {
+    contentType: imageResponse.headers.get('content-type') || 'image/jpeg',
+    data: Buffer.from(await imageResponse.arrayBuffer()),
+  };
 }
 
 export async function updateAdminProfile(admin, { name: rawName, file }) {
@@ -274,23 +309,39 @@ export async function updateAdminProfile(admin, { name: rawName, file }) {
   const database = await connectDatabase();
   const profiles = database.collection('admin_profiles');
   const existing = await profiles.findOne({ identityKey });
-  const uploaded = file ? await uploadImage(file, 'skillpath/admin-profile-avatars') : null;
+  const useCpanelStorage = Boolean(file && isCpanelFileStorageEnabled());
+  const uploaded = file
+    ? useCpanelStorage
+      ? { storagePath: await uploadPrivateFile(file.buffer, 'admin-avatars', imageExtension(file.mimetype)) }
+      : await uploadImage(file, 'skillpath/admin-profile-avatars')
+    : null;
   const changes = { name, updatedAt: new Date() };
   if (uploaded) {
-    changes.photoUrl = uploaded.url;
-    changes.photoPublicId = uploaded.publicId;
+    if (useCpanelStorage) {
+      changes.photoStoragePath = uploaded.storagePath;
+      changes.photoContentType = file.mimetype;
+    } else {
+      changes.photoUrl = uploaded.url;
+      changes.photoPublicId = uploaded.publicId;
+    }
   }
 
   try {
     await profiles.updateOne(
       { identityKey },
-      { $set: changes, $setOnInsert: { identityKey, createdAt: new Date() } },
+      {
+        $set: changes,
+        ...(uploaded && useCpanelStorage ? { $unset: { photoUrl: '', photoPublicId: '' } } : {}),
+        ...(uploaded && !useCpanelStorage ? { $unset: { photoStoragePath: '', photoContentType: '' } } : {}),
+        $setOnInsert: { identityKey, createdAt: new Date() },
+      },
       { upsert: true },
     );
   } catch (error) {
     if (uploaded) {
       try {
-        await deleteCloudinaryImage(uploaded.publicId);
+        if (uploaded.storagePath) await deletePrivateFile(uploaded.storagePath);
+        else await deleteCloudinaryImage(uploaded.publicId);
       } catch (cleanupError) {
         error.cleanupError = cleanupError;
       }
@@ -298,6 +349,7 @@ export async function updateAdminProfile(admin, { name: rawName, file }) {
     throw error;
   }
 
+  if (uploaded && existing?.photoStoragePath) await deletePrivateFile(existing.photoStoragePath);
   if (uploaded && existing?.photoPublicId) await deleteCloudinaryImage(existing.photoPublicId);
   return getAdminProfile(admin);
 }
@@ -307,7 +359,13 @@ export async function deleteAdminProfilePhoto(admin) {
   const database = await connectDatabase();
   const profiles = database.collection('admin_profiles');
   const existing = await profiles.findOne({ identityKey });
-  if (existing?.photoPublicId) {
+  if (existing?.photoStoragePath) {
+    await profiles.updateOne(
+      { identityKey },
+      { $unset: { photoUrl: '', photoPublicId: '', photoStoragePath: '', photoContentType: '' }, $set: { updatedAt: new Date() } },
+    );
+    await deletePrivateFile(existing.photoStoragePath);
+  } else if (existing?.photoPublicId) {
     await profiles.updateOne(
       { identityKey },
       { $unset: { photoUrl: '', photoPublicId: '' }, $set: { updatedAt: new Date() } },
@@ -320,6 +378,14 @@ export async function deleteAdminProfilePhoto(admin) {
     );
   }
   return getAdminProfile(admin);
+}
+
+function imageExtension(contentType) {
+  return {
+    'image/jpeg': '.jpg',
+    'image/png': '.png',
+    'image/webp': '.webp',
+  }[contentType];
 }
 
 function normalizeAdminEmail(value) {

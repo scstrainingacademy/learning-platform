@@ -1,5 +1,5 @@
 import {
-  completeAdminPasswordReset, createAdminUser, deleteAdminProfilePhoto, deleteAdminSession, getAdminProfile,
+  completeAdminPasswordReset, createAdminUser, deleteAdminProfilePhoto, deleteAdminSession, getAdminProfile, getAdminProfilePhoto,
   getAdminSession, listAdminUsers, loginAdmin, requestAdminEmailChange, requestAdminPasswordReset,
   updateAdminProfile, updateAdminUser, verifyAdminEmailChange,
 } from './service.js';
@@ -62,6 +62,17 @@ export async function requestPasswordReset(request, response, next) {
 export async function currentAdminProfile(request, response, next) {
   try {
     return response.json(await getAdminProfile(request.admin));
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function currentAdminProfilePhoto(request, response, next) {
+  try {
+    const photo = await getAdminProfilePhoto(request.admin);
+    response.set('Cache-Control', 'private, no-store');
+    response.type(photo.contentType);
+    return response.send(photo.data);
   } catch (error) {
     return next(error);
   }
