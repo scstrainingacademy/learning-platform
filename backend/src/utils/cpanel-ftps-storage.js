@@ -80,7 +80,9 @@ export async function uploadPrivateFile(buffer, category, extension) {
     const categoryDirectory = path.posix.join(remoteDirectory, directoryName);
     const remotePath = path.posix.join(categoryDirectory, `${crypto.randomUUID()}${extension.toLowerCase()}`);
     await client.ensureDir(categoryDirectory);
+    const workingDirectory = await client.pwd();
     await client.uploadFrom(Readable.from([buffer]), path.posix.basename(remotePath));
+    console.info('[storage] FTPS upload complete', { category, workingDirectory });
     return remotePath;
   });
 }
