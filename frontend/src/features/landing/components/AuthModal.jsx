@@ -4,6 +4,9 @@ import JoinApplication from './JoinApplication.jsx';
 import '../authFlipStyles.css';
 import { postJson } from '../../../services/api.js';
 
+const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+let googleScriptPromise;
+
 function GoogleMark() {
   return (
     <svg viewBox="0 0 48 48" role="img" aria-label="Google">
@@ -71,6 +74,9 @@ function OtpInput({ digits, onChange, style }) {
 }
 
 function AuthModal() {
+  const googleLoginButton = React.useRef(null);
+  const googleSignupButton = React.useRef(null);
+  const googleSignInInProgress = React.useRef(false);
   const [mode, setMode] = useState('');
   const [notice, setNotice] = useState('');
   const [step, setStep] = useState('identifier');
@@ -82,6 +88,103 @@ function AuthModal() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (mode !== 'login' && mode !== 'signup') return undefined;
+    if (!googleClientId) {
+      setError('Google sign-in is not configured. Add VITE_GOOGLE_CLIENT_ID to the frontend and GOOGLE_CLIENT_ID to the backend.');
+      return undefined;
+    }
+
+    let active = true;
+    const loadGoogleIdentityServices = () => {
+      if (window.google?.accounts?.id) return Promise.resolve(window.google);
+      if (!googleScriptPromise) {
+        googleScriptPromise = new Promise((resolve, reject) => {
+          const script = document.createElement('script');
+          script.src = 'https://accounts.google.com/gsi/client';
+          script.async = true;
+          script.defer = true;
+          script.onload = () => {
+            if (window.google?.accounts?.id) resolve(window.google);
+            else {
+              googleScriptPromise = null;
+              reject(new Error('Google sign-in could not be initialized.'));
+            }
+          };
+          script.onerror = () => {
+            googleScriptPromise = null;
+            reject(new Error('Google sign-in could not be loaded.'));
+          };
+          document.head.appendChild(script);
+        });
+      }
+      return googleScriptPromise;
+    };
+
+    const completeGoogleSignIn = (credential) => {
+      if (googleSignInInProgress.current) return;
+      if (!credential) {
+        setError('Google did not return a sign-in credential. Please try again.');
+        return;
+      }
+      googleSignInInProgress.current = true;
+      setBusy(true);
+      setError('');
+      postJson('/api/auth/google', { credential })
+        .then((result) => {
+          localStorage.setItem('scs_session_token', result.token);
+          localStorage.setItem('scs_user', JSON.stringify(result.user));
+          window.dispatchEvent(new CustomEvent('scs-auth-state', { detail: result.user }));
+          const shouldRedirectToCheckout = localStorage.getItem('scs_checkout_redirect') === '1';
+          localStorage.removeItem('scs_checkout_redirect');
+          if (shouldRedirectToCheckout) {
+            window.location.assign('/checkout');
+            return;
+          }
+          close();
+          setNotice('');
+        })
+        .catch((requestError) => setError(requestError.message))
+        .finally(() => {
+          googleSignInInProgress.current = false;
+          setBusy(false);
+        });
+    };
+
+    loadGoogleIdentityServices()
+      .then((google) => {
+        if (!active) return;
+        google.accounts.id.initialize({
+          client_id: googleClientId,
+          callback: (response) => completeGoogleSignIn(response.credential),
+          auto_select: false,
+        });
+        [
+          [googleLoginButton.current, 'signin_with'],
+          [googleSignupButton.current, 'signup_with'],
+        ].forEach(([container, text]) => {
+          if (!container) return;
+          container.replaceChildren();
+          google.accounts.id.renderButton(container, {
+            theme: 'outline',
+            size: 'large',
+            shape: 'rectangular',
+            text,
+            width: Math.min(400, Math.max(200, Math.floor(container.getBoundingClientRect().width))),
+          });
+        });
+      })
+      .catch((loadError) => {
+        if (active) setError(loadError.message);
+      });
+
+    return () => {
+      active = false;
+      googleLoginButton.current?.replaceChildren();
+      googleSignupButton.current?.replaceChildren();
+    };
+  }, [mode]);
 
   useEffect(() => {
     const open = (event) => {
@@ -193,7 +296,9 @@ function AuthModal() {
             {step !== 'otp' && <p className="auth-flip-switch item" style={{ '--i': 3 }}>Use <button type="button" onClick={() => setLoginMethod((method) => method === 'otp' ? 'password' : 'otp')}>{loginMethod === 'otp' ? 'password' : 'OTP'} instead</button></p>}
             {error && <p className="auth-error item" role="alert">{error}</p>}
             <p className="auth-login-divider item" style={{ '--i': 3 }}>Other log in options</p>
-            <button className="auth-login-google item" style={{ '--i': 4 }} type="button" onClick={() => setError('Google sign-in will be available when authentication is connected.')}><GoogleMark /><span>Sign in with Google</span></button>
+            {googleClientId
+              ? <div ref={googleLoginButton} className="auth-google-button item" style={{ '--i': 4 }} />
+              : <button className="auth-login-google item" style={{ '--i': 4 }} type="button" disabled><GoogleMark /><span>Sign in with Google</span></button>}
             <p className="auth-flip-switch item" style={{ '--i': 5 }}>Don’t have an account? <button type="button" onClick={() => switchMode('signup')}>Sign Up</button></p>
           </form>
           <div className="auth-flip-panel is-info is-login-info" aria-hidden={mode !== 'login'}><img className="auth-flip-illustration item" src="/videos/Login.svg" alt="" /><h2 className="auth-flip-hello item" style={{ '--i': 1 }}>Welcome back</h2><p className="auth-flip-copy item" style={{ '--i': 2 }}>Continue your learning journey with expert-led BIM and computational design training.</p></div>
@@ -204,7 +309,9 @@ function AuthModal() {
             <button className="auth-flip-submit auth-register-continue item" style={{ '--i': 3 }} type="submit" disabled={busy}>{busy ? 'Please wait...' : step === 'otp' ? 'Verify OTP' : 'Send OTP'}</button>
             {error && <p className="auth-error item" role="alert">{error}</p>}
             <p className="auth-login-divider item" style={{ '--i': 4 }}>Other sign up options</p>
-            <button className="auth-login-google item" style={{ '--i': 5 }} type="button" onClick={() => setError('Google sign-in will be available when authentication is connected.')}><GoogleMark /><span>Sign up with Google</span></button>
+            {googleClientId
+              ? <div ref={googleSignupButton} className="auth-google-button item" style={{ '--i': 5 }} />
+              : <button className="auth-login-google item" style={{ '--i': 5 }} type="button" disabled><GoogleMark /><span>Sign up with Google</span></button>}
             <p className="auth-flip-switch item" style={{ '--i': 6 }}>Already have an account? <button type="button" onClick={() => switchMode('login')}>Login</button></p>
             <p className="auth-register-legal item" style={{ '--i': 7 }}>By signing up, you agree to our <a href="/terms-and-conditions">Terms of Use</a> and <a href="/privacy-policy">Privacy Policy</a>.</p>
           </form>

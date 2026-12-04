@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import twilio from 'twilio';
+import { OAuth2Client } from 'google-auth-library';
 import { sendEmail } from '../../utils/mail.js';
 import { MongoClient } from 'mongodb';
 import { deleteCloudinaryImage, uploadImage, validateImageFile } from '../../utils/cloudinary.js';
@@ -11,6 +12,7 @@ const MAX_ATTEMPTS = 5;
 
 let client;
 let database;
+const googleOAuthClient = new OAuth2Client();
 
 export function isCpanelFileStorageEnabled() {
   const provider = String(process.env.UPLOAD_FILE_STORAGE || 'legacy').trim().toLowerCase();
@@ -30,6 +32,7 @@ export function getDatabase() {
       const db = connection.db(databaseName);
       await db.collection('users').createIndex({ identifier: 1 }, { unique: true });
       await db.collection('users').createIndex({ phone: 1 }, { unique: true, sparse: true });
+      await db.collection('users').createIndex({ googleId: 1 }, { unique: true, sparse: true });
       await db.collection('otp_challenges').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
       await db.collection('sessions').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
       await db.collection('password_login_attempts').createIndex({ attemptKey: 1 }, { unique: true });
@@ -276,6 +279,108 @@ function makeError(message, statusCode = 400) {
   const error = new Error(message);
   error.statusCode = statusCode;
   return error;
+}
+
+export function normalizeGoogleProfile(payload) {
+  const googleId = String(payload?.sub || '').trim();
+  const identifier = String(payload?.email || '').trim().toLowerCase();
+  if (!googleId || !identifier || payload.email_verified !== true) {
+    throw makeError('Google must provide a verified email address to sign in.', 401);
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier)) {
+    throw makeError('Google returned an invalid email address.', 401);
+  }
+  return {
+    googleId,
+    identifier,
+    name: String(payload.name || '').trim().slice(0, 100) || identifier.split('@')[0],
+  };
+}
+
+async function linkGoogleIdentity(users, user, googleId) {
+  if (user.googleId && user.googleId !== googleId) {
+    throw makeError('This email is already linked to a different Google account.', 409);
+  }
+  if (user.googleId === googleId) return user;
+
+  try {
+    const result = await users.updateOne(
+      { _id: user._id, googleId: { $exists: false } },
+      { $set: { googleId, emailVerified: true, updatedAt: new Date() } },
+    );
+    if (result.matchedCount) return { ...user, googleId, emailVerified: true };
+  } catch (error) {
+    if (error.code !== 11000) throw error;
+  }
+
+  const linkedUser = await users.findOne({ googleId });
+  if (linkedUser) return linkedUser;
+  const refreshedUser = await users.findOne({ _id: user._id });
+  if (refreshedUser?.googleId === googleId) return refreshedUser;
+  throw makeError('This email is already linked to a different Google account.', 409);
+}
+
+export async function googleLogin(credential) {
+  const clientId = process.env.GOOGLE_CLIENT_ID;
+  if (!clientId) throw makeError('Google sign-in is not configured on the server.', 503);
+  if (typeof credential !== 'string' || !credential.trim() || credential.length > 8192) {
+    throw makeError('A valid Google credential is required.', 400);
+  }
+
+  let payload;
+  try {
+    const ticket = await googleOAuthClient.verifyIdToken({
+      idToken: credential,
+      audience: clientId,
+    });
+    payload = ticket.getPayload();
+  } catch (error) {
+    if (error.message?.startsWith('Failed to retrieve verification certificates:')) {
+      throw makeError('Google sign-in is temporarily unavailable. Please try again later.', 503);
+    }
+    throw makeError('Google sign-in could not be verified. Please try again.', 401);
+  }
+  const profile = normalizeGoogleProfile(payload);
+  const db = await getDatabase();
+  const users = db.collection('users');
+  const [userByGoogleId, userByEmail] = await Promise.all([
+    users.findOne({ googleId: profile.googleId }),
+    users.findOne({ identifier: profile.identifier }),
+  ]);
+  if (userByGoogleId && userByEmail && String(userByGoogleId._id) !== String(userByEmail._id)) {
+    throw makeError('This Google account conflicts with an existing account. Contact support for assistance.', 409);
+  }
+  let user = userByGoogleId || userByEmail;
+
+  if (user) {
+    assertActiveUser(user);
+    user = await linkGoogleIdentity(users, user, profile.googleId);
+  } else {
+    const newUser = {
+      googleId: profile.googleId,
+      identifier: profile.identifier,
+      type: 'email',
+      name: profile.name,
+      emailVerified: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    try {
+      const result = await users.insertOne(newUser);
+      user = { ...newUser, _id: result.insertedId };
+    } catch (error) {
+      if (error.code !== 11000) throw error;
+      user = await users.findOne({ googleId: profile.googleId });
+      if (!user) {
+        user = await users.findOne({ identifier: profile.identifier });
+        if (user) user = await linkGoogleIdentity(users, user, profile.googleId);
+      }
+      if (!user) throw error;
+    }
+  }
+
+  assertActiveUser(user);
+  return createSession(user);
 }
 
 function assertActiveUser(user) {

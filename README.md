@@ -69,12 +69,15 @@ Both Vite apps proxy `/api` requests to the backend. Start individual parts from
 
 The public marketing homepage is at `/` and the learner dashboard is at `/dashboard`. Login and signup use OTP verification; signed-in users can create a password and optionally enable password-plus-phone-OTP two-factor sign-in from `/account-settings`.
 
+Google sign-in and signup use Google Identity Services. Create a Google OAuth client ID for a Web application, add each learner site's origin to its authorized JavaScript origins, and set the same client ID as `GOOGLE_CLIENT_ID` in the backend environment and `VITE_GOOGLE_CLIENT_ID` in the frontend environment (for local development, the frontend value can go in `frontend/.env.local`). No redirect URI or client secret is needed. The backend verifies Google's ID token before creating or signing into an account.
+
 ```bash
 # If Node cannot resolve Atlas SRV records on your network, use the direct
 # seed-list URI copied/generated for your cluster instead of mongodb+srv://.
 MONGODB_URI=mongodb+srv://...
 MONGODB_DB=skillpath
 OTP_SECRET=replace-with-a-long-random-secret
+GOOGLE_CLIENT_ID=your-web-client-id.apps.googleusercontent.com
 ADMIN_EMAIL=admin@example.com
 ADMIN_PASSWORD=replace-with-a-long-unique-password
 ADMIN_ROLE=owner
@@ -95,6 +98,8 @@ TWILIO_ACCOUNT_SID=...
 TWILIO_AUTH_TOKEN=...
 TWILIO_FROM_NUMBER=+1...
 ```
+
+Set `VITE_GOOGLE_CLIENT_ID=your-web-client-id.apps.googleusercontent.com` in the frontend build environment as well. This client ID is public; do not put a Google client secret in the frontend.
 
 Email identifiers are delivered through SMTP and phone identifiers must use E.164 format (for example `+919876543210`) and are delivered through Twilio.
 

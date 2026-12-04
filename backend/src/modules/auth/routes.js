@@ -2,7 +2,7 @@ import { Router } from 'express';
 import multer from 'multer';
 import {
   changePassword, deleteAvatar, deleteResume, downloadResume, getAvatar, getProfile,
-  loginWithPassword, requestPhoneOtp, requestTwoFactorOtp, saveProfile, sendOtp,
+  loginWithGoogle, loginWithPassword, requestPhoneOtp, requestTwoFactorOtp, saveProfile, sendOtp,
   updateEmailMarketingConsent, uploadAvatar, uploadResume, verify, verifyPhoneOtp, verifyTwoFactorOtp,
 } from './controller.js';
 
@@ -21,6 +21,7 @@ const avatarUpload = multer({
 
 router.post('/request-otp', sendOtp);
 router.post('/verify-otp', verify);
+router.post('/google', loginWithGoogle);
 router.post('/password-login', loginWithPassword);
 router.get('/profile', getProfile);
 router.patch('/profile', saveProfile);

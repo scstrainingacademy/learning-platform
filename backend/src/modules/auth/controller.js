@@ -1,5 +1,6 @@
 import {
   getAuthenticatedUser,
+  googleLogin,
   getUserAvatar,
   getUserProfile,
   getUserResume,
@@ -40,6 +41,14 @@ export async function verify(request, response, next) {
 export async function loginWithPassword(request, response, next) {
   try {
     return response.json(await passwordLogin({ ...request.body, remoteAddress: request.ip }));
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function loginWithGoogle(request, response, next) {
+  try {
+    return response.json(await googleLogin(request.body?.credential));
   } catch (error) {
     return next(error);
   }
