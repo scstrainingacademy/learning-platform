@@ -19,6 +19,7 @@ import {
   verifyTwoFactorChange,
   setUserPassword,
 } from './service.js';
+import { createNotification } from '../notifications/service.js';
 
 export async function sendOtp(request, response, next) {
   try {
@@ -71,6 +72,14 @@ export async function saveProfile(request, response, next) {
   try {
     const user = await authenticatedUser(request);
     const profile = await updateUserProfile(user._id, request.body.section, request.body.data);
+    await createNotification({
+      userId: user._id,
+      type: 'account',
+      title: 'Profile updated',
+      body: 'Your account profile information was updated successfully.',
+      link: '/account-settings',
+      eventKey: `profile-updated:${request.body.section}:${Date.now()}`,
+    });
     return response.json({ profile });
   } catch (error) {
     return next(error);
@@ -160,7 +169,16 @@ export async function deleteAvatar(request, response, next) {
 export async function changePassword(request, response, next) {
   try {
     const user = await authenticatedUser(request);
-    return response.json(await setUserPassword(user._id, request.body));
+    const result = await setUserPassword(user._id, request.body);
+    await createNotification({
+      userId: user._id,
+      type: 'security',
+      title: 'Password changed',
+      body: 'Your account password was changed successfully.',
+      link: '/account-settings',
+      eventKey: `password-changed:${Date.now()}`,
+    });
+    return response.json(result);
   } catch (error) {
     return next(error);
   }
@@ -178,7 +196,16 @@ export async function requestPhoneOtp(request, response, next) {
 export async function verifyPhoneOtp(request, response, next) {
   try {
     const user = await authenticatedUser(request);
-    return response.json(await verifyPhoneNumber(user._id, request.body));
+    const result = await verifyPhoneNumber(user._id, request.body);
+    await createNotification({
+      userId: user._id,
+      type: 'security',
+      title: 'Phone number verified',
+      body: 'Your phone number was verified successfully.',
+      link: '/account-settings',
+      eventKey: `phone-verified:${result.phone}`,
+    });
+    return response.json(result);
   } catch (error) {
     return next(error);
   }
@@ -196,7 +223,18 @@ export async function requestTwoFactorOtp(request, response, next) {
 export async function verifyTwoFactorOtp(request, response, next) {
   try {
     const user = await authenticatedUser(request);
-    return response.json(await verifyTwoFactorChange(user._id, request.body));
+    const result = await verifyTwoFactorChange(user._id, request.body);
+    await createNotification({
+      userId: user._id,
+      type: 'security',
+      title: result.twoFactorEnabled ? 'Two-factor authentication enabled' : 'Two-factor authentication disabled',
+      body: result.twoFactorEnabled
+        ? 'Two-factor authentication is now enabled for your account.'
+        : 'Two-factor authentication was disabled for your account.',
+      link: '/account-settings',
+      eventKey: `two-factor:${result.twoFactorEnabled ? 'enabled' : 'disabled'}:${Date.now()}`,
+    });
+    return response.json(result);
   } catch (error) {
     return next(error);
   }

@@ -18,17 +18,19 @@ function authHeaders(initial = {}) {
 async function fetchApi(url, options) {
   const isLoginRequest = url === '/api/admin-auth/login' && options?.method?.toUpperCase() === 'POST';
   const retryDelays = isLoginRequest ? [250, 500] : [];
+  let attempt = 0;
 
-  for (const delay of retryDelays) {
+  while (true) {
     try {
-      return await fetch(resolveApiUrl(url), options);
+      const response = await fetch(resolveApiUrl(url), options);
+      if (response.status !== 502 || attempt >= retryDelays.length) return response;
     } catch (error) {
-      if (!(error instanceof TypeError)) throw error;
-      await new Promise((resolve) => setTimeout(resolve, delay));
+      if (!(error instanceof TypeError) || attempt >= retryDelays.length) throw error;
     }
-  }
 
-  return fetch(resolveApiUrl(url), options);
+    await new Promise((resolve) => setTimeout(resolve, retryDelays[attempt]));
+    attempt += 1;
+  }
 }
 
 export async function apiRequest(url, options) {

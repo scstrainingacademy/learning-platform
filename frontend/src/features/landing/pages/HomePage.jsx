@@ -820,7 +820,9 @@ function HomePage() {
                   transition={{ duration: 0.35, delay: shouldReduceMotion ? 0 : index * 0.08 }}
                 >
                 <div className="program-image-wrap group/image relative h-[220px] overflow-hidden bg-[#26243c]">
-                  <img className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover/image:scale-110" src={cartCourse.image} alt={cartCourse.title} loading="lazy" />
+                  <a className="block h-full w-full" href={`/courses/${course.id}`} aria-label={`View ${cartCourse.title} course details`}>
+                    <img className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover/image:scale-110" src={cartCourse.image} alt={cartCourse.title} loading="lazy" />
+                  </a>
                   <span className="absolute bottom-3 left-3 z-10 rounded-full bg-white/95 px-3 py-1 text-xs font-bold text-[#7A1F2B]">{cartCourse.category}</span>
                   <button
                     type="button"
@@ -833,7 +835,9 @@ function HomePage() {
                   </button>
                 </div>
                 <div className="p-6">
-                  <h3 className="m-0 line-clamp-2 font-[Manrope] text-xl font-bold leading-7 text-[#24232d]">{cartCourse.title}</h3>
+                  <h3 className="m-0 line-clamp-2 font-[Manrope] text-xl font-bold leading-7 text-[#24232d]">
+                    <a className="text-inherit no-underline hover:text-[#7A1F2B]" href={`/courses/${course.id}`}>{cartCourse.title}</a>
+                  </h3>
                   <p className="m-0 min-h-10 text-sm leading-5 text-[#686674]">{cartCourse.description}</p>
                   <p className="mb-0 mt-4 text-sm font-semibold text-[#353342]">{cartCourse.instructor}</p>
                   <p className="mb-0 mt-2 text-sm text-[#686674]">{cartCourse.level}</p>

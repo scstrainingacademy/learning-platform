@@ -21,6 +21,9 @@ export async function initializeCatalog() {
         database.collection('course_reviews').createIndex({ courseId: 1, status: 1, createdAt: -1 }),
         database.collection('course_reviews').createIndex({ courseId: 1, userId: 1 }, { unique: true }),
         database.collection('admin_audit_logs').createIndex({ createdAt: -1 }),
+        database.collection('notifications').createIndex({ userId: 1, createdAt: -1 }),
+        database.collection('notifications').createIndex({ userId: 1, eventKey: 1 }, { unique: true, sparse: true }),
+        database.collection('wishlist_tracking').createIndex({ userId: 1, productKey: 1 }, { unique: true }),
       ]);
 
       if (await courses.countDocuments() === 0) {

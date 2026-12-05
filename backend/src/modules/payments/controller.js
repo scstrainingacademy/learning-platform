@@ -3,6 +3,7 @@ import Razorpay from 'razorpay';
 import { ObjectId } from 'mongodb';
 import { getAuthenticatedUser, getDatabase } from '../auth/service.js';
 import { initializeCatalog, recordAdminAction } from '../../data/persistent-store.js';
+import { createNotification } from '../notifications/service.js';
 
 function makeError(message, statusCode) {
   const error = new Error(message);
@@ -65,6 +66,18 @@ async function grantOrderEnrollments(database, userId, order) {
       upsert: true,
     },
   })));
+  const courseTitles = Array.isArray(order.courseTitles) ? order.courseTitles : [];
+  for (const courseId of courseIds) {
+    const title = courseTitles[courseIds.indexOf(courseId)] || `Course #${courseId}`;
+    await createNotification({
+      userId,
+      type: 'enrollment',
+      title: 'Course access unlocked',
+      body: `You are now enrolled in "${title}".`,
+      link: '/dashboard',
+      eventKey: `enrollment:${order.razorpayOrderId || order._id}:${courseId}`,
+    });
+  }
 }
 
 async function countCouponUseOnce(database, orderId, couponCode) {
@@ -102,6 +115,14 @@ async function settleCapturedPayment(database, order, payment) {
     if (order.razorpayPaymentId !== payment.id) throw makeError('This order was verified with a different payment.', 409);
     await grantOrderEnrollments(database, order.userId, order);
     await countCouponUseOnce(database, order._id, order.couponCode);
+    await createNotification({
+      userId: order.userId,
+      type: 'payment',
+      title: 'Payment successful',
+      body: `Your payment of ₹${Number(order.amount || 0).toLocaleString('en-IN')} was successful.`,
+      link: '/orders',
+      eventKey: `payment-success:${order.razorpayOrderId}`,
+    });
     return;
   }
   if (['refund_pending', 'partially_refunded', 'refunded'].includes(order.status)) {
@@ -124,6 +145,14 @@ async function settleCapturedPayment(database, order, payment) {
   }
   await grantOrderEnrollments(database, settledOrder.userId, settledOrder);
   await countCouponUseOnce(database, settledOrder._id, settledOrder.couponCode);
+  await createNotification({
+    userId: settledOrder.userId,
+    type: 'payment',
+    title: 'Payment successful',
+    body: `Your payment of ₹${Number(settledOrder.amount || 0).toLocaleString('en-IN')} was successful.`,
+    link: '/orders',
+    eventKey: `payment-success:${settledOrder.razorpayOrderId}`,
+  });
 }
 
 export async function createPaymentOrder(request, response, next) {
@@ -225,6 +254,14 @@ export async function createPaymentOrder(request, response, next) {
       const savedOrder = await database.collection('orders').insertOne(order);
       await grantOrderEnrollments(database, user._id, { ...order, _id: savedOrder.insertedId });
       await countCouponUseOnce(database, savedOrder.insertedId, order.couponCode);
+      await createNotification({
+        userId: user._id,
+        type: 'payment',
+        title: 'Purchase complete',
+        body: `Your free purchase was completed successfully.${order.itemTitles?.length ? ` ${order.itemTitles.join(', ')}` : ''}`,
+        link: '/orders',
+        eventKey: `payment-success:${order.razorpayOrderId}`,
+      });
       return response.status(201).json({
         freeEnrollment: true,
         message: 'Your purchase is complete.',
@@ -275,6 +312,14 @@ export async function createPaymentOrder(request, response, next) {
       createdAt: new Date(),
     };
     await database.collection('orders').insertOne(order);
+    await createNotification({
+      userId: user._id,
+      type: 'payment',
+      title: 'Payment confirmation pending',
+      body: 'Your payment is pending verification. Your course access may take a few moments.',
+      link: '/checkout',
+      eventKey: `payment-pending:${razorpayOrder.id}`,
+    });
     response.status(201).json({
       keyId: process.env.RAZORPAY_KEY_ID,
       order: { id: razorpayOrder.id, amount: razorpayOrder.amount, currency: razorpayOrder.currency },
@@ -312,6 +357,14 @@ export async function verifyPaymentSignature(request, response, next) {
       if (order.razorpayPaymentId !== paymentId) throw makeError('This order was verified with a different payment.', 409);
       await grantOrderEnrollments(database, user._id, order);
       await countCouponUseOnce(database, order._id, order.couponCode);
+      await createNotification({
+        userId: user._id,
+        type: 'payment',
+        title: 'Payment successful',
+        body: `Your payment of ₹${Number(order.amount || 0).toLocaleString('en-IN')} was successful.`,
+        link: '/orders',
+        eventKey: `payment-success:${order.razorpayOrderId}`,
+      });
       return response.json({
         success: true,
         message: 'Payment was already verified.',
@@ -449,6 +502,14 @@ export async function refundPayment(request, response, next) {
     );
     if (!updated.modifiedCount) throw makeError(`Refund ${refund.id} was accepted, but order status could not be updated. Reconcile this refund before retrying.`, 503);
     await recordAdminAction(request, 'payment.refunded', 'order', order.razorpayOrderId, { amount: refundAmount, refundId: refund.id });
+    await createNotification({
+      userId: order.userId,
+      type: 'refund',
+      title: status === 'refunded' ? 'Refund completed' : 'Partial refund completed',
+      body: `A refund of ₹${refundAmount.toLocaleString('en-IN')} was processed for your purchase.`,
+      link: '/orders',
+      eventKey: `refund:${refund.id}`,
+    });
     response.json({ refundId: refund.id, amount: refundAmount, status });
   } catch (error) {
     next(error);
@@ -485,6 +546,14 @@ export async function markPaymentFailed(request, response, next) {
         { _id: order._id, status: 'pending' },
         { $set: { lastPaymentAttemptFailure: reason, lastPaymentAttemptFailedAt: new Date(), updatedAt: new Date() } },
       );
+      await createNotification({
+        userId: user._id,
+        type: 'payment',
+        title: 'Payment failed',
+        body: 'Your payment could not be completed. You can retry the checkout from your cart.',
+        link: '/cart',
+        eventKey: `payment-failed:${order.razorpayOrderId}`,
+      });
     }
     response.json({ status: order.status });
   } catch (error) {

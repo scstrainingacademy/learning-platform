@@ -1,5 +1,6 @@
 import { getAuthenticatedUser } from '../auth/service.js';
 import { initializeCatalog } from '../../data/persistent-store.js';
+import { createNotification } from '../notifications/service.js';
 
 export async function listMyEnrollments(request, response, next) {
   try {
@@ -54,11 +55,21 @@ export async function createEnrollment(request, response, next) {
       return response.status(409).json({ error: 'Paid courses must be purchased through secure checkout.' });
     }
 
-    await database.collection('enrollments').updateOne(
+    const result = await database.collection('enrollments').updateOne(
       { courseId, userId: user._id },
       { $setOnInsert: { courseId, userId: user._id, progress: 0, createdAt: new Date() } },
       { upsert: true },
     );
+    if (result.upsertedCount) {
+      await createNotification({
+        userId: user._id,
+        type: 'enrollment',
+        title: 'Course access unlocked',
+        body: `You are now enrolled in "${course.title}".`,
+        link: '/dashboard',
+        eventKey: `enrollment:free:${courseId}`,
+      });
+    }
     const { _id, ...courseData } = course;
     response.status(201).json({ course: { ...courseData, enrolled: true, progress: 0 } });
   } catch (error) {

@@ -1,5 +1,6 @@
 import { initializeCatalog, nextCatalogId, recordAdminAction } from '../../data/persistent-store.js';
 import { validateCourse } from '../../utils/validation.js';
+import { createCourseRecommendationNotifications, createNotificationForEnrolledUsers } from '../notifications/service.js';
 
 function sendError(response, status, message) {
   return response.status(status).json({ error: message });
@@ -133,6 +134,9 @@ export async function createCourse(request, response, next) {
     };
     await database.collection('courses').insertOne(course);
     await recordAdminAction(request, 'course.created', 'course', course.id, { title: course.title });
+    if (course.status === 'published') {
+      await createCourseRecommendationNotifications(database, course);
+    }
     response.status(201).json(course);
   } catch (error) {
     next(error);
@@ -174,6 +178,17 @@ export async function updateCourse(request, response, next) {
     delete saved._id;
     await collection.updateOne({ id }, { $set: saved });
     await recordAdminAction(request, 'course.updated', 'course', id, { title: saved.title });
+    const wasPublished = course.status === 'published' || course.status === undefined;
+    if (!wasPublished && saved.status === 'published') {
+      await createCourseRecommendationNotifications(database, saved);
+    }
+    await createNotificationForEnrolledUsers(database, id, {
+      type: 'course',
+      title: 'Course details updated',
+      body: `The details for "${saved.title}" were updated.`,
+      link: `/learn/catalog-${id}`,
+      eventKey: `course-update:${id}:${saved.updatedAt.getTime()}`,
+    });
     response.json(saved);
   } catch (error) {
     next(error);
@@ -181,7 +196,10 @@ export async function updateCourse(request, response, next) {
 }
 
 function courseFields(input) {
-  const allowed = ['title', 'category', 'level', 'instructor', 'duration', 'hours', 'lessons', 'price', 'oldPrice', 'image', 'color', 'status'];
+  const allowed = [
+    'title', 'category', 'level', 'instructor', 'duration', 'hours', 'lessons',
+    'price', 'oldPrice', 'detailsPageHeading', 'detailsPageSubheading', 'image', 'color', 'status',
+  ];
   return Object.fromEntries(allowed.filter((field) => input[field] !== undefined).map((field) => [field, input[field]]));
 }
 

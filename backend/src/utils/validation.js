@@ -13,6 +13,14 @@ export function validateCourse(input) {
       return `${field} must be a non-negative number.`;
     }
   }
+  for (const [field, maxLength] of [['detailsPageHeading', 120], ['detailsPageSubheading', 500]]) {
+    if (input[field] !== undefined && typeof input[field] !== 'string') {
+      return `${field} must be a string.`;
+    }
+    if (input[field]?.length > maxLength) {
+      return `${field} must be ${maxLength} characters or fewer.`;
+    }
+  }
   if (!['Beginner', 'Intermediate', 'Advanced', 'Foundation', 'Career Track'].includes(input.level)) {
     return 'level must be Beginner, Intermediate, Advanced, Foundation, or Career Track.';
   }

@@ -2,8 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { ArrowUpRight, Bell, BookOpen, Heart, HelpCircle, LogOut, Menu, MoreVertical, Plus, Settings, ShoppingCart, User, Wallet, X } from 'lucide-react';
-import { getBlob } from '../../../services/api.js';
+import { getBlob, getJson, patchJson, postJson } from '../../../services/api.js';
 import { clearCartData, getCart, subscribeToCart } from '../../../services/cart.js';
+import { getWishlist } from '../../../services/wishlist.js';
 
 function ShoppingCartPlus({ size = 21 }) {
   return (
@@ -12,6 +13,24 @@ function ShoppingCartPlus({ size = 21 }) {
       <Plus className="absolute -right-1 -top-1 rounded-full bg-white" size={11} strokeWidth={2.5} />
     </span>
   );
+}
+
+function formatNotificationAge(dateValue) {
+  const timestamp = new Date(dateValue).getTime();
+  if (!Number.isFinite(timestamp)) return '';
+
+  const seconds = Math.max(0, Math.floor((Date.now() - timestamp) / 1000));
+  if (seconds < 60) return seconds === 0 ? 'Just now' : `${seconds} second${seconds === 1 ? '' : 's'} ago`;
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes} minute${minutes === 1 ? '' : 's'} ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} hour${hours === 1 ? '' : 's'} ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 30) return `${days} day${days === 1 ? '' : 's'} ago`;
+  const months = Math.floor(days / 30);
+  if (months < 12) return `${months} month${months === 1 ? '' : 's'} ago`;
+  const years = Math.floor(days / 365);
+  return `${years} year${years === 1 ? '' : 's'} ago`;
 }
 
 const RING_WIDTH = 6; // golden line ki thickness (px)
@@ -68,6 +87,12 @@ function Navbar({ onAuth, logoSrc = '/images/logo.png', isHomePageOverride, disa
   });
   const [profileAvatarUrl, setProfileAvatarUrl] = useState('');
   const [cartCount, setCartCount] = useState(0);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [notifications, setNotifications] = useState([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [notificationsLoading, setNotificationsLoading] = useState(false);
+  const [notificationsError, setNotificationsError] = useState('');
+  const notificationWrapperRef = useRef(null);
 
   const updateProfileMenuPosition = (button = (isCompactNav ? mobileProfileButtonRef.current : profileButtonRef.current)) => {
     if (!button) return;
@@ -101,6 +126,64 @@ function Navbar({ onAuth, logoSrc = '/images/logo.png', isHomePageOverride, disa
 
     return subscribeToCart((cart) => setCartCount(cart.length));
   }, []);
+
+  useEffect(() => {
+    if (!user) {
+      setNotifications([]);
+      setUnreadCount(0);
+      setNotificationsError('');
+      return undefined;
+    }
+
+    let active = true;
+    const loadNotifications = async (showLoading = false) => {
+      if (showLoading) setNotificationsLoading(true);
+      let wishlistSyncError = '';
+      try {
+        const wishlist = getWishlist();
+        const items = wishlist
+          .map((item) => String(item.id || ''))
+          .filter((id) => /^(catalog|mock-interview)-[1-9]\d*$/.test(id));
+        await postJson('/api/notifications/wishlist-sync', { items });
+      } catch (error) {
+        wishlistSyncError = error.message;
+      }
+      try {
+        const result = await getJson('/api/notifications?limit=20');
+        if (!active) return;
+        setNotifications(Array.isArray(result.notifications) ? result.notifications : []);
+        setUnreadCount(Number(result.unreadCount) || 0);
+        setNotificationsError(wishlistSyncError);
+      } catch (error) {
+        if (active) setNotificationsError(error.message);
+      } finally {
+        if (active && showLoading) setNotificationsLoading(false);
+      }
+    };
+
+    loadNotifications(true);
+    const intervalId = window.setInterval(() => loadNotifications(false), 30000);
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+    };
+  }, [user]);
+
+  useEffect(() => {
+    if (!notificationsOpen) return undefined;
+    const closeOnOutsideClick = (event) => {
+      if (!notificationWrapperRef.current?.contains(event.target)) setNotificationsOpen(false);
+    };
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') setNotificationsOpen(false);
+    };
+    document.addEventListener('mousedown', closeOnOutsideClick);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('mousedown', closeOnOutsideClick);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [notificationsOpen]);
 
   useEffect(() => {
     const updateScrollState = () => {
@@ -199,10 +282,36 @@ function Navbar({ onAuth, logoSrc = '/images/logo.png', isHomePageOverride, disa
     localStorage.removeItem('scs_user');
     clearCartData();
     setUser(null);
+    setNotificationsOpen(false);
     setMenuOpen(false);
     setProfileOpen(false);
     window.dispatchEvent(new CustomEvent('scs-auth-state', { detail: null }));
     navigate('/');
+  };
+
+  const markNotificationRead = async (notification) => {
+    if (!notification.read) {
+      try {
+        await patchJson(`/api/notifications/${encodeURIComponent(notification.id)}/read`, {});
+        setNotifications((current) => current.map((item) => item.id === notification.id ? { ...item, read: true } : item));
+        setUnreadCount((current) => Math.max(0, current - 1));
+      } catch (error) {
+        setNotificationsError(error.message);
+      }
+    }
+    setNotificationsOpen(false);
+    if (notification.link?.startsWith('/')) navigate(notification.link);
+  };
+
+  const markAllNotificationsRead = async () => {
+    try {
+      await postJson('/api/notifications/read-all', {});
+      setNotifications((current) => current.map((item) => ({ ...item, read: true })));
+      setUnreadCount(0);
+      setNotificationsError('');
+    } catch (error) {
+      setNotificationsError(error.message);
+    }
   };
 
   const profileItems = [
@@ -296,14 +405,79 @@ function Navbar({ onAuth, logoSrc = '/images/logo.png', isHomePageOverride, disa
       </nav>
       <div className="relative z-10 ml-auto flex shrink-0 items-center gap-[10px] max-[980px]:order-2 max-[980px]:gap-0">
           <div className="flex shrink-0 items-center gap-1">
-            <button
-              type="button"
-              className="relative inline-flex size-10 shrink-0 items-center justify-center rounded-full text-[#7A1F2B] transition-colors hover:bg-[#fff3eb] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#64748b] max-[980px]:size-8 max-[380px]:size-[30px]"
-              aria-label="Notifications"
-              title="Notifications"
-            >
-              <Bell size={21} strokeWidth={1.8} />
-            </button>
+            <div ref={notificationWrapperRef} className="relative">
+              <button
+                type="button"
+                className="relative inline-flex size-10 shrink-0 items-center justify-center rounded-full text-[#7A1F2B] transition-colors hover:bg-[#fff3eb] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#64748b] max-[980px]:size-8 max-[380px]:size-[30px]"
+                aria-label={unreadCount ? `Notifications, ${unreadCount} unread` : 'Notifications'}
+                title="Notifications"
+                aria-expanded={notificationsOpen}
+                aria-controls="notifications-panel"
+                onClick={() => {
+                  if (!user) {
+                    openAuth('login');
+                    return;
+                  }
+                  setNotificationsOpen((open) => !open);
+                }}
+              >
+                <Bell size={21} strokeWidth={1.8} />
+                {unreadCount > 0 && (
+                  <span className="absolute -right-0.5 -top-0.5 grid min-h-[18px] min-w-[18px] place-items-center rounded-full border-2 border-white bg-[#E97832] px-1 text-[9px] font-bold leading-none text-white">
+                    {unreadCount > 99 ? '99+' : unreadCount}
+                  </span>
+                )}
+              </button>
+              {notificationsOpen && (
+                <section
+                  id="notifications-panel"
+                  className="absolute right-0 top-[48px] z-[70] w-[360px] max-w-[calc(100vw-24px)] overflow-hidden rounded-none border border-[#e1e3ea] bg-white shadow-[0_18px_50px_#1718272e] max-[380px]:w-[320px]"
+                  role="dialog"
+                  aria-label="Notifications"
+                >
+                  <div className="flex min-h-[52px] items-center justify-between border-b border-[#eceef3] px-4">
+                    <div>
+                      <h2 className="m-0 text-sm font-bold text-[#252735]">Notifications</h2>
+                      {unreadCount > 0 && <p className="m-0 mt-0.5 text-[11px] text-[#85899a]">{unreadCount} unread</p>}
+                    </div>
+                    {unreadCount > 0 && (
+                      <button type="button" className="text-[12px] font-bold text-[#7A1F2B] hover:underline" onClick={markAllNotificationsRead}>Mark all read</button>
+                    )}
+                  </div>
+                  <div className="max-h-[420px] overflow-y-auto">
+                    {notificationsLoading && notifications.length === 0 ? (
+                      <p className="m-0 px-4 py-8 text-center text-sm text-[#777582]">Loading notifications…</p>
+                    ) : notificationsError ? (
+                      <p className="m-0 px-4 py-5 text-center text-sm text-red-700" role="alert">{notificationsError}</p>
+                    ) : notifications.length === 0 ? (
+                      <div className="px-6 py-8 text-center">
+                        <Bell className="mx-auto text-[#b8bcc8]" size={26} />
+                        <p className="mb-0 mt-2 text-sm font-semibold text-[#555b6d]">You're all caught up</p>
+                        <p className="mb-0 mt-1 text-xs text-[#85899a]">New payment, course, and support updates will appear here.</p>
+                      </div>
+                    ) : notifications.map((notification) => (
+                      <button
+                        type="button"
+                        key={notification.id}
+                        className="flex w-full items-start gap-3 border-b border-[#f0f1f4] bg-white px-4 py-3 text-left transition-colors last:border-b-0"
+                        onClick={() => markNotificationRead(notification)}
+                      >
+                        <span className={`mt-1.5 size-2 shrink-0 rounded-full ${notification.read ? 'bg-[#cfd3dc]' : 'bg-[#E97832]'}`} aria-hidden="true" />
+                        <span className="min-w-0 flex-1">
+                          <strong className="block text-[13px] leading-5 text-[#2f3040]">{notification.title}</strong>
+                          <span className="mt-0.5 block text-[12px] leading-5 text-[#74798a]">{notification.body}</span>
+                        </span>
+                        {notification.createdAt && formatNotificationAge(notification.createdAt) && (
+                          <time className="shrink-0 pt-0.5 text-right text-[10px] font-medium text-[#9a9dab]" dateTime={notification.createdAt}>
+                            {formatNotificationAge(notification.createdAt)}
+                          </time>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
+            </div>
             <a
               href="/wishlist"
               className="relative inline-flex size-10 shrink-0 items-center justify-center rounded-full text-[#7A1F2B] transition-colors hover:bg-[#fff3eb] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#64748b] max-[980px]:size-8 max-[380px]:size-[30px]"

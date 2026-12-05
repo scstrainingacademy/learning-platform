@@ -62,7 +62,7 @@ function WishlistPage() {
               <article key={course.id} className="flex flex-col overflow-hidden rounded-xl border border-[#e1e4eb] bg-white transition duration-200 hover:-translate-y-0.5 hover:border-[#c9c1ee] hover:shadow-[0_8px_20px_rgba(27,39,58,0.08)]">
                 <div className="relative h-[170px] overflow-hidden bg-[#f2f0ec]">
                   {course.image
-                    ? <img className="h-full w-full object-cover" src={course.image} alt="" loading="lazy" />
+                    ? <Link className="block h-full w-full" to={`/courses/${String(course.id).replace(/^catalog-/, '')}`} aria-label={`View ${course.title} course details`}><img className="h-full w-full object-cover" src={course.image} alt="" loading="lazy" /></Link>
                     : <div className="grid h-full place-items-center text-[#7A1F2B]"><Heart size={32} /></div>}
                   {course.category && <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-[#7A1F2B]">{course.category}</span>}
                   <button type="button" className="absolute right-3 top-3 grid size-8 place-items-center rounded-full bg-white/95 text-[#7A1F2B] shadow-sm transition hover:scale-105" onClick={() => removeCourse(course.id)} aria-label={`Remove ${course.title} from wishlist`}>
@@ -74,7 +74,9 @@ function WishlistPage() {
                     {course.level && <span className="rounded-full bg-[#f1effb] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#6048b7]">{course.level}</span>}
                     <span className="flex items-center gap-1 text-[11px] font-semibold text-[#687789]"><Star size={12} className="fill-amber-400 text-amber-500" /> {course.rating || '4.8'}</span>
                   </div>
-                  <h2 className="mb-0 mt-3 font-[Manrope] text-base font-bold leading-snug text-[#112e49]">{course.title}</h2>
+                  <h2 className="mb-0 mt-3 font-[Manrope] text-base font-bold leading-snug text-[#112e49]">
+                    <Link className="text-inherit no-underline hover:text-[#7A1F2B]" to={`/courses/${String(course.id).replace(/^catalog-/, '')}`}>{course.title}</Link>
+                  </h2>
                   <p className="mb-0 mt-1.5 text-xs text-[#687789]">By {course.instructor || 'SCS Academy'}</p>
                   {course.description && <p className="mb-0 mt-2 line-clamp-2 text-xs leading-5 text-[#687789]">{course.description}</p>}
                   <div className="mt-3 flex flex-wrap gap-4 border-t border-[#edf0f4] pt-3 text-[11px] font-semibold text-[#687789]">

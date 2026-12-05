@@ -3,6 +3,7 @@ import { ObjectId } from 'mongodb';
 import { initializeCatalog, nextCatalogId, recordAdminAction } from '../../data/persistent-store.js';
 import { uploadImage, validateImageFile } from '../../utils/cloudinary.js';
 import { getAuthenticatedUser } from '../auth/service.js';
+import { createAnnouncementNotification, createNotification, createNotificationForEnrolledUsers } from '../notifications/service.js';
 
 const COURSE_FIELDS = ['title', 'category', 'level', 'instructor', 'duration', 'lessons', 'price', 'oldPrice', 'image', 'color', 'status'];
 const ALLOWED_COURSE_STATUSES = new Set(['draft', 'published', 'archived']);
@@ -272,6 +273,13 @@ export async function createLesson(request, response, next) {
       { $push: { 'sections.$.lessons': lesson }, $set: { updatedAt: new Date() } },
     );
     await recordAdminAction(request, 'course.lesson_created', 'course', course.id, { sectionId: section.id, lessonId: lesson.id });
+    await createNotificationForEnrolledUsers(database, course.id, {
+      type: 'course',
+      title: 'New lesson available',
+      body: `A new lesson "${lesson.title}" was added to "${course.title}".`,
+      link: `/learn/catalog-${course.id}`,
+      eventKey: `course-lesson:${course.id}:${lesson.id}`,
+    });
     response.status(201).json(lesson);
   } catch (error) {
     next(error);
@@ -304,6 +312,13 @@ export async function updateLesson(request, response, next) {
     section.lessons[lessonIndex] = lesson;
     await database.collection('courses').updateOne({ id: course.id }, { $set: { sections: course.sections, updatedAt: new Date() } });
     await recordAdminAction(request, 'course.lesson_updated', 'course', course.id, { lessonId: lesson.id });
+    await createNotificationForEnrolledUsers(database, course.id, {
+      type: 'course',
+      title: 'Course content updated',
+      body: `The lesson "${lesson.title}" in "${course.title}" was updated.`,
+      link: `/learn/catalog-${course.id}`,
+      eventKey: `course-lesson-update:${course.id}:${lesson.id}:${lesson.updatedAt.getTime()}`,
+    });
     response.json(lesson);
   } catch (error) {
     next(error);
@@ -620,6 +635,14 @@ export async function createContent(request, response, next) {
     const database = await initializeCatalog();
     const result = await database.collection(collections[collectionName]).insertOne(item);
     await recordAdminAction(request, 'content.created', collectionName, result.insertedId, { title });
+    if (collectionName === 'announcements' && item.status === 'published') {
+      await createAnnouncementNotification(database, {
+        title,
+        body,
+        eventKey: `announcement:${result.insertedId}`,
+        link: '/support',
+      });
+    }
     response.status(201).json({ id: String(result.insertedId), ...item });
   } catch (error) {
     next(error);
@@ -651,6 +674,14 @@ export async function updateContent(request, response, next) {
     if (!result) return sendError(response, 404, 'Content item not found.');
     const { _id: savedId, ...item } = result;
     await recordAdminAction(request, 'content.updated', collectionName, savedId, { title: item.title });
+    if (collectionName === 'announcements' && item.status === 'published') {
+      await createAnnouncementNotification(database, {
+        title: item.title,
+        body: item.body,
+        eventKey: `announcement:${savedId}`,
+        link: '/support',
+      });
+    }
     response.json({ id: String(savedId), ...item });
   } catch (error) {
     next(error);
@@ -783,6 +814,14 @@ export async function createSupportTicket(request, response, next) {
       updatedAt: new Date(),
     };
     const result = await database.collection('support_tickets').insertOne(ticket);
+    await createNotification({
+      userId: request.user._id,
+      type: 'support',
+      title: 'Support request received',
+      body: `We received your request "${subject}". Our support team will follow up.`,
+      link: '/support',
+      eventKey: `support-received:${result.insertedId}`,
+    });
     response.status(201).json({ id: String(result.insertedId), subject, status: ticket.status, createdAt: ticket.createdAt });
   } catch (error) {
     next(error);
@@ -827,6 +866,8 @@ export async function createPublicSupportTicket(request, response, next) {
       updatedAt: new Date(),
       emailStatus: 'pending',
     };
+    const matchingUser = await database.collection('users').findOne({ identifier: email.toLowerCase() });
+    if (matchingUser) ticket.userId = matchingUser._id;
     const result = await database.collection('support_tickets').insertOne(ticket);
 
     try {
@@ -850,6 +891,16 @@ export async function createPublicSupportTicket(request, response, next) {
       { _id: result.insertedId },
       { $set: { emailStatus: 'sent', updatedAt: new Date() } },
     );
+    if (ticket.userId) {
+      await createNotification({
+        userId: ticket.userId,
+        type: 'support',
+        title: 'Support request received',
+        body: 'We received your support request. Our team will follow up by email.',
+        link: '/support',
+        eventKey: `support-received:${result.insertedId}`,
+      });
+    }
     response.status(201).json({ id: String(result.insertedId), message: 'Your message has been sent to support.' });
   } catch (error) {
     next(error);
@@ -879,6 +930,21 @@ export async function updateSupportTicket(request, response, next) {
       await collection.updateOne({ _id }, { $set: updates });
     }
     await recordAdminAction(request, 'support_ticket.updated', 'support_ticket', _id, { status, priority });
+    if (ticket.userId) {
+      const nextStatus = status || ticket.status;
+      if (note || ['in_progress', 'resolved', 'closed'].includes(nextStatus)) {
+        await createNotification({
+          userId: ticket.userId,
+          type: 'support',
+          title: note ? 'New support update' : `Support request ${nextStatus.replaceAll('_', ' ')}`,
+          body: note
+            ? note.slice(0, 1000)
+            : `Your support request is now ${nextStatus.replaceAll('_', ' ')}.`,
+          link: '/support',
+          eventKey: `support-update:${_id}:${note ? 'note' : nextStatus}:${updates.updatedAt.getTime()}`,
+        });
+      }
+    }
     response.json({ id: String(_id), status: status || ticket.status, priority: priority || ticket.priority });
   } catch (error) {
     next(error);
@@ -987,6 +1053,16 @@ export async function createManualEnrollment(request, response, next) {
       { upsert: true },
     );
     await recordAdminAction(request, 'enrollment.granted', 'enrollment', `${learnerId}:${courseId}`, { learner: learner.identifier, course: course.title });
+    if (result.upsertedCount) {
+      await createNotification({
+        userId: learnerId,
+        type: 'enrollment',
+        title: 'Course access unlocked',
+        body: `You have been enrolled in "${course.title}".`,
+        link: '/dashboard',
+        eventKey: `enrollment:admin:${learnerId}:${courseId}`,
+      });
+    }
     response.status(result.upsertedCount ? 201 : 200).json({ enrolled: true, learnerId: String(learnerId), courseId });
   } catch (error) {
     next(error);
@@ -1001,6 +1077,14 @@ export async function revokeEnrollment(request, response, next) {
     if (!enrollment) return sendError(response, 404, 'Enrollment not found.');
     await database.collection('enrollments').deleteOne({ _id: enrollmentId });
     await recordAdminAction(request, 'enrollment.revoked', 'enrollment', enrollmentId, { courseId: enrollment.courseId, learnerId: String(enrollment.userId) });
+    await createNotification({
+      userId: enrollment.userId,
+      type: 'enrollment',
+      title: 'Course access changed',
+      body: 'Your access to an enrolled course was revoked.',
+      link: '/dashboard',
+      eventKey: `enrollment-revoked:${enrollmentId}`,
+    });
     response.status(204).end();
   } catch (error) {
     next(error);
@@ -1024,6 +1108,14 @@ export async function transferEnrollment(request, response, next) {
     );
     if (!result.matchedCount) return sendError(response, 404, 'Enrollment not found.');
     await recordAdminAction(request, 'enrollment.transferred', 'enrollment', enrollmentId, { targetCourseId: courseId });
+    await createNotification({
+      userId: enrollment.userId,
+      type: 'enrollment',
+      title: 'Enrollment transferred',
+      body: `Your enrollment was transferred to "${course.title}".`,
+      link: '/dashboard',
+      eventKey: `enrollment-transferred:${enrollmentId}:${courseId}`,
+    });
     response.json({ id: String(enrollmentId), courseId, progress: 0 });
   } catch (error) {
     next(error);

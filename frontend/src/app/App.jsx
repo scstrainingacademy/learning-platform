@@ -16,6 +16,7 @@ import SupportPage from '../features/landing/pages/SupportPage.jsx';
 import CourseLearningPage from '../features/learner/pages/CourseLearningPage.jsx';
 import PurchaseHistoryPage from '../features/learner/pages/PurchaseHistoryPage.jsx';
 import PaymentMethodPage from '../features/landing/pages/PaymentMethodPage.jsx';
+import CourseDetailsPage from '../features/landing/pages/CourseDetailsPage.jsx';
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -69,7 +70,7 @@ function App() {
         <Route path="/payment-method" element={<PaymentMethodPage />} />
         <Route path="/courses" element={<CoursesPage />} />
         <Route path="/bim" element={<BimPage />} />
-        <Route path="/courses/:slug" element={<PlaceholderPage title="Course details" />} />
+        <Route path="/courses/:slug" element={<CourseDetailsPage />} />
         <Route path="/learn/:courseId" element={<CourseLearningPage />} />
         <Route path="/support" element={<SupportPage />} />
         <Route path="/orders" element={<PurchaseHistoryPage />} />

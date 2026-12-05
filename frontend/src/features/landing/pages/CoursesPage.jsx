@@ -9,6 +9,9 @@ import { getWishlist, subscribeToWishlist, toggleWishlist } from '../../../servi
 function CourseCard({ course, enrolled = false, isInCart = false, onAddToCart, onGoToCart, onBuyNow }) {
   const rating = String(course.rating ?? '').trim();
   const hasNumericRating = rating !== '' && Number.isFinite(Number(rating));
+  const courseDetailsPath = course.productType === 'mock-interview'
+    ? ''
+    : `/courses/${String(course.cartId || '').replace(/^catalog-/, '')}`;
   return (
     <article className={`flex overflow-hidden rounded-xl border border-[#e1e4eb] bg-white transition duration-200 hover:-translate-y-0.5 hover:border-[#c9c1ee] hover:shadow-[0_8px_20px_rgba(27,39,58,0.08)] ${enrolled ? 'max-w-[520px] flex-row max-[520px]:flex-col' : 'flex-col'}`}>
       {course.productType === 'mock-interview' && !enrolled ? (
@@ -25,7 +28,13 @@ function CourseCard({ course, enrolled = false, isInCart = false, onAddToCart, o
           />
         </div>
       ) : (
-        <img className={enrolled ? 'h-[150px] w-[160px] shrink-0 object-cover max-[520px]:h-28 max-[520px]:w-full' : 'h-[150px] w-full object-cover'} src={course.image} alt="" loading="lazy" />
+        courseDetailsPath && !enrolled ? (
+          <Link className="block" to={courseDetailsPath} aria-label={`View ${course.title} course details`}>
+            <img className="h-[150px] w-full object-cover" src={course.image} alt="" loading="lazy" />
+          </Link>
+        ) : (
+          <img className={enrolled ? 'h-[150px] w-[160px] shrink-0 object-cover max-[520px]:h-28 max-[520px]:w-full' : 'h-[150px] w-full object-cover'} src={course.image} alt="" loading="lazy" />
+        )
       )}
       <div className="flex flex-1 flex-col p-3.5">
         {!enrolled && <div className="flex items-center justify-between gap-3">
@@ -38,7 +47,11 @@ function CourseCard({ course, enrolled = false, isInCart = false, onAddToCart, o
                   : <span className="rounded-full bg-[#fffaf0] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#c98718]">New</span>}
               </>}
         </div>}
-        <h3 className={`${enrolled ? 'mt-1' : 'mt-2.5'} font-[Manrope] text-[15px] font-bold leading-[1.2] text-[#112e49]`}>{enrolled ? 'Continue with your course' : course.title}</h3>
+        <h3 className={`${enrolled ? 'mt-1' : 'mt-2.5'} font-[Manrope] text-[15px] font-bold leading-[1.2] text-[#112e49]`}>
+          {enrolled ? 'Continue with your course' : courseDetailsPath
+            ? <Link className="text-inherit no-underline hover:text-[#7A1F2B]" to={courseDetailsPath}>{course.title}</Link>
+            : course.title}
+        </h3>
         {!enrolled && (course.productType === 'mock-interview'
           ? <div className="mt-1.5 space-y-0.5 text-xs leading-5 text-[#687789]">
               {course.practiceFor && <p>{course.practiceFor}</p>}
@@ -63,6 +76,7 @@ function CourseCard({ course, enrolled = false, isInCart = false, onAddToCart, o
             </div>
             <div className="flex flex-wrap gap-2">
               {course.cartId?.startsWith('catalog-') || course.cartId?.startsWith('mock-interview-') ? <>
+                {courseDetailsPath && <Link className="inline-flex min-h-9 items-center justify-center rounded-lg border border-slate-200 px-3 text-xs font-bold text-slate-700 no-underline" to={courseDetailsPath}>Details</Link>}
                 {course.productType !== 'mock-interview' && <Link className="inline-flex min-h-9 items-center justify-center rounded-lg border border-slate-200 px-3 text-xs font-bold text-slate-700 no-underline" to={`/learn/${course.cartId}`}>Curriculum</Link>}
               <button
                 type="button"

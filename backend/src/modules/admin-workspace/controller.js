@@ -1,6 +1,8 @@
 import { ObjectId } from 'mongodb';
 import { initializeCatalog, recordAdminAction } from '../../data/persistent-store.js';
 import { getUserAvatar, getUserResume, requestOtp } from '../auth/service.js';
+import { createNotification } from '../notifications/service.js';
+import { getNewProgressMilestone } from '../notifications/progress.js';
 
 function sendError(response, status, message) {
   return response.status(status).json({ error: message });
@@ -356,14 +358,30 @@ export async function setEnrollmentProgress(request, response, next) {
 
     const database = await initializeCatalog();
     const enrollmentId = new ObjectId(id);
-    const enrollment = await database.collection('enrollments').findOne({ _id: enrollmentId }, { projection: { courseId: 1 } });
+    const enrollment = await database.collection('enrollments').findOne({ _id: enrollmentId }, { projection: { courseId: 1, userId: 1, progress: 1 } });
     if (!enrollment) return sendError(response, 404, 'Enrollment not found.');
+    const previousProgress = Math.min(100, Math.max(0, Number(enrollment.progress) || 0));
     const result = await database.collection('enrollments').updateOne(
       { _id: enrollmentId },
       { $set: { progress, updatedAt: new Date() } },
     );
     if (!result.matchedCount) return sendError(response, 404, 'Enrollment not found.');
     await recordAdminAction(request, 'enrollment.progress_updated', 'enrollment', id, { progress });
+    const milestone = getNewProgressMilestone(previousProgress, progress);
+    if (milestone) {
+      const course = await database.collection('courses').findOne({ id: enrollment.courseId }, { projection: { title: 1 } });
+      const completed = milestone === 100;
+      await createNotification({
+        userId: enrollment.userId,
+        type: completed ? 'completion' : 'progress',
+        title: completed ? 'Course completed' : `${milestone}% learning milestone`,
+        body: completed
+          ? `Congratulations! You completed "${course?.title || 'your course'}".`
+          : `You have completed ${milestone}% of "${course?.title || 'your course'}". Keep going!`,
+        link: `/learn/catalog-${enrollment.courseId}`,
+        eventKey: `progress-milestone:${id}:${milestone}`,
+      });
+    }
     response.json({ id, progress });
   } catch (error) {
     next(error);

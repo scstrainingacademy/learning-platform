@@ -16,6 +16,7 @@ import { getAdminToken } from '../auth/adminSession.js';
 const emptyCourse = {
   title: '', category: 'Design', level: '', instructor: '',
   duration: '', hours: '', lessons: '', price: '', oldPrice: '',
+  detailsPageHeading: '', detailsPageSubheading: '',
   image: '', color: 'lavender', status: '',
 };
 
@@ -1036,7 +1037,9 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
         {
           method: editingId ? 'PATCH' : 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(Object.fromEntries(Object.entries(courseForm).filter(([, value]) => value !== ''))),
+          body: JSON.stringify(Object.fromEntries(Object.entries(courseForm).filter(([field, value]) => (
+            value !== '' || field === 'detailsPageHeading' || field === 'detailsPageSubheading'
+          )))),
         },
       );
       setCourses((current) => editingId
@@ -1088,6 +1091,8 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
       lessons: course.lessons,
       price: course.price,
       oldPrice: course.oldPrice,
+      detailsPageHeading: course.detailsPageHeading || '',
+      detailsPageSubheading: course.detailsPageSubheading || '',
       image: course.image,
       color: course.color,
       status: course.status || 'published',
@@ -2319,6 +2324,15 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
                   <label className={`${labelClass} sm:col-span-2`}>Course title<input className={inputClass} name="title" onChange={updateCourseField} placeholder="e.g. Product Design Fundamentals" required value={courseForm.title} /></label>
                   <label className={labelClass}>Level<select className={inputClass} name="level" onChange={updateCourseField} required value={courseForm.level}><option disabled value="">Select a level</option><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select></label>
                   <label className={`${labelClass} sm:col-span-2`}>Publishing<select className={inputClass} name="status" onChange={updateCourseField} required value={courseForm.status}><option disabled value="">Select publishing status</option><option value="published">Published</option><option value="draft">Draft</option></select></label>
+                </div>
+              </section>
+
+              <section>
+                <h3 className="m-0 mb-1 text-xs font-semibold uppercase tracking-wider text-slate-400">Course details page</h3>
+                <p className="mb-3 mt-0 text-xs text-slate-500">Customize the heading and subheading shown on the course details page.</p>
+                <div className="grid gap-3">
+                  <label className={labelClass}>Page heading<input className={inputClass} maxLength="120" name="detailsPageHeading" onChange={updateCourseField} placeholder="Defaults to the course title" value={courseForm.detailsPageHeading} /></label>
+                  <label className={labelClass}>Page subheading / description<textarea className={inputClass} maxLength="500" name="detailsPageSubheading" onChange={updateCourseField} placeholder="Defaults to the course description" rows="3" value={courseForm.detailsPageSubheading} /></label>
                 </div>
               </section>
 
