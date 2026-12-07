@@ -199,8 +199,25 @@ function courseFields(input) {
   const allowed = [
     'title', 'category', 'level', 'instructor', 'duration', 'hours', 'lessons',
     'price', 'oldPrice', 'detailsPageHeading', 'detailsPageSubheading', 'image', 'color', 'status',
+    'description', 'previewVideoUrl', 'brochureUrl', 'language', 'learningOutcomes', 'courseIncludes',
+    'liveBatches', 'instructorProfile', 'requirements', 'descriptionInstructorIntro',
+    'descriptionAudience', 'certificateIncluded', 'certificate', 'recordingAccess', 'isLive',
   ];
-  return Object.fromEntries(allowed.filter((field) => input[field] !== undefined).map((field) => [field, input[field]]));
+  const fields = Object.fromEntries(allowed.filter((field) => input[field] !== undefined).map((field) => [field, input[field]]));
+  const pick = (value, names) => {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
+    return Object.fromEntries(names.filter((name) => value[name] !== undefined).map((name) => [name, value[name]]));
+  };
+  if (fields.instructorProfile !== undefined) {
+    fields.instructorProfile = pick(fields.instructorProfile, ['name', 'title', 'experience', 'bio', 'imageUrl']);
+  }
+  if (fields.certificate !== undefined) {
+    fields.certificate = pick(fields.certificate, ['included', 'description', 'imageUrl']);
+  }
+  if (Array.isArray(fields.liveBatches)) {
+    fields.liveBatches = fields.liveBatches.map((batch) => pick(batch, ['id', 'title', 'startDate', 'time', 'days', 'timezone', 'status']));
+  }
+  return fields;
 }
 
 export async function deleteCourse(request, response, next) {

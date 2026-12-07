@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { X } from 'lucide-react';
 import JoinApplication from './JoinApplication.jsx';
 import '../authFlipStyles.css';
@@ -74,6 +75,7 @@ function OtpInput({ digits, onChange, style }) {
 }
 
 function AuthModal() {
+  const navigate = useNavigate();
   const googleLoginButton = React.useRef(null);
   const googleSignupButton = React.useRef(null);
   const googleSignInInProgress = React.useRef(false);
@@ -139,7 +141,7 @@ function AuthModal() {
           const shouldRedirectToCheckout = localStorage.getItem('scs_checkout_redirect') === '1';
           localStorage.removeItem('scs_checkout_redirect');
           if (shouldRedirectToCheckout) {
-            window.location.assign('/checkout');
+            navigate('/checkout');
             return;
           }
           close();
@@ -249,7 +251,7 @@ function AuthModal() {
         const shouldRedirectToCheckout = localStorage.getItem('scs_checkout_redirect') === '1';
         localStorage.removeItem('scs_checkout_redirect');
         if (shouldRedirectToCheckout) {
-          window.location.assign('/checkout');
+          navigate('/checkout');
           return;
         }
         close();
@@ -270,7 +272,7 @@ function AuthModal() {
         const shouldRedirectToCheckout = localStorage.getItem('scs_checkout_redirect') === '1';
         localStorage.removeItem('scs_checkout_redirect');
         if (shouldRedirectToCheckout) {
-          window.location.assign('/checkout');
+          navigate('/checkout');
           return;
         }
         close();
@@ -313,7 +315,7 @@ function AuthModal() {
               ? <div ref={googleSignupButton} className="auth-google-button item" style={{ '--i': 5 }} />
               : <button className="auth-login-google item" style={{ '--i': 5 }} type="button" disabled><GoogleMark /><span>Sign up with Google</span></button>}
             <p className="auth-flip-switch item" style={{ '--i': 6 }}>Already have an account? <button type="button" onClick={() => switchMode('login')}>Login</button></p>
-            <p className="auth-register-legal item" style={{ '--i': 7 }}>By signing up, you agree to our <a href="/terms-and-conditions">Terms of Use</a> and <a href="/privacy-policy">Privacy Policy</a>.</p>
+            <p className="auth-register-legal item" style={{ '--i': 7 }}>By signing up, you agree to our <Link to="/terms-and-conditions">Terms of Use</Link> and <Link to="/privacy-policy">Privacy Policy</Link>.</p>
           </form>
           <div className="auth-flip-panel is-info is-register-info" aria-hidden={mode !== 'signup'}><img className="auth-flip-illustration item" src="/videos/Login.svg" alt="" /><h2 className="auth-flip-hello item" style={{ '--i': 1 }}>Build your future</h2><p className="auth-flip-copy item" style={{ '--i': 2 }}>Create an account to explore practical, industry-focused learning programs.</p></div>
         </section>

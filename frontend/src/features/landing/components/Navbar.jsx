@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ArrowUpRight, Bell, BookOpen, Heart, HelpCircle, LogOut, Menu, MoreVertical, Plus, Settings, ShoppingCart, User, Wallet, X } from 'lucide-react';
 import { getBlob, getJson, patchJson, postJson } from '../../../services/api.js';
 import { clearCartData, getCart, subscribeToCart } from '../../../services/cart.js';
@@ -335,17 +335,17 @@ function Navbar({ onAuth, logoSrc = '/images/logo.png', isHomePageOverride, disa
 
     event.preventDefault();
     if (window.location.pathname !== '/') {
-      window.location.assign(`/#${sectionId}`);
+      navigate(`/#${sectionId}`);
       return;
     }
 
     const section = document.getElementById(sectionId);
     if (!section) {
-      window.location.assign(`/#${sectionId}`);
+      navigate(`/#${sectionId}`);
       return;
     }
 
-    window.history.replaceState(null, '', `#${sectionId}`);
+    window.history.replaceState(window.history.state, '', `#${sectionId}`);
     section.scrollIntoView({
       behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
       block: 'start',
@@ -362,9 +362,9 @@ function Navbar({ onAuth, logoSrc = '/images/logo.png', isHomePageOverride, disa
       >
         <div className="absolute inset-0 rounded-[inherit]" style={ringStyle} />
       </div>
-      <a className="relative z-10 inline-flex h-[68px] w-[148px] shrink-0 items-center overflow-hidden no-underline max-[980px]:h-[58px] max-[980px]:w-[132px] max-[380px]:w-[96px]" href="/" aria-label="SCS Academy home" onClick={closeMenu}>
+      <Link className="relative z-10 inline-flex h-[68px] w-[148px] shrink-0 items-center overflow-hidden no-underline max-[980px]:h-[58px] max-[980px]:w-[132px] max-[380px]:w-[96px]" to="/" aria-label="SCS Academy home" onClick={closeMenu}>
         <img className="h-full w-full scale-[1.45] object-contain object-center max-[980px]:scale-[1.35]" src={logoSrc} alt="SCS Academy" />
-      </a>
+      </Link>
       <button
         type="button"
         className="relative z-10 hidden size-[35px] place-items-center rounded-md border border-[#dfe3ea] bg-white text-[#24384d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#64748b] max-[980px]:order-3 max-[980px]:ml-1 max-[980px]:grid max-[380px]:size-8"
@@ -389,7 +389,7 @@ function Navbar({ onAuth, logoSrc = '/images/logo.png', isHomePageOverride, disa
         inert={isCompactNav && !menuOpen ? '' : undefined}
         aria-label="Main navigation"
       >
-        <a className="text-[15px] font-bold text-[#171923] no-underline transition-colors hover:text-[#6048b7] max-[980px]:border-b max-[980px]:border-[#edf0f4] max-[980px]:px-[3px] max-[980px]:py-3" href="/bim" onClick={closeMenu}>Learn BIM</a>
+        <Link className="text-[15px] font-bold text-[#171923] no-underline transition-colors hover:text-[#6048b7] max-[980px]:border-b max-[980px]:border-[#edf0f4] max-[980px]:px-[3px] max-[980px]:py-3" to="/bim" onClick={closeMenu}>Learn BIM</Link>
         <a className="text-[15px] font-bold text-[#171923] no-underline transition-colors hover:text-[#6048b7] max-[980px]:border-b max-[980px]:border-[#edf0f4] max-[980px]:px-[3px] max-[980px]:py-3" href="/#courses" onClick={(event) => scrollToSection(event, 'courses')}>Explore courses</a>
 
         <a className="text-[15px] font-bold text-[#171923] no-underline transition-colors hover:text-[#6048b7] max-[980px]:border-b max-[980px]:border-[#edf0f4] max-[980px]:px-[3px] max-[980px]:py-3" href="/#how-it-works" onClick={(event) => scrollToSection(event, 'how-it-works')}>About SAS Academy</a>

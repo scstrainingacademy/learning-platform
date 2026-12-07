@@ -26,6 +26,19 @@ export async function initializeCatalog() {
         database.collection('wishlist_tracking').createIndex({ userId: 1, productKey: 1 }, { unique: true }),
       ]);
 
+      const obsoleteDemoCourse = await courses.findOne(
+        { demoKey: 'course-details-all-sections-demo' },
+        { projection: { _id: 1, id: 1 } },
+      );
+      if (obsoleteDemoCourse) {
+        const cleanup = [courses.deleteOne({ _id: obsoleteDemoCourse._id })];
+        const demoCourseId = Number(obsoleteDemoCourse.id);
+        if (Number.isSafeInteger(demoCourseId) && demoCourseId > 0) {
+          cleanup.push(database.collection('course_reviews').deleteMany({ courseId: demoCourseId }));
+        }
+        await Promise.all(cleanup);
+      }
+
       if (await courses.countDocuments() === 0) {
         await courses.insertMany(courseSeed.map((course) => ({
           ...course,

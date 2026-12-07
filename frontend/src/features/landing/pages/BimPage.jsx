@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
+import { Link } from 'react-router-dom';
 import { ArrowRight, ArrowUpRight, ChevronDown, Lightbulb } from 'lucide-react';
 import Footer from '../components/Footer.jsx';
 import Navbar from '../components/Navbar.jsx';
@@ -303,12 +304,12 @@ function BimPage() {
         <section className="bg-white">
           <div className={`${wrap} border-b border-[#e8eaf0] py-12 sm:py-16`}>
             <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
-              <p className="m-0 text-sm text-[#687789]"><a href="/" className="text-[#7A1F2B] no-underline hover:text-[#E97832]">Home</a> / Learn BIM</p>
+              <p className="m-0 text-sm text-[#687789]"><Link to="/" className="text-[#7A1F2B] no-underline hover:text-[#E97832]">Home</Link> / Learn BIM</p>
               <h1 className="customer-page-title customer-page-title--spaced text-[#112e49]">Learn Building Information Modeling, topic by topic.</h1>
               <p className="customer-page-lead mt-4 max-w-xl text-[#4b5b6c]">Short, clear lessons on BIM concepts, software, standards and careers. Read them in order or jump straight to what you need.</p>
               <div className="mt-6 flex flex-wrap gap-3">
                 <a className="inline-flex min-h-11 items-center gap-2 rounded-lg px-5 text-sm font-bold text-white no-underline" style={{ background: navbarAccent }} href="#what-is-bim" onClick={(e) => go(e, 'what-is-bim')}>Start learning <ArrowRight size={16} /></a>
-                <a className="inline-flex min-h-11 items-center rounded-lg border border-[#A52A32] bg-white px-5 text-sm font-bold text-[#7A1F2B] no-underline transition-colors hover:border-[#E97832] hover:text-[#E97832]" href="/courses">Explore BIM courses</a>
+                <Link className="inline-flex min-h-11 items-center rounded-lg border border-[#A52A32] bg-white px-5 text-sm font-bold text-[#7A1F2B] no-underline transition-colors hover:border-[#E97832] hover:text-[#E97832]" to="/courses">Explore BIM courses</Link>
               </div>
             </motion.div>
 
@@ -333,7 +334,7 @@ function BimPage() {
             <motion.div className="mt-10 rounded-xl border border-[#f1d8ce] bg-[#fff8f4] p-6 sm:p-8" initial={{ opacity: 0, y: 14 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.4 }}>
               <h2 className="m-0 font-[Manrope] text-xl font-bold text-[#112e49]">Tools you will meet in practice</h2>
               <div className="mt-4 flex flex-wrap gap-2">{tools.map((tool) => <span key={tool} className="rounded-full border border-[#e7b6a4] bg-white px-3 py-1.5 text-xs font-bold text-[#7A1F2B]">{tool}</span>)}</div>
-              <a href="/courses" className="mt-5 inline-flex items-center gap-2 text-sm font-bold text-[#7A1F2B] no-underline hover:text-[#E97832] hover:underline">See guided BIM courses <ArrowRight size={15} /></a>
+              <Link to="/courses" className="mt-5 inline-flex items-center gap-2 text-sm font-bold text-[#7A1F2B] no-underline hover:text-[#E97832] hover:underline">See guided BIM courses <ArrowRight size={15} /></Link>
             </motion.div>
           </div>
         </div>

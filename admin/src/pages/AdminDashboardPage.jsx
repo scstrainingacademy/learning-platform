@@ -28,6 +28,7 @@ const emptyMockInterview = {
 const panels = [
   ['analytics', 'Reports & analytics', Activity],
   ['learning', 'Course content', BookOpen],
+  ['course-details', 'Course details', ClipboardList],
   ['learners', 'Learners & Enrollments', Users],
   ['payments', 'Orders & Promotions', Wallet],
   ['content', 'Content & Campaigns', Megaphone],
@@ -40,7 +41,7 @@ const PROFILE_PHOTO_MAX_SIZE = 2 * 1024 * 1024;
 
 const rolePanels = {
   owner: panels.map(([id]) => id),
-  course_manager: ['learning', 'learners', 'payments', 'content', 'support', 'settings'],
+  course_manager: ['learning', 'course-details', 'learners', 'payments', 'content', 'support', 'settings'],
   support: ['learners', 'content', 'support', 'settings'],
   finance: ['analytics', 'payments', 'settings'],
 };
@@ -62,6 +63,7 @@ async function loadAdminProfilePhoto(photoUrl) {
 
 function ImageCropDialog({ file, error, uploading, onCancel, onApply, purpose = 'cover', maxOutputSize = 5 * 1024 * 1024 }) {
   const isProfilePhoto = purpose === 'profile-photo';
+  const isInstructorPhoto = purpose === 'instructor-photo';
   const imageRef = useRef(null);
   const cropStageRef = useRef(null);
   const [imageSource, setImageSource] = useState('');
@@ -128,7 +130,7 @@ function ImageCropDialog({ file, error, uploading, onCancel, onApply, purpose = 
       if (!blob) throw new Error('Cropped image could not be created.');
       if (blob.size > maxOutputSize) throw new Error(`Cropped image must be smaller than ${Math.floor(maxOutputSize / (1024 * 1024))} MB.`);
       const extension = blob.type === 'image/jpeg' ? 'jpg' : blob.type.split('/')[1] || 'png';
-      const filePrefix = isProfilePhoto ? 'profile-photo' : purpose === 'banner' ? 'banner-crop' : 'cover-crop';
+      const filePrefix = isProfilePhoto ? 'profile-photo' : isInstructorPhoto ? 'instructor-photo' : purpose === 'banner' ? 'banner-crop' : 'cover-crop';
       await onApply(new File([blob], `${filePrefix}.${extension}`, { type: blob.type }));
     } catch (cropFailure) {
       setCropError(cropFailure.message);
@@ -140,7 +142,7 @@ function ImageCropDialog({ file, error, uploading, onCancel, onApply, purpose = 
       <section className="w-full max-w-3xl overflow-hidden rounded-xl bg-white shadow-2xl">
         <header className="flex items-start justify-between gap-4 border-b border-slate-200 px-5 py-4">
           <div>
-            <h2 className="m-0 text-base font-bold text-slate-900" id="image-crop-title">{isProfilePhoto ? 'Crop and adjust profile photo' : purpose === 'banner' ? 'Crop and adjust banner image' : 'Crop and adjust cover'}</h2>
+            <h2 className="m-0 text-base font-bold text-slate-900" id="image-crop-title">{isProfilePhoto ? 'Crop and adjust profile photo' : isInstructorPhoto ? 'Crop and adjust instructor image' : purpose === 'banner' ? 'Crop and adjust banner image' : 'Crop and adjust cover'}</h2>
             <p className="m-0 mt-1 text-xs text-slate-500">Drag the selection to reposition it, or resize it freely before applying.</p>
           </div>
           <button className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" disabled={uploading} onClick={onCancel} type="button" aria-label="Cancel image crop"><X size={18} /></button>
@@ -157,7 +159,7 @@ function ImageCropDialog({ file, error, uploading, onCancel, onApply, purpose = 
             >
               <img
                 ref={imageRef}
-                alt={`Select the area to use as the ${isProfilePhoto ? 'profile photo' : purpose === 'banner' ? 'banner image' : 'cover image'}`}
+                alt={`Select the area to use as the ${isProfilePhoto ? 'profile photo' : isInstructorPhoto ? 'instructor image' : purpose === 'banner' ? 'banner image' : 'cover image'}`}
                 className="block max-w-full"
                 height={imageDisplaySize.height || undefined}
                 onError={() => setCropError('This image could not be opened. Please choose another file.')}
@@ -182,7 +184,7 @@ function ImageCropDialog({ file, error, uploading, onCancel, onApply, purpose = 
 }
 
 function getInitialAdminView() {
-  const savedView = sessionStorage.getItem(ADMIN_VIEW_KEY);
+  const savedView = window.history.state?.adminView || sessionStorage.getItem(ADMIN_VIEW_KEY);
   const validViews = new Set([
     'overview',
     'courses',
@@ -892,6 +894,32 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
   }, [view]);
 
   useEffect(() => {
+    if (pageContent) return undefined;
+    const validViews = new Set([
+      'overview',
+      'courses',
+      'homepage-courses',
+      'learners',
+      'enrollments',
+      ...panels.map(([id]) => `tools:${id}`),
+    ]);
+    const currentState = window.history.state && typeof window.history.state === 'object'
+      ? window.history.state
+      : {};
+    if (currentState.adminView !== view) {
+      window.history.replaceState({ ...currentState, adminView: view }, '', window.location.href);
+    }
+    const handlePopState = (event) => {
+      if (validViews.has(event.state?.adminView)) {
+        setView(event.state.adminView);
+        setSidebarOpen(false);
+      }
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  useEffect(() => {
     const updateScrollState = () => {
       const scrollY = window.scrollY;
       setIsScrolled((scrolled) => {
@@ -1217,6 +1245,22 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
       .includes(enrollmentQuery.trim().toLowerCase()));
 
   /* ---------------------------- UI-only helpers --------------------------- */
+  const navigateAdminView = (nextView) => {
+    if (nextView !== view) {
+      const currentState = window.history.state && typeof window.history.state === 'object'
+        ? window.history.state
+        : {};
+      window.history.pushState(
+        { ...currentState, adminView: nextView, courseDetailsCourseId: null },
+        '',
+        window.location.href,
+      );
+    }
+    setView(nextView);
+    setSidebarOpen(false);
+    window.scrollTo({ top: 0 });
+  };
+
   const closeCourseDrawer = () => {
     setCourseDrawerOpen(false);
     setEditingId(null);
@@ -1226,7 +1270,7 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
   const openNewCourse = () => {
     setEditingId(null);
     setCourseForm(emptyCourse);
-    setView('courses');
+    navigateAdminView('courses');
     setCourseDrawerOpen(true);
     setSidebarOpen(false);
   };
@@ -1243,15 +1287,14 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
     setHomepageCourseQuery('');
     setHomepageCoursePage(1);
     setError('');
-    setView('homepage-courses');
+    navigateAdminView('homepage-courses');
     window.scrollTo({ top: 0 });
   };
 
   const closeHomepageCourseSelector = () => {
     setHomepageCourseSelection(homepageCourseIds);
     setError('');
-    setView('courses');
-    window.scrollTo({ top: 0 });
+    navigateAdminView('courses');
   };
 
   const saveHomepageCourses = async () => {
@@ -1266,8 +1309,7 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
       setHomepageCourseIds(result.courseIds);
       setHomepageCourseSelection(result.courseIds);
       setNotice('Homepage courses updated.');
-      setView('courses');
-      window.scrollTo({ top: 0 });
+      navigateAdminView('courses');
     } catch (requestError) {
       setError(requestError.message);
     } finally {
@@ -1284,9 +1326,7 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
       window.location.assign('/');
       return;
     }
-    setView(nextView);
-    setSidebarOpen(false);
-    window.scrollTo({ top: 0 });
+    navigateAdminView(nextView);
   };
 
   useEffect(() => {
@@ -2754,6 +2794,575 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
 
 export default AdminDashboardPage;
 
+function detailsFormFor(course) {
+  const liveBatches = Array.isArray(course.liveBatches)
+    ? course.liveBatches
+    : Array.isArray(course.liveSchedule)
+      ? course.liveSchedule
+      : course.batchStartDate
+        ? [{ startDate: course.batchStartDate, time: course.batchTime, days: course.batchDays, timezone: course.batchTimezone }]
+        : [];
+  const legacyIncludes = [
+    course.duration && `${course.duration} course duration`,
+    Number(course.lessons) > 0 && `${course.lessons} listed lessons`,
+    course.brochureUrl && 'Downloadable course brochure',
+    (course.isLive === true || liveBatches.length > 0 || ['live', 'live online', 'instructor-led', 'hybrid'].includes(String(course.learningMode || '').toLowerCase())) && 'Live class schedule',
+    course.recordingAccess === true && 'Class recording access',
+  ].filter(Boolean);
+  return {
+    detailsPageHeading: course.detailsPageHeading || '',
+    detailsPageSubheading: course.detailsPageSubheading || '',
+    description: course.description || '',
+    previewVideoUrl: course.previewVideoUrl || '',
+    brochureUrl: course.brochureUrl || '',
+    language: Array.isArray(course.language) ? course.language.join(', ') : course.language || '',
+    learningOutcomes: Array.isArray(course.learningOutcomes) ? [...course.learningOutcomes] : [],
+    courseIncludes: Array.isArray(course.courseIncludes) ? [...course.courseIncludes] : legacyIncludes,
+    liveBatches: liveBatches.map((batch) => ({ ...batch })),
+    instructorProfile: {
+      name: course.instructorProfile?.name || course.instructor || '',
+      title: course.instructorProfile?.title || '',
+      experience: course.instructorProfile?.experience || '',
+      bio: course.instructorProfile?.bio || '',
+      imageUrl: course.instructorProfile?.imageUrl || '',
+    },
+    requirements: Array.isArray(course.requirements) ? [...course.requirements] : [],
+    descriptionInstructorIntro: course.descriptionInstructorIntro || '',
+    descriptionAudience: Array.isArray(course.descriptionAudience) ? [...course.descriptionAudience] : [],
+    certificateIncluded: course.certificateIncluded === true || course.certificate?.included === true,
+    certificate: {
+      description: course.certificate?.description || '',
+      imageUrl: course.certificate?.imageUrl || '',
+    },
+    recordingAccess: course.recordingAccess === true,
+    isLive: course.isLive === true,
+  };
+}
+
+function CourseDetailsManager({ courses, onRefresh }) {
+  const [selectedCourseId, setSelectedCourseId] = useState(() => {
+    const state = window.history.state;
+    return state?.adminView === 'tools:course-details' && state.courseDetailsCourseId
+      ? String(state.courseDetailsCourseId)
+      : '';
+  });
+  const [courseQuery, setCourseQuery] = useState('');
+  const [form, setForm] = useState(null);
+  const [savedFormSignature, setSavedFormSignature] = useState('');
+  const [sections, setSections] = useState([]);
+  const [sectionTitles, setSectionTitles] = useState({});
+  const [lessonDrafts, setLessonDrafts] = useState({});
+  const [newSectionTitle, setNewSectionTitle] = useState('');
+  const [addingLessonTo, setAddingLessonTo] = useState('');
+  const [newLesson, setNewLesson] = useState({ title: '', description: '', videoUrl: '', durationMinutes: 0, preview: false });
+  const [instructorCropFile, setInstructorCropFile] = useState(null);
+  const [instructorImageUploading, setInstructorImageUploading] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [sectionsLoading, setSectionsLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  useEffect(() => {
+    const handlePopState = (event) => {
+      const state = event.state;
+      setSelectedCourseId(state?.adminView === 'tools:course-details' && state.courseDetailsCourseId
+        ? String(state.courseDetailsCourseId)
+        : '');
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  const selectedCourse = courses.find((course) => String(course.id) === selectedCourseId);
+  const visibleCourses = useMemo(() => {
+    const search = courseQuery.trim().toLowerCase();
+    return courses.filter((course) => !search || [course.title, course.category, course.instructor, course.status]
+      .some((value) => String(value || '').toLowerCase().includes(search)));
+  }, [courses, courseQuery]);
+
+  useEffect(() => {
+    if (!selectedCourse) {
+      setForm(null);
+      setSavedFormSignature('');
+      setSections([]);
+      return undefined;
+    }
+    const detailsForm = detailsFormFor(selectedCourse);
+    setForm(detailsForm);
+    setSavedFormSignature(JSON.stringify(detailsForm));
+    setSections(selectedCourse.sections || []);
+    setSectionTitles(Object.fromEntries((selectedCourse.sections || []).map((section) => [section.id, section.title])));
+    setLessonDrafts(Object.fromEntries((selectedCourse.sections || []).flatMap((section) => (section.lessons || []).map((lesson) => [
+      `${section.id}:${lesson.id}`,
+      { title: lesson.title || '', description: lesson.description || '', videoUrl: lesson.videoUrl || '', durationMinutes: lesson.durationMinutes || 0, preview: lesson.preview === true },
+    ]))));
+    let active = true;
+    setSectionsLoading(true);
+    apiRequest(`/api/admin/platform/courses/${selectedCourse.id}/sections`)
+      .then(({ sections: currentSections }) => {
+        if (!active) return;
+        setSections(currentSections);
+        setSectionTitles(Object.fromEntries(currentSections.map((section) => [section.id, section.title])));
+        setLessonDrafts(Object.fromEntries(currentSections.flatMap((section) => (section.lessons || []).map((lesson) => [
+          `${section.id}:${lesson.id}`,
+          { title: lesson.title || '', description: lesson.description || '', videoUrl: lesson.videoUrl || '', durationMinutes: lesson.durationMinutes || 0, preview: lesson.preview === true },
+        ]))));
+        setError('');
+      })
+      .catch((requestError) => { if (active) setError(requestError.message); })
+      .finally(() => { if (active) setSectionsLoading(false); });
+    return () => { active = false; };
+  }, [selectedCourse]);
+
+  function updateForm(field, value) {
+    setForm((current) => ({ ...current, [field]: value }));
+  }
+
+  function updateList(field, index, value) {
+    setForm((current) => ({ ...current, [field]: current[field].map((item, itemIndex) => itemIndex === index ? value : item) }));
+  }
+
+  function addListItem(field) {
+    setForm((current) => ({ ...current, [field]: [...current[field], ''] }));
+  }
+
+  function removeListItem(field, index) {
+    setForm((current) => ({ ...current, [field]: current[field].filter((_, itemIndex) => itemIndex !== index) }));
+  }
+
+  async function perform(action, message) {
+    setError('');
+    setNotice('');
+    setBusy(true);
+    try {
+      const result = await action();
+      setNotice(message);
+      return result === null ? true : result;
+    } catch (requestError) {
+      setError(requestError.message);
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveCourseDetails(event) {
+    event.preventDefault();
+    if (!selectedCourse || !form) return;
+    const payload = {
+      ...form,
+      learningOutcomes: form.learningOutcomes.map((item) => item.trim()).filter(Boolean),
+      courseIncludes: form.courseIncludes.map((item) => item.trim()).filter(Boolean),
+      requirements: form.requirements.map((item) => item.trim()).filter(Boolean),
+      descriptionAudience: form.descriptionAudience.map((item) => item.trim()).filter(Boolean),
+      language: form.language.split(',').map((item) => item.trim()).filter(Boolean).join(', '),
+      previewVideoUrl: form.previewVideoUrl.trim(),
+      brochureUrl: form.brochureUrl.trim(),
+      liveBatches: form.liveBatches.filter((batch) => [batch.title, batch.startDate, batch.time, batch.days].some((value) => String(value || '').trim())),
+    };
+    await perform(async () => {
+      await apiRequest(`/api/courses/${selectedCourse.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      await onRefresh();
+    }, 'Course details saved.');
+  }
+
+  function returnToCourseList() {
+    if (form && JSON.stringify(form) !== savedFormSignature
+      && !window.confirm('You have unsaved course details. Leave without saving?')) return;
+    if (window.history.state?.courseDetailsCourseId) {
+      window.history.back();
+      return;
+    }
+    const currentState = window.history.state && typeof window.history.state === 'object'
+      ? window.history.state
+      : {};
+    window.history.replaceState(
+      { ...currentState, adminView: 'tools:course-details', courseDetailsCourseId: null },
+      '',
+      window.location.href,
+    );
+    setSelectedCourseId('');
+  }
+
+  function chooseInstructorImage(event) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+      setError('Instructor image must be a JPEG, PNG, or WebP image smaller than 5 MB.');
+      return;
+    }
+    setError('');
+    setInstructorCropFile(file);
+  }
+
+  async function uploadInstructorImage(file) {
+    setInstructorImageUploading(true);
+    setError('');
+    try {
+      const formData = new FormData();
+      formData.append('image', file);
+      const { url } = await apiRequest('/api/courses/instructor-image', { method: 'POST', body: formData });
+      setForm((current) => ({
+        ...current,
+        instructorProfile: { ...current.instructorProfile, imageUrl: url },
+      }));
+      setInstructorCropFile(null);
+      setNotice('Instructor image uploaded. Save course details to apply it.');
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setInstructorImageUploading(false);
+    }
+  }
+
+  function openCourseDetails(courseId) {
+    const currentState = window.history.state && typeof window.history.state === 'object'
+      ? window.history.state
+      : {};
+    window.history.pushState(
+      { ...currentState, adminView: 'tools:course-details', courseDetailsCourseId: String(courseId) },
+      '',
+      window.location.href,
+    );
+    setError('');
+    setNotice('');
+    setSelectedCourseId(String(courseId));
+  }
+
+  async function createSection(event) {
+    event.preventDefault();
+    if (!selectedCourse) return;
+    const created = await perform(
+      () => apiRequest(`/api/admin/platform/courses/${selectedCourse.id}/sections`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: newSectionTitle }),
+      }),
+      'Course section added.',
+    );
+    if (created) {
+      setSections((current) => [...current, created]);
+      setSectionTitles((current) => ({ ...current, [created.id]: created.title }));
+      setNewSectionTitle('');
+    }
+  }
+
+  async function saveSection(section) {
+    if (!selectedCourse) return;
+    const title = sectionTitles[section.id]?.trim();
+    const updated = await perform(
+      () => apiRequest(`/api/admin/platform/courses/${selectedCourse.id}/sections/${section.id}`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title }),
+      }),
+      'Section updated.',
+    );
+    if (updated) setSections((current) => current.map((item) => item.id === section.id ? { ...item, title: updated.title } : item));
+  }
+
+  async function removeSection(section) {
+    if (!selectedCourse || !window.confirm(`Remove "${section.title}" and all of its lessons?`)) return;
+    const removed = await perform(
+      () => apiRequest(`/api/admin/platform/courses/${selectedCourse.id}/sections/${section.id}`, { method: 'DELETE' }),
+      'Course section removed.',
+    );
+    if (removed) {
+      setSections((current) => current.filter((item) => item.id !== section.id));
+      setSectionTitles((current) => Object.fromEntries(Object.entries(current).filter(([id]) => id !== section.id)));
+      setLessonDrafts((current) => Object.fromEntries(Object.entries(current).filter(([key]) => !key.startsWith(`${section.id}:`))));
+      setAddingLessonTo((current) => current === section.id ? '' : current);
+    }
+  }
+
+  async function addLesson(event, section) {
+    event.preventDefault();
+    if (!selectedCourse) return;
+    const created = await perform(
+      () => apiRequest(`/api/admin/platform/courses/${selectedCourse.id}/sections/${section.id}/lessons`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...newLesson, durationMinutes: Number(newLesson.durationMinutes) }),
+      }),
+      'Lesson added.',
+    );
+    if (created) {
+      setSections((current) => current.map((item) => item.id === section.id ? { ...item, lessons: [...(item.lessons || []), created] } : item));
+      setLessonDrafts((current) => ({ ...current, [`${section.id}:${created.id}`]: { ...created } }));
+      setNewLesson({ title: '', description: '', videoUrl: '', durationMinutes: 0, preview: false });
+      setAddingLessonTo('');
+    }
+  }
+
+  async function saveLesson(section, lesson) {
+    if (!selectedCourse) return;
+    const lessonKey = `${section.id}:${lesson.id}`;
+    const draft = lessonDrafts[lessonKey] || lesson;
+    const updated = await perform(
+      () => apiRequest(`/api/admin/platform/courses/${selectedCourse.id}/sections/${section.id}/lessons/${lesson.id}`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...draft, durationMinutes: Number(draft.durationMinutes) }),
+      }),
+      'Lesson updated.',
+    );
+    if (updated) setSections((current) => current.map((item) => item.id === section.id
+      ? { ...item, lessons: (item.lessons || []).map((entry) => entry.id === lesson.id ? updated : entry) }
+      : item));
+  }
+
+  async function removeLesson(section, lesson) {
+    if (!selectedCourse || !window.confirm(`Remove "${lesson.title}"?`)) return;
+    const removed = await perform(
+      () => apiRequest(`/api/admin/platform/courses/${selectedCourse.id}/sections/${section.id}/lessons/${lesson.id}`, { method: 'DELETE' }),
+      'Lesson removed.',
+    );
+    if (removed) {
+      setSections((current) => current.map((item) => item.id === section.id
+        ? { ...item, lessons: (item.lessons || []).filter((entry) => entry.id !== lesson.id) }
+        : item));
+      setLessonDrafts((current) => {
+        const next = { ...current };
+        delete next[`${section.id}:${lesson.id}`];
+        return next;
+      });
+    }
+  }
+
+  function renderTextList(field, title, placeholder) {
+    return (
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="m-0 text-sm font-semibold text-slate-800">{title}</h3>
+          <button className={linkClass} onClick={() => addListItem(field)} type="button"><Plus size={14} className="mr-1 inline" />Add item</button>
+        </div>
+        {form[field].map((item, index) => (
+          <div className="flex items-center gap-2" key={`${field}-${index}`}>
+            <input aria-label={`${title} item ${index + 1}`} className={inputClass} onChange={(event) => updateList(field, index, event.target.value)} placeholder={placeholder} value={item} />
+            <button aria-label={`Remove ${title} item ${index + 1}`} className={iconButtonClass} onClick={() => removeListItem(field, index)} type="button"><Trash2 size={15} /></button>
+          </div>
+        ))}
+        {!form[field].length && <p className="m-0 text-xs text-slate-500">No items added. This section will stay hidden on the course page.</p>}
+      </div>
+    );
+  }
+
+  if (!courses.length) {
+    return (
+      <div className="space-y-4">
+        {error && <Banner onDismiss={() => setError('')} tone="error">{error}</Banner>}
+        <EmptyState description="Add a course first, then manage all of its public details here." icon={BookOpen} title="No courses available" />
+      </div>
+    );
+  }
+  if (!selectedCourseId || !selectedCourse) {
+    return (
+      <div className="space-y-5">
+        {error && <Banner onDismiss={() => setError('')} tone="error">{error}</Banner>}
+        {notice && <Banner onDismiss={() => setNotice('')} tone="success">{notice}</Banner>}
+        <header className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h2 className="m-0 font-[Manrope,sans-serif] text-2xl font-bold tracking-tight text-slate-900">Course details</h2>
+            <p className="m-0 mt-1.5 text-sm text-slate-500">Choose a course to add, edit, or remove its public page content.</p>
+          </div>
+          <span className="text-sm text-slate-500">{visibleCourses.length} of {courses.length} courses</span>
+        </header>
+        <label className="relative block w-full sm:max-w-sm">
+          <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+          <input aria-label="Search courses to manage details" className={`${inputClass} pl-9`} onChange={(event) => setCourseQuery(event.target.value)} placeholder="Search title, category, or instructor" type="search" value={courseQuery} />
+        </label>
+        {visibleCourses.length ? (
+          <DataTable headers={['Course', 'Instructor', 'Duration', 'Status', '']} className="!rounded-none">
+            {visibleCourses.map((course) => (
+              <tr className="border-t border-slate-100 transition hover:bg-slate-50" key={course.id}>
+                <Cell>
+                  <button
+                    className="text-left font-semibold text-slate-900 hover:text-violet-700 focus-visible:outline-none focus-visible:underline"
+                    onClick={() => openCourseDetails(course.id)}
+                    type="button"
+                  >
+                    {course.title}
+                  </button>
+                  <div className="mt-0.5 text-xs text-slate-500">{[course.category, course.level].filter(Boolean).join(' · ') || 'Course'}</div>
+                </Cell>
+                <Cell>{course.instructor || 'Not assigned'}</Cell>
+                <Cell>{[course.duration, course.hours].filter(Boolean).join(' · ') || 'Not specified'}</Cell>
+                <Cell><Badge tone={statusTone(course.status || 'published')}>{course.status || 'published'}</Badge></Cell>
+                <Cell className="text-right">
+                  <button
+                    className={`${linkClass} inline-flex items-center gap-1`}
+                    onClick={() => openCourseDetails(course.id)}
+                    type="button"
+                  >
+                    Manage details <ArrowUpRight size={14} />
+                  </button>
+                </Cell>
+              </tr>
+            ))}
+          </DataTable>
+        ) : (
+          <EmptyState description="Try another course title, category, or instructor." icon={Search} title="No matching courses" />
+        )}
+      </div>
+    );
+  }
+  if (!form) return <SkeletonPanel />;
+
+  return (
+    <div className="space-y-5">
+      {error && <Banner onDismiss={() => setError('')} tone="error">{error}</Banner>}
+      {notice && <Banner onDismiss={() => setNotice('')} tone="success">{notice}</Banner>}
+      <header className="flex flex-wrap items-center gap-3">
+        <button className={softButtonClass} onClick={returnToCourseList} type="button"><ChevronLeft size={16} />All courses</button>
+        <div className="min-w-0 flex-1">
+          <h2 className="m-0 truncate font-[Manrope,sans-serif] text-xl font-bold text-slate-900">{selectedCourse.title}</h2>
+          <p className="m-0 mt-0.5 text-xs text-slate-500">Manage the content displayed on this course’s public details page.</p>
+        </div>
+        <Badge tone={statusTone(selectedCourse.status || 'published')}>{selectedCourse.status || 'published'}</Badge>
+      </header>
+
+      <form className="space-y-5" id="course-details-form" onSubmit={saveCourseDetails}>
+        <Card description="Manage the video preview, overview, live classes, instructor profile, requirements, and certificate." title="Course page content" sharpCorners>
+          <div className="space-y-7">
+            <section className="grid gap-3 sm:grid-cols-2">
+              <Field label="Page heading" onChange={(value) => updateForm('detailsPageHeading', value)} value={form.detailsPageHeading} />
+              <Field label="Languages (comma-separated)" onChange={(value) => updateForm('language', value)} value={form.language} />
+              <label className={`${labelClass} sm:col-span-2`}>Page subheading<textarea className={inputClass} maxLength="500" onChange={(event) => updateForm('detailsPageSubheading', event.target.value)} rows="2" value={form.detailsPageSubheading} /></label>
+              <label className={`${labelClass} sm:col-span-2`}>Course description<textarea className={inputClass} maxLength="20000" onChange={(event) => updateForm('description', event.target.value)} rows="6" value={form.description} /></label>
+            </section>
+
+            <section className="space-y-3 border-t border-slate-100 pt-5">
+              <h3 className="m-0 text-sm font-semibold text-slate-800">Video panel &amp; resources</h3>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Preview video URL" onChange={(value) => updateForm('previewVideoUrl', value)} placeholder="https://... or /videos/preview.mp4" value={form.previewVideoUrl} />
+                <Field label="Course brochure URL" onChange={(value) => updateForm('brochureUrl', value)} placeholder="https://" value={form.brochureUrl} />
+              </div>
+              {form.previewVideoUrl && <div className="aspect-video max-w-lg overflow-hidden border border-slate-200 bg-slate-950">
+                {/\.(mp4|webm|ogg|ogv|mov|m4v)(?:[?#].*)?$/i.test(form.previewVideoUrl)
+                  ? <video className="h-full w-full" controls preload="metadata" src={form.previewVideoUrl}>Your browser cannot preview this video.</video>
+                  : <div className="flex h-full flex-col items-center justify-center gap-2 p-4 text-center text-sm text-white"><BookOpen size={22} /><span>Video link saved. YouTube and Vimeo previews play on the course page.</span></div>}
+              </div>}
+            </section>
+
+            <section className="grid gap-6 border-t border-slate-100 pt-5 lg:grid-cols-2">
+              {renderTextList('learningOutcomes', 'What you’ll learn', 'Learning outcome')}
+              {renderTextList('courseIncludes', 'This course includes', 'Included course feature')}
+              {renderTextList('requirements', 'Requirements', 'Requirement')}
+              {renderTextList('descriptionAudience', 'Who this course is for', 'Audience description')}
+            </section>
+
+            <section className="space-y-4 border-t border-slate-100 pt-5">
+              <div className="flex items-center justify-between gap-3">
+                <div><h3 className="m-0 text-sm font-semibold text-slate-800">Live classes</h3><p className="m-0 mt-1 text-xs text-slate-500">Add, edit, or remove course batch dates and times.</p></div>
+                <button className={softButtonClass} onClick={() => updateForm('liveBatches', [...form.liveBatches, { title: '', startDate: '', time: '', days: '', timezone: 'IST', status: 'upcoming' }])} type="button"><Plus size={14} />Add class</button>
+              </div>
+              <label className="flex items-center gap-2 text-sm text-slate-700"><input checked={form.isLive} className="size-4 accent-violet-600" onChange={(event) => updateForm('isLive', event.target.checked)} type="checkbox" />Show this course as live training</label>
+              {form.liveBatches.map((batch, index) => (
+                <div className="grid items-end gap-3 border border-slate-200 p-3 sm:grid-cols-2 lg:grid-cols-3" key={`batch-${index}`}>
+                  <Field label="Class title" onChange={(value) => updateForm('liveBatches', form.liveBatches.map((item, itemIndex) => itemIndex === index ? { ...item, title: value } : item))} value={batch.title || ''} />
+                  <Field label="Start date" onChange={(value) => updateForm('liveBatches', form.liveBatches.map((item, itemIndex) => itemIndex === index ? { ...item, startDate: value } : item))} type="date" value={batch.startDate || ''} />
+                  <Field label="Time" onChange={(value) => updateForm('liveBatches', form.liveBatches.map((item, itemIndex) => itemIndex === index ? { ...item, time: value } : item))} placeholder="10:00 AM" value={batch.time || ''} />
+                  <Field label="Days" onChange={(value) => updateForm('liveBatches', form.liveBatches.map((item, itemIndex) => itemIndex === index ? { ...item, days: value } : item))} placeholder="Saturday and Sunday" value={batch.days || ''} />
+                  <Field label="Timezone" onChange={(value) => updateForm('liveBatches', form.liveBatches.map((item, itemIndex) => itemIndex === index ? { ...item, timezone: value } : item))} placeholder="IST" value={batch.timezone || ''} />
+                  <div className="flex items-center justify-between gap-3">
+                    <Field label="Status" onChange={(value) => updateForm('liveBatches', form.liveBatches.map((item, itemIndex) => itemIndex === index ? { ...item, status: value } : item))} placeholder="upcoming" value={batch.status || ''} />
+                    <button aria-label={`Remove live class ${index + 1}`} className={`${dangerButtonClass} mt-5 !px-3`} onClick={() => updateForm('liveBatches', form.liveBatches.filter((_, itemIndex) => itemIndex !== index))} type="button"><Trash2 size={15} /></button>
+                  </div>
+                </div>
+              ))}
+              <label className="flex items-center gap-2 text-sm text-slate-700"><input checked={form.recordingAccess} className="size-4 accent-violet-600" onChange={(event) => updateForm('recordingAccess', event.target.checked)} type="checkbox" />Include class recording access</label>
+            </section>
+
+            <section className="grid gap-3 border-t border-slate-100 pt-5 sm:grid-cols-2">
+              <h3 className="m-0 text-sm font-semibold text-slate-800 sm:col-span-2">Instructor</h3>
+              {['name', 'title', 'experience'].map((field) => <Field key={field} label={{ name: 'Instructor name', title: 'Role / title', experience: 'Experience' }[field]} onChange={(value) => setForm((current) => ({ ...current, instructorProfile: { ...current.instructorProfile, [field]: value } }))} value={form.instructorProfile[field]} />)}
+              <div className="grid items-end gap-3 sm:col-span-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+                <Field label="Instructor image URL" onChange={(value) => setForm((current) => ({ ...current, instructorProfile: { ...current.instructorProfile, imageUrl: value } }))} placeholder="Paste an image URL or upload one" value={form.instructorProfile.imageUrl} />
+                <label className={`${softButtonClass} cursor-pointer ${instructorImageUploading ? 'pointer-events-none opacity-50' : ''}`}>
+                  <Camera size={15} />Upload &amp; crop
+                  <input accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={instructorImageUploading} onChange={chooseInstructorImage} type="file" />
+                </label>
+              </div>
+              {form.instructorProfile.imageUrl && <div className="flex items-center gap-3 sm:col-span-2">
+                <img alt="Instructor preview" className="size-16 rounded-full border border-slate-200 object-cover" src={form.instructorProfile.imageUrl} />
+                <button className={dangerLinkClass} onClick={() => setForm((current) => ({ ...current, instructorProfile: { ...current.instructorProfile, imageUrl: '' } }))} type="button">Remove image</button>
+              </div>}
+              <label className={`${labelClass} sm:col-span-2`}>Instructor biography<textarea className={inputClass} maxLength="10000" onChange={(event) => setForm((current) => ({ ...current, instructorProfile: { ...current.instructorProfile, bio: event.target.value } }))} rows="4" value={form.instructorProfile.bio} /></label>
+              <label className={`${labelClass} sm:col-span-2`}>Instructor introduction in Description<textarea className={inputClass} maxLength="10000" onChange={(event) => updateForm('descriptionInstructorIntro', event.target.value)} rows="4" value={form.descriptionInstructorIntro} /></label>
+            </section>
+
+            <section className="space-y-4 border-t border-slate-100 pt-5">
+              <div className="flex items-center justify-between gap-3">
+                <div><h3 className="m-0 text-sm font-semibold text-slate-800">Course certificate</h3><p className="m-0 mt-1 text-xs text-slate-500">Control whether the certificate block appears and edit its details.</p></div>
+                <label className="flex items-center gap-2 text-sm text-slate-700"><input checked={form.certificateIncluded} className="size-4 accent-violet-600" onChange={(event) => updateForm('certificateIncluded', event.target.checked)} type="checkbox" />Included</label>
+              </div>
+              <label className={labelClass}>Certificate description<textarea className={inputClass} maxLength="2000" onChange={(event) => setForm((current) => ({ ...current, certificate: { ...current.certificate, description: event.target.value } }))} rows="2" value={form.certificate.description} /></label>
+              <Field label="Certificate image URL" onChange={(value) => setForm((current) => ({ ...current, certificate: { ...current.certificate, imageUrl: value } }))} placeholder="https://" value={form.certificate.imageUrl} />
+            </section>
+          </div>
+        </Card>
+      </form>
+
+      <Card description="Add, edit, and remove sections or lessons shown in Course content." title="Course content" sharpCorners>
+        <form className="mb-5 flex flex-wrap gap-2" onSubmit={createSection}>
+          <input aria-label="New section title" className={`${inputClass} min-w-[220px] flex-1`} maxLength="160" onChange={(event) => setNewSectionTitle(event.target.value)} placeholder="New section title" required value={newSectionTitle} />
+          <button className={buttonClass} disabled={busy || !selectedCourse}>{busy ? 'Saving…' : <><Plus size={14} />Add section</>}</button>
+        </form>
+        {sectionsLoading ? <SkeletonPanel lines={3} /> : sections.length ? <div className="space-y-4">
+          {sections.map((section) => (
+            <section className="border border-slate-200" key={section.id}>
+              <div className="flex flex-wrap items-end gap-2 border-b border-slate-100 p-3">
+                <label className={`${labelClass} min-w-[220px] flex-1`}>Section title<input className={inputClass} maxLength="160" onChange={(event) => setSectionTitles((current) => ({ ...current, [section.id]: event.target.value }))} value={sectionTitles[section.id] || ''} /></label>
+                <button className={softButtonClass} disabled={busy} onClick={() => saveSection(section)} type="button"><Pencil size={14} />Save section</button>
+                <button className={dangerButtonClass} disabled={busy} onClick={() => removeSection(section)} type="button"><Trash2 size={14} />Remove section</button>
+              </div>
+              <div className="space-y-3 p-3">
+                {(section.lessons || []).map((lesson) => {
+                  const key = `${section.id}:${lesson.id}`;
+                  const draft = lessonDrafts[key] || lesson;
+                  return <div className="grid items-end gap-3 border border-slate-100 p-3 sm:grid-cols-2" key={lesson.id}>
+                    <Field label="Lesson title" onChange={(value) => setLessonDrafts((current) => ({ ...current, [key]: { ...draft, title: value } }))} value={draft.title || ''} />
+                    <Field label="Video URL" onChange={(value) => setLessonDrafts((current) => ({ ...current, [key]: { ...draft, videoUrl: value } }))} value={draft.videoUrl || ''} />
+                    <Field label="Duration (minutes)" min="0" onChange={(value) => setLessonDrafts((current) => ({ ...current, [key]: { ...draft, durationMinutes: value } }))} type="number" value={draft.durationMinutes || 0} />
+                    <label className="flex items-center gap-2 pb-2 text-xs text-slate-600"><input checked={draft.preview === true} className="size-4 accent-violet-600" onChange={(event) => setLessonDrafts((current) => ({ ...current, [key]: { ...draft, preview: event.target.checked } }))} type="checkbox" />Public preview</label>
+                    <label className={`${labelClass} sm:col-span-2`}>Lesson description<textarea className={inputClass} onChange={(event) => setLessonDrafts((current) => ({ ...current, [key]: { ...draft, description: event.target.value } }))} rows="2" value={draft.description || ''} /></label>
+                    <div className="flex flex-wrap gap-2 sm:col-span-2">
+                      <button className={softButtonClass} disabled={busy} onClick={() => saveLesson(section, lesson)} type="button"><Pencil size={14} />Save lesson</button>
+                      <button className={dangerButtonClass} disabled={busy} onClick={() => removeLesson(section, lesson)} type="button"><Trash2 size={14} />Remove lesson</button>
+                    </div>
+                  </div>;
+                })}
+                {!section.lessons?.length && <p className="m-0 text-xs text-slate-500">No lessons in this section yet.</p>}
+                {addingLessonTo === section.id ? (
+                  <form className="grid gap-3 border border-violet-100 bg-violet-50/40 p-3 sm:grid-cols-2" onSubmit={(event) => addLesson(event, section)}>
+                    <Field label="Lesson title" onChange={(value) => setNewLesson((current) => ({ ...current, title: value }))} required value={newLesson.title} />
+                    <Field label="Video URL" onChange={(value) => setNewLesson((current) => ({ ...current, videoUrl: value }))} value={newLesson.videoUrl} />
+                    <Field label="Duration (minutes)" min="0" onChange={(value) => setNewLesson((current) => ({ ...current, durationMinutes: value }))} type="number" value={newLesson.durationMinutes} />
+                    <label className="flex items-center gap-2 pb-2 text-xs text-slate-600"><input checked={newLesson.preview} className="size-4 accent-violet-600" onChange={(event) => setNewLesson((current) => ({ ...current, preview: event.target.checked }))} type="checkbox" />Public preview</label>
+                    <label className={`${labelClass} sm:col-span-2`}>Description<textarea className={inputClass} onChange={(event) => setNewLesson((current) => ({ ...current, description: event.target.value }))} rows="2" value={newLesson.description} /></label>
+                    <div className="flex gap-2 sm:col-span-2"><button className={buttonClass} disabled={busy}>{busy ? 'Saving…' : 'Add lesson'}</button><button className={softButtonClass} onClick={() => setAddingLessonTo('')} type="button">Cancel</button></div>
+                  </form>
+                ) : <button className={linkClass} onClick={() => { setAddingLessonTo(section.id); setNewLesson({ title: '', description: '', videoUrl: '', durationMinutes: 0, preview: false }); }} type="button"><Plus size={14} className="mr-1 inline" />Add lesson</button>}
+              </div>
+            </section>
+          ))}
+        </div> : <EmptyState description="Add your first course section above." icon={BookOpen} title="No course sections yet" />}
+      </Card>
+      <div className="flex justify-end border-t border-slate-200 py-4">
+        <button className={buttonClass} disabled={busy || !selectedCourse} form="course-details-form" type="submit">{busy ? 'Saving…' : 'Save course details'}</button>
+      </div>
+      {instructorCropFile && <ImageCropDialog
+        error={error}
+        file={instructorCropFile}
+        onApply={uploadInstructorImage}
+        onCancel={() => { setInstructorCropFile(null); setError(''); }}
+        purpose="instructor-photo"
+        uploading={instructorImageUploading}
+      />}
+    </div>
+  );
+}
+
 function AdminOperationsPage({ courses, learners, onRefresh, panel, onPanelChange }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -3475,6 +4084,7 @@ function AdminOperationsPage({ courses, learners, onRefresh, panel, onPanelChang
       )}
 
       {/* --------------------------------- Course content --------------------------------- */}
+      {panel === 'course-details' && <CourseDetailsManager courses={courses} onRefresh={onRefresh} />}
       {panel === 'learning' && (
         <div className="grid items-start gap-6 xl:grid-cols-[300px_minmax(0,1fr)]">
           <div className="space-y-4">

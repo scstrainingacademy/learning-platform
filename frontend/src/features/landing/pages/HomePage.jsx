@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { createPortal } from 'react-dom';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowRight, ArrowUpRight, BadgeCheck, Building2, Check, ChevronDown, CircleCheck, CircleX,
   Code2, GraduationCap, Heart, MessageCircle, Monitor, PhoneCall, Rocket, Star,
@@ -804,7 +804,9 @@ function HomePage() {
                 hours: course.hours || `${course.lessons} lessons`,
                 category: course.category,
                 level: course.level,
-                description: course.description || `Build practical ${course.category} skills with this career-focused course.`,
+                description: course.detailsPageSubheading?.trim()
+                  || course.shortDescription?.trim()
+                  || `Build practical ${course.category} skills with this career-focused course.`,
                 instructor: course.instructor,
                 rating,
                 purchasable: true,
@@ -838,7 +840,7 @@ function HomePage() {
                   <h3 className="m-0 line-clamp-2 font-[Manrope] text-xl font-bold leading-7 text-[#24232d]">
                     <a className="text-inherit no-underline hover:text-[#7A1F2B]" href={`/courses/${course.id}`}>{cartCourse.title}</a>
                   </h3>
-                  <p className="m-0 min-h-10 text-sm leading-5 text-[#686674]">{cartCourse.description}</p>
+                  <p className="m-0 min-h-10 line-clamp-2 text-sm leading-5 text-[#686674]">{cartCourse.description}</p>
                   <p className="mb-0 mt-4 text-sm font-semibold text-[#353342]">{cartCourse.instructor}</p>
                   <p className="mb-0 mt-2 text-sm text-[#686674]">{cartCourse.level}</p>
                   <div className="mt-2 grid grid-cols-2 gap-3">
@@ -1003,7 +1005,7 @@ function HomePage() {
 
         <section className="story-section" id="stories">
           <div className="story-image"><img src="https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=1200&q=85" alt="Learners sharing ideas around a table" /></div>
-          <div className="story-copy"><div className="landing-kicker"><span /> MADE FOR YOUR MOMENT</div><h2>Your next chapter<br />doesn’t write <span>itself.</span></h2><p>Start with one skill. Find your people. Make a little progress every week. You don’t need it all figured out to begin.</p><div className="story-quote"><div className="quote-stars"><Star size={13} fill="currentColor" /><Star size={13} fill="currentColor" /><Star size={13} fill="currentColor" /><Star size={13} fill="currentColor" /><Star size={13} fill="currentColor" /></div><blockquote>“I stopped waiting until I felt ready. The projects helped me prove I already was.”</blockquote><span>RIYA M. · PRODUCT DESIGNER</span></div><a href="/dashboard" className="story-link">Start learning <ArrowRight size={15} /></a></div>
+          <div className="story-copy"><div className="landing-kicker"><span /> MADE FOR YOUR MOMENT</div><h2>Your next chapter<br />doesn’t write <span>itself.</span></h2><p>Start with one skill. Find your people. Make a little progress every week. You don’t need it all figured out to begin.</p><div className="story-quote"><div className="quote-stars"><Star size={13} fill="currentColor" /><Star size={13} fill="currentColor" /><Star size={13} fill="currentColor" /><Star size={13} fill="currentColor" /><Star size={13} fill="currentColor" /></div><blockquote>“I stopped waiting until I felt ready. The projects helped me prove I already was.”</blockquote><span>RIYA M. · PRODUCT DESIGNER</span></div><Link to="/dashboard" className="story-link">Start learning <ArrowRight size={15} /></Link></div>
         </section>
 
         <motion.section
