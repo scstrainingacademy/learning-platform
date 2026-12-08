@@ -1,5 +1,4 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
 import {
   ArrowDownRight, ArrowRight, BookOpen, Code2, Compass, FlaskConical,
   GraduationCap, Headphones, LayoutDashboard, MoreHorizontal, Sparkles,
@@ -30,10 +29,10 @@ function DashboardSidebar({
 }) {
   return (
     <aside className={`sidebar ${menuOpen ? 'sidebar-open' : ''}`}>
-      <Link className="brand" to="/" aria-label="Skillpath home">
+      <a className="brand" href="/" aria-label="Skillpath home">
         <span className="brand-mark"><GraduationCap size={21} strokeWidth={2.5} /></span>
         <span>SCS Academy<span className="brand-dot">.</span></span>
-      </Link>
+      </a>
       <div className="sidebar-label">MENU</div>
       <nav className="side-nav" aria-label="Main navigation">
         {navItems.map(({ label, icon: Icon }) => (

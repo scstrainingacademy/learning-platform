@@ -102,7 +102,7 @@ function CartPage() {
                       </div>
                       <h2 className="mb-0 mt-2 font-[Manrope] text-base font-bold leading-snug text-[#29283a] sm:text-[17px]">{course.title}</h2>
                       <p className="mb-0 mt-1 text-xs text-[#686674]">By {course.instructor || 'SCS Academy'}</p>
-                      {course.description && <p className="mb-0 mt-2 line-clamp-2 max-w-2xl text-sm leading-5 text-[#686674]">{course.description}</p>}
+                      {course.description && <p className="mb-0 mt-2 max-w-2xl text-sm leading-5 text-[#686674]">{course.description}</p>}
                       {course.productType !== 'mock-interview' && <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs">
                         {course.badge && <span className="rounded bg-[#e7f2ef] px-2 py-1 text-[11px] font-bold text-[#385f53]">{course.badge}</span>}
                         <span className="font-bold text-[#984a24]">{course.rating || '4.8'}</span>

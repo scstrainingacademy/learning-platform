@@ -66,7 +66,7 @@ function CourseCard({ course, enrolled = false, isInCart = false, onAddToCart, o
           <div className="mt-auto pt-3.5">
             <div className="mb-1.5 flex justify-between text-[11px] font-semibold text-[#687789]"><span>Your progress</span><span>{course.progress}%</span></div>
             <div className="h-1.5 overflow-hidden rounded-full bg-[#eeeef5]"><div className="h-full rounded-full bg-[#6048b7]" style={{ width: `${course.progress}%` }} /></div>
-            <Link className="mt-3 inline-flex min-h-9 w-full items-center justify-center gap-2 rounded-md bg-[#6048b7] text-xs font-bold text-white no-underline transition hover:bg-[#49339b]" to="/dashboard">Continue learning <ArrowRight size={14} /></Link>
+            <a className="mt-3 inline-flex min-h-9 w-full items-center justify-center gap-2 rounded-md bg-[#6048b7] text-xs font-bold text-white no-underline transition hover:bg-[#49339b]" href="/dashboard">Continue learning <ArrowRight size={14} /></a>
           </div>
         ) : (
           <div className="mt-auto flex flex-wrap items-center justify-between gap-3 pt-4">

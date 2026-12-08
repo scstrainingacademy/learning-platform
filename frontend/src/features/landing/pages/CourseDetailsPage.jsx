@@ -9,7 +9,7 @@ import {
 import Navbar from '../components/Navbar.jsx';
 import Footer from '../components/Footer.jsx';
 import { getJson } from '../../../services/api.js';
-import { addToCart, getCart, subscribeToCart } from '../../../services/cart.js';
+import { addToCart, getCart } from '../../../services/cart.js';
 import { getWishlist, subscribeToWishlist, toggleWishlist } from '../../../services/wishlist.js';
 
 const BRAND = 'text-[#7A1F2B]';
@@ -282,7 +282,6 @@ function CourseDetailsPage() {
   const [error, setError] = useState('');
   const [curriculumError, setCurriculumError] = useState('');
   const [reviewsError, setReviewsError] = useState('');
-  const [isInCart, setIsInCart] = useState(false);
   const [isWishlisted, setIsWishlisted] = useState(false);
   const [actionMessage, setActionMessage] = useState('');
   const [actionError, setActionError] = useState('');
@@ -337,23 +336,7 @@ function CourseDetailsPage() {
     return subscribeToWishlist(updateWishlist);
   }, [course]);
 
-  useEffect(() => {
-    if (!course) return undefined;
-    const updateCart = cart => setIsInCart(list(cart).some(item => item.id === `catalog-${course.id}`));
-    try { updateCart(getCart()); } catch (err) { setActionError(errorText(err)); }
-    return subscribeToCart(updateCart);
-  }, [course]);
-
-  const cartItem = course && {
-    ...course,
-    cartId: `catalog-${course.id}`,
-    productType: 'course',
-    category: course.category,
-    hours: `${Number(course.lessons) || 0} lessons`,
-    description: course.detailsPageSubheading?.trim()
-      || course.shortDescription?.trim()
-      || `Build practical ${course.category || 'professional'} skills with this career-focused course.`,
-  };
+  const cartItem = course && { ...course, cartId: `catalog-${course.id}`, productType: 'course', category: course.category, hours: `${Number(course.lessons) || 0} lessons`, description: course.description || `A ${course.level || 'guided'} course in ${course.category}.` };
   const currentPrice = Number(course?.price);
   const oldPrice = Number(course?.oldPrice);
   const hasDiscount = Number.isFinite(oldPrice) && oldPrice > currentPrice;
@@ -386,7 +369,7 @@ function CourseDetailsPage() {
     if (enrolled || !cartItem) return;
     clearActions();
     try {
-      if (getCart().some(item => item.id === `catalog-${course.id}`)) { navigate('/cart'); return; }
+      if (getCart().some(item => item.id === `catalog-${course.id}`)) { setActionMessage('This course is already in your cart.'); return; }
       addToCart(cartItem); setActionMessage('Course added to your cart.');
     } catch (err) { setActionError(errorText(err)); }
   };
@@ -444,7 +427,7 @@ function CourseDetailsPage() {
               {enrolled ? <><p className="m-0 flex items-center gap-2 text-sm font-bold text-emerald-700"><Check size={17} /> You're enrolled</p><h2 className="mb-0 mt-3 font-[Manrope] text-2xl font-extrabold">Ready to learn?</h2><p className={`mb-0 mt-2 ${MUTED}`}>Access your course from your learning dashboard.</p>{progress !== null && <div className="mt-4"><div className="mb-2 flex justify-between text-xs font-semibold text-[#66616c]"><span>Course progress</span><span>{progress}%</span></div><div role="progressbar" aria-label="Course progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} className="h-2 overflow-hidden rounded-full bg-[#f1e9ec]"><div className="h-full rounded-full bg-[#7A1F2B]" style={{width: `${progress}%`}} /></div></div>}{isLive && <button type="button" className={`mt-2 w-full ${SECONDARY}`} onClick={() => switchTab('Live Classes', true)}>View live class schedule</button>}{course.studyMaterialsIncluded === true && <button type="button" onClick={openLearning} className={`mt-2 w-full ${SECONDARY}`}><BookOpen size={16} /> Study materials in dashboard</button>}</> : <>{isLive && <section aria-label="Upcoming live batch" className="mt-0 border-b border-[#e8e2e5] pb-4 pt-0"><div className="flex items-center justify-between gap-2"><p className="m-0 text-[11px] font-bold uppercase tracking-[.14em] text-[#77717c]">Next cohort</p><span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#7A1F2B]"><span className="size-1.5 rounded-full bg-[#7A1F2B]" /> Live</span></div><div className="mt-3 flex items-center gap-4"><div className="flex w-[68px] shrink-0 flex-col items-center border-r border-[#e8e2e5] pr-4"><span className="text-[11px] font-bold uppercase tracking-wider text-[#7A1F2B]">{upcomingDate.month || 'TBA'}</span><strong className="font-[Manrope] text-3xl font-extrabold leading-tight text-[#29232a]">{upcomingDate.day || '—'}</strong><span className="text-[11px] text-[#77717c]">{upcomingDate.year || ''}</span></div><div className="min-w-0"><h3 className="m-0 break-words text-sm font-bold leading-5 text-[#302a34]">{text(upcoming?.title) || 'Live training batch'}</h3><div className="mt-2 space-y-1.5 text-xs leading-5 text-[#66616c]">{upcoming?.time && <p className="m-0 flex items-center gap-1.5"><Clock3 size={14} className="shrink-0 text-[#7A1F2B]" />{text(upcoming.time)}</p>}{upcoming?.days && <p className="m-0 flex items-center gap-1.5"><CalendarDays size={14} className="shrink-0 text-[#7A1F2B]" />{text(upcoming.days)}</p>}{upcoming?.timezone && <p className="m-0 flex items-center gap-1.5"><Globe size={14} className="shrink-0 text-[#7A1F2B]" />{text(upcoming.timezone)}</p>}</div></div></div><button type="button" className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-[#7A1F2B] hover:underline" onClick={() => switchTab('Live Classes', true)}>See all batch dates <ArrowRight size={14} /></button></section>}<p className={`mb-0 ${isLive ? 'mt-5' : 'mt-0'} text-xs font-semibold text-[#77717c]`}>Course fee</p><div className="mt-1 flex flex-wrap items-center gap-2"><strong className="text-[32px] font-extrabold tracking-tight text-[#27222b]">{money(currentPrice)}</strong>{hasDiscount && <del className="text-sm text-[#77717c]">{money(oldPrice)}</del>}{discountPercent > 0 && <span className="rounded-none bg-[#f6edef] px-2 py-1 text-xs font-bold text-[#7A1F2B]">{discountPercent}% off</span>}</div><p className="mb-0 mt-1 text-xs text-[#77717c]">One-time purchase · Course access in your account</p></>}
               <div className={`mt-4 grid gap-2 ${enrolled ? 'grid-cols-[minmax(0,1fr)_3rem_3rem]' : 'grid-cols-[minmax(0,1fr)_3rem_3rem_3rem]'}`}>
                 <button type="button" className={`${PRIMARY} min-w-0 whitespace-nowrap px-2 sm:px-3`} onClick={enrolled ? openLearning : buyNow}>{enrolled ? 'Continue learning' : 'Enroll now'} <ArrowRight size={16} /></button>
-                {!enrolled && <button type="button" aria-label={isInCart ? 'Go to cart' : 'Add course to cart'} title={isInCart ? 'Go to cart' : 'Add to cart'} className={`${SECONDARY} !h-12 !min-h-12 !w-12 !p-0`} onClick={addCourseToCart}><ShoppingCart size={18} /></button>}
+                {!enrolled && <button type="button" aria-label="Add course to cart" title="Add to cart" className={`${SECONDARY} !h-12 !min-h-12 !w-12 !p-0`} onClick={addCourseToCart}><ShoppingCart size={18} /></button>}
                 <button type="button" aria-label={isWishlisted ? 'Remove from wishlist' : 'Add to wishlist'} title={isWishlisted ? 'Remove from wishlist' : 'Add to wishlist'} aria-pressed={isWishlisted} className={`${SECONDARY} !h-12 !min-h-12 !w-12 !p-0`} onClick={toggleCourseWishlist}><Heart size={18} fill={isWishlisted ? 'currentColor' : 'none'} className={isWishlisted ? BRAND : ''} /></button>
                 <button type="button" aria-label="Share course" title="Share course" className={`${SECONDARY} !h-12 !min-h-12 !w-12 !p-0`} onClick={shareCourse}><Share2 size={18} /></button>
               </div>

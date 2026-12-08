@@ -63,7 +63,6 @@ async function loadAdminProfilePhoto(photoUrl) {
 
 function ImageCropDialog({ file, error, uploading, onCancel, onApply, purpose = 'cover', maxOutputSize = 5 * 1024 * 1024 }) {
   const isProfilePhoto = purpose === 'profile-photo';
-  const isInstructorPhoto = purpose === 'instructor-photo';
   const imageRef = useRef(null);
   const cropStageRef = useRef(null);
   const [imageSource, setImageSource] = useState('');
@@ -130,7 +129,7 @@ function ImageCropDialog({ file, error, uploading, onCancel, onApply, purpose = 
       if (!blob) throw new Error('Cropped image could not be created.');
       if (blob.size > maxOutputSize) throw new Error(`Cropped image must be smaller than ${Math.floor(maxOutputSize / (1024 * 1024))} MB.`);
       const extension = blob.type === 'image/jpeg' ? 'jpg' : blob.type.split('/')[1] || 'png';
-      const filePrefix = isProfilePhoto ? 'profile-photo' : isInstructorPhoto ? 'instructor-photo' : purpose === 'banner' ? 'banner-crop' : 'cover-crop';
+      const filePrefix = isProfilePhoto ? 'profile-photo' : purpose === 'banner' ? 'banner-crop' : 'cover-crop';
       await onApply(new File([blob], `${filePrefix}.${extension}`, { type: blob.type }));
     } catch (cropFailure) {
       setCropError(cropFailure.message);
@@ -142,7 +141,7 @@ function ImageCropDialog({ file, error, uploading, onCancel, onApply, purpose = 
       <section className="w-full max-w-3xl overflow-hidden rounded-xl bg-white shadow-2xl">
         <header className="flex items-start justify-between gap-4 border-b border-slate-200 px-5 py-4">
           <div>
-            <h2 className="m-0 text-base font-bold text-slate-900" id="image-crop-title">{isProfilePhoto ? 'Crop and adjust profile photo' : isInstructorPhoto ? 'Crop and adjust instructor image' : purpose === 'banner' ? 'Crop and adjust banner image' : 'Crop and adjust cover'}</h2>
+            <h2 className="m-0 text-base font-bold text-slate-900" id="image-crop-title">{isProfilePhoto ? 'Crop and adjust profile photo' : purpose === 'banner' ? 'Crop and adjust banner image' : 'Crop and adjust cover'}</h2>
             <p className="m-0 mt-1 text-xs text-slate-500">Drag the selection to reposition it, or resize it freely before applying.</p>
           </div>
           <button className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" disabled={uploading} onClick={onCancel} type="button" aria-label="Cancel image crop"><X size={18} /></button>
@@ -159,7 +158,7 @@ function ImageCropDialog({ file, error, uploading, onCancel, onApply, purpose = 
             >
               <img
                 ref={imageRef}
-                alt={`Select the area to use as the ${isProfilePhoto ? 'profile photo' : isInstructorPhoto ? 'instructor image' : purpose === 'banner' ? 'banner image' : 'cover image'}`}
+                alt={`Select the area to use as the ${isProfilePhoto ? 'profile photo' : purpose === 'banner' ? 'banner image' : 'cover image'}`}
                 className="block max-w-full"
                 height={imageDisplaySize.height || undefined}
                 onError={() => setCropError('This image could not be opened. Please choose another file.')}
@@ -2855,8 +2854,6 @@ function CourseDetailsManager({ courses, onRefresh }) {
   const [newSectionTitle, setNewSectionTitle] = useState('');
   const [addingLessonTo, setAddingLessonTo] = useState('');
   const [newLesson, setNewLesson] = useState({ title: '', description: '', videoUrl: '', durationMinutes: 0, preview: false });
-  const [instructorCropFile, setInstructorCropFile] = useState(null);
-  const [instructorImageUploading, setInstructorImageUploading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [sectionsLoading, setSectionsLoading] = useState(false);
   const [error, setError] = useState('');
@@ -2986,38 +2983,6 @@ function CourseDetailsManager({ courses, onRefresh }) {
       window.location.href,
     );
     setSelectedCourseId('');
-  }
-
-  function chooseInstructorImage(event) {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) return;
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
-      setError('Instructor image must be a JPEG, PNG, or WebP image smaller than 5 MB.');
-      return;
-    }
-    setError('');
-    setInstructorCropFile(file);
-  }
-
-  async function uploadInstructorImage(file) {
-    setInstructorImageUploading(true);
-    setError('');
-    try {
-      const formData = new FormData();
-      formData.append('image', file);
-      const { url } = await apiRequest('/api/courses/instructor-image', { method: 'POST', body: formData });
-      setForm((current) => ({
-        ...current,
-        instructorProfile: { ...current.instructorProfile, imageUrl: url },
-      }));
-      setInstructorCropFile(null);
-      setNotice('Instructor image uploaded. Save course details to apply it.');
-    } catch (requestError) {
-      setError(requestError.message);
-    } finally {
-      setInstructorImageUploading(false);
-    }
   }
 
   function openCourseDetails(courseId) {
@@ -3275,18 +3240,7 @@ function CourseDetailsManager({ courses, onRefresh }) {
 
             <section className="grid gap-3 border-t border-slate-100 pt-5 sm:grid-cols-2">
               <h3 className="m-0 text-sm font-semibold text-slate-800 sm:col-span-2">Instructor</h3>
-              {['name', 'title', 'experience'].map((field) => <Field key={field} label={{ name: 'Instructor name', title: 'Role / title', experience: 'Experience' }[field]} onChange={(value) => setForm((current) => ({ ...current, instructorProfile: { ...current.instructorProfile, [field]: value } }))} value={form.instructorProfile[field]} />)}
-              <div className="grid items-end gap-3 sm:col-span-2 sm:grid-cols-[minmax(0,1fr)_auto]">
-                <Field label="Instructor image URL" onChange={(value) => setForm((current) => ({ ...current, instructorProfile: { ...current.instructorProfile, imageUrl: value } }))} placeholder="Paste an image URL or upload one" value={form.instructorProfile.imageUrl} />
-                <label className={`${softButtonClass} cursor-pointer ${instructorImageUploading ? 'pointer-events-none opacity-50' : ''}`}>
-                  <Camera size={15} />Upload &amp; crop
-                  <input accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={instructorImageUploading} onChange={chooseInstructorImage} type="file" />
-                </label>
-              </div>
-              {form.instructorProfile.imageUrl && <div className="flex items-center gap-3 sm:col-span-2">
-                <img alt="Instructor preview" className="size-16 rounded-full border border-slate-200 object-cover" src={form.instructorProfile.imageUrl} />
-                <button className={dangerLinkClass} onClick={() => setForm((current) => ({ ...current, instructorProfile: { ...current.instructorProfile, imageUrl: '' } }))} type="button">Remove image</button>
-              </div>}
+              {['name', 'title', 'experience', 'imageUrl'].map((field) => <Field key={field} label={{ name: 'Instructor name', title: 'Role / title', experience: 'Experience', imageUrl: 'Instructor image URL' }[field]} onChange={(value) => setForm((current) => ({ ...current, instructorProfile: { ...current.instructorProfile, [field]: value } }))} placeholder={field === 'imageUrl' ? 'https://' : ''} value={form.instructorProfile[field]} />)}
               <label className={`${labelClass} sm:col-span-2`}>Instructor biography<textarea className={inputClass} maxLength="10000" onChange={(event) => setForm((current) => ({ ...current, instructorProfile: { ...current.instructorProfile, bio: event.target.value } }))} rows="4" value={form.instructorProfile.bio} /></label>
               <label className={`${labelClass} sm:col-span-2`}>Instructor introduction in Description<textarea className={inputClass} maxLength="10000" onChange={(event) => updateForm('descriptionInstructorIntro', event.target.value)} rows="4" value={form.descriptionInstructorIntro} /></label>
             </section>
@@ -3351,14 +3305,6 @@ function CourseDetailsManager({ courses, onRefresh }) {
       <div className="flex justify-end border-t border-slate-200 py-4">
         <button className={buttonClass} disabled={busy || !selectedCourse} form="course-details-form" type="submit">{busy ? 'Saving…' : 'Save course details'}</button>
       </div>
-      {instructorCropFile && <ImageCropDialog
-        error={error}
-        file={instructorCropFile}
-        onApply={uploadInstructorImage}
-        onCancel={() => { setInstructorCropFile(null); setError(''); }}
-        purpose="instructor-photo"
-        uploading={instructorImageUploading}
-      />}
     </div>
   );
 }

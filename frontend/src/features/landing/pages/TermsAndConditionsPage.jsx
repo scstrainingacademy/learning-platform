@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import Navbar from '../components/Navbar.jsx';
 import Footer from '../components/Footer.jsx';
 
@@ -200,7 +199,7 @@ function TermsAndConditionsPage() {
 
             <TermsSection id="changes" number="10" title="Changes & contact">
               <p>We may update these terms as the platform or its features change. The effective date above identifies this version. Continued use of the website after updated terms are published means you accept the updated terms, to the extent permitted by applicable law.</p>
-              <p>For questions about these terms, use the contact options published on the official SCS Academy website. Please do not send passwords, payment information, or other sensitive details through a general contact channel. For information about data handling, read our <Link className="font-semibold text-[#2347a8] underline underline-offset-2 hover:text-[#17347f]" to="/privacy-policy">Privacy Policy</Link>.</p>
+              <p>For questions about these terms, use the contact options published on the official SCS Academy website. Please do not send passwords, payment information, or other sensitive details through a general contact channel. For information about data handling, read our <a className="font-semibold text-[#2347a8] underline underline-offset-2 hover:text-[#17347f]" href="/privacy-policy">Privacy Policy</a>.</p>
             </TermsSection>
 
             <p className="mb-0 mt-4 border-t border-[#dde2ea] pt-6 text-[13px] leading-6 text-[#6b7387]">
