@@ -336,7 +336,7 @@ function CourseDetailsPage() {
     return subscribeToWishlist(updateWishlist);
   }, [course]);
 
-  const cartItem = course && { ...course, cartId: `catalog-${course.id}`, productType: 'course', category: course.category, hours: `${Number(course.lessons) || 0} lessons`, description: course.description || `A ${course.level || 'guided'} course in ${course.category}.` };
+  const cartItem = course && { ...course, cartId: `catalog-${course.id}`, productType: 'course', category: course.category, hours: course.hours || '', description: course.description || `A ${course.level || 'guided'} course in ${course.category}.` };
   const currentPrice = Number(course?.price);
   const oldPrice = Number(course?.oldPrice);
   const hasDiscount = Number.isFinite(oldPrice) && oldPrice > currentPrice;

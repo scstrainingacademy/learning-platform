@@ -1,11 +1,19 @@
 import React from 'react';
-import { ArrowRight, Clock3, Heart, MoreHorizontal, Play, ShoppingCart, Star } from 'lucide-react';
+import { ArrowRight, Clock3, Heart, MoreHorizontal, ShoppingCart, Star } from 'lucide-react';
 
 function CourseCard({ course, onAddToCart, onBuyNow, onContinue, isWishlisted = false, onToggleWishlist }) {
+  const durationFacts = [
+    ['Duration', course.duration],
+    ['Total hours', course.hours],
+    ['Lecture', course.lectureDuration],
+    ['Assignment', course.assignmentDuration],
+    ['Project', course.projectDuration],
+    ['Practice', course.practiceDuration],
+  ].filter(([, value]) => String(value ?? '').trim());
   return (
     <article className="course-card">
       <div className="course-image-wrap relative">
-        <img className="course-image" src={course.image} alt="" loading="lazy" />
+        <img className="course-image object-contain bg-slate-100" src={course.image} alt="" loading="lazy" />
         <span className={`course-category ${course.color}`}>{course.category}</span>
         {!course.enrolled && onToggleWishlist && (
           <button
@@ -35,10 +43,13 @@ function CourseCard({ course, onAddToCart, onBuyNow, onContinue, isWishlisted = 
           <div className="avatar avatar-small">{course.initials}</div>
           <span>{course.instructor}</span>
         </div>
-        <div className="course-facts">
-          <span><Play size={13} /> {course.lessons} lessons</span>
-          <span><Clock3 size={13} /> {course.duration}</span>
-        </div>
+        {durationFacts.length > 0 && (
+          <div className="course-facts">
+            {durationFacts.map(([label, value]) => (
+              <span key={label}><Clock3 size={13} /> {label}: {value}</span>
+            ))}
+          </div>
+        )}
         {course.enrolled && course.progress > 0 && (
           <div className="progress-wrap">
             <div className="progress-label">

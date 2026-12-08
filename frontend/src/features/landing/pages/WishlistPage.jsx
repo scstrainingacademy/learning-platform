@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, BookOpen, Clock3, Heart, ShoppingCart, Star, Trash2 } from 'lucide-react';
+import { ArrowRight, Clock3, Heart, ShoppingCart, Star, Trash2 } from 'lucide-react';
 import Footer from '../components/Footer.jsx';
 import Navbar from '../components/Navbar.jsx';
 import { addToCart } from '../../../services/cart.js';
@@ -62,7 +62,7 @@ function WishlistPage() {
               <article key={course.id} className="flex flex-col overflow-hidden rounded-xl border border-[#e1e4eb] bg-white transition duration-200 hover:-translate-y-0.5 hover:border-[#c9c1ee] hover:shadow-[0_8px_20px_rgba(27,39,58,0.08)]">
                 <div className="relative h-[170px] overflow-hidden bg-[#f2f0ec]">
                   {course.image
-                    ? <Link className="block h-full w-full" to={`/courses/${String(course.id).replace(/^catalog-/, '')}`} aria-label={`View ${course.title} course details`}><img className="h-full w-full object-cover" src={course.image} alt="" loading="lazy" /></Link>
+                    ? <Link className="block h-full w-full" to={`/courses/${String(course.id).replace(/^catalog-/, '')}`} aria-label={`View ${course.title} course details`}>                    <img className="h-full w-full bg-slate-100 object-contain" src={course.image} alt="" loading="lazy" /></Link>
                     : <div className="grid h-full place-items-center text-[#7A1F2B]"><Heart size={32} /></div>}
                   {course.category && <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-[#7A1F2B]">{course.category}</span>}
                   <button type="button" className="absolute right-3 top-3 grid size-8 place-items-center rounded-full bg-white/95 text-[#7A1F2B] shadow-sm transition hover:scale-105" onClick={() => removeCourse(course.id)} aria-label={`Remove ${course.title} from wishlist`}>
@@ -81,7 +81,11 @@ function WishlistPage() {
                   {course.description && <p className="mb-0 mt-2 line-clamp-2 text-xs leading-5 text-[#687789]">{course.description}</p>}
                   <div className="mt-3 flex flex-wrap gap-4 border-t border-[#edf0f4] pt-3 text-[11px] font-semibold text-[#687789]">
                     {course.duration && <span className="flex items-center gap-1"><Clock3 size={13} /> {course.duration}</span>}
-                    {course.hours && <span className="flex items-center gap-1"><BookOpen size={13} /> {course.hours}</span>}
+                    {course.hours && <span className="flex items-center gap-1"><Clock3 size={13} /> Total hours: {course.hours}</span>}
+                    {course.lectureDuration && <span className="flex items-center gap-1"><Clock3 size={13} /> Lecture: {course.lectureDuration}</span>}
+                    {course.assignmentDuration && <span className="flex items-center gap-1"><Clock3 size={13} /> Assignment: {course.assignmentDuration}</span>}
+                    {course.projectDuration && <span className="flex items-center gap-1"><Clock3 size={13} /> Project: {course.projectDuration}</span>}
+                    {course.practiceDuration && <span className="flex items-center gap-1"><Clock3 size={13} /> Practice: {course.practiceDuration}</span>}
                   </div>
                   <div className="mt-auto flex flex-wrap items-center justify-between gap-3 pt-4">
                     <strong className="text-base text-[#122b45]">₹{Number(course.price || 0).toLocaleString('en-IN')}</strong>

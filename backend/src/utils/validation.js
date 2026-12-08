@@ -18,9 +18,21 @@ export function validateCourse(input) {
       return `${field} is required.`;
     }
   }
-  for (const field of ['price', 'oldPrice', 'lessons']) {
+  for (const field of ['price', 'oldPrice']) {
     if (!Number.isFinite(Number(input[field])) || Number(input[field]) < 0) {
       return `${field} must be a non-negative number.`;
+    }
+  }
+  if (input.lessons !== undefined
+    && (!Number.isFinite(Number(input.lessons)) || Number(input.lessons) < 0)) {
+    return 'lessons must be a non-negative number.';
+  }
+  if (input.courseType !== undefined && !['online', 'offline'].includes(input.courseType)) {
+    return 'courseType must be online or offline.';
+  }
+  for (const field of ['lectureDuration', 'assignmentDuration', 'projectDuration', 'practiceDuration']) {
+    if (input[field] !== undefined && (typeof input[field] !== 'string' || input[field].length > 200)) {
+      return `${field} must be text no longer than 200 characters.`;
     }
   }
   for (const [field, maxLength] of [['detailsPageHeading', 120], ['detailsPageSubheading', 500]]) {
@@ -32,6 +44,7 @@ export function validateCourse(input) {
     }
   }
   for (const [field, maxLength] of [
+    ['cardDescription', 500],
     ['description', 20000],
     ['descriptionInstructorIntro', 10000],
     ['previewVideoUrl', 2048],

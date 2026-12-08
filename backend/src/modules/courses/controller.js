@@ -123,7 +123,7 @@ export async function createCourse(request, response, next) {
       initials: initialsFor(instructor),
       rating: 'New',
       students: '0',
-      lessons: Number(fields.lessons),
+      lessons: Number(fields.lessons ?? 0),
       price: Number(fields.price),
       oldPrice: Number(fields.oldPrice),
       progress: 0,
@@ -169,7 +169,7 @@ export async function updateCourse(request, response, next) {
       hours: updated.hours.trim(),
       instructor,
       initials: initialsFor(instructor),
-      lessons: Number(updated.lessons),
+      lessons: Number(updated.lessons ?? 0),
       price: Number(updated.price),
       oldPrice: Number(updated.oldPrice),
       status: updated.status || 'published',
@@ -197,7 +197,8 @@ export async function updateCourse(request, response, next) {
 
 function courseFields(input) {
   const allowed = [
-    'title', 'category', 'level', 'instructor', 'duration', 'hours', 'lessons',
+    'title', 'cardDescription', 'category', 'level', 'instructor', 'courseType', 'duration', 'hours', 'lessons',
+    'lectureDuration', 'assignmentDuration', 'projectDuration', 'practiceDuration',
     'price', 'oldPrice', 'detailsPageHeading', 'detailsPageSubheading', 'image', 'color', 'status',
     'description', 'previewVideoUrl', 'brochureUrl', 'language', 'learningOutcomes', 'courseIncludes',
     'liveBatches', 'instructorProfile', 'requirements', 'descriptionInstructorIntro',

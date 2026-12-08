@@ -14,8 +14,10 @@ import { getAdminToken } from '../auth/adminSession.js';
 /* ------------------------------------------------------------------ */
 
 const emptyCourse = {
-  title: '', category: 'Design', level: '', instructor: '',
-  duration: '', hours: '', lessons: '', price: '', oldPrice: '',
+  title: '', cardDescription: '', category: 'Design', level: '', instructor: '',
+  courseType: 'online', duration: '', hours: '', lessons: 0,
+  lectureDuration: '', assignmentDuration: '', projectDuration: '', practiceDuration: '',
+  price: '', oldPrice: '',
   detailsPageHeading: '', detailsPageSubheading: '',
   image: '', color: 'lavender', status: '',
 };
@@ -933,7 +935,18 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
 
   const updateCourseField = (event) => {
     const { name, value } = event.target;
-    setCourseForm((current) => ({ ...current, [name]: value }));
+    setCourseForm((current) => {
+      const next = { ...current, [name]: value };
+      if (name === 'courseType') {
+        if (value === 'online') {
+          next.projectDuration = '';
+          next.practiceDuration = '';
+        } else {
+          next.assignmentDuration = '';
+        }
+      }
+      return next;
+    });
   };
 
   const startImageCrop = (event, target) => {
@@ -1065,7 +1078,7 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
           method: editingId ? 'PATCH' : 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(Object.fromEntries(Object.entries(courseForm).filter(([field, value]) => (
-            value !== '' || field === 'detailsPageHeading' || field === 'detailsPageSubheading'
+            value !== '' || ['detailsPageHeading', 'detailsPageSubheading', 'courseType', 'cardDescription', 'lectureDuration', 'assignmentDuration', 'projectDuration', 'practiceDuration'].includes(field)
           )))),
         },
       );
@@ -1110,12 +1123,18 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
     setEditingId(course.id);
     setCourseForm({
       title: course.title,
+      cardDescription: course.cardDescription || '',
       category: course.category,
       level: course.level,
       instructor: course.instructor,
+      courseType: course.courseType || 'online',
       duration: course.duration,
       hours: course.hours || '20 hours',
-      lessons: course.lessons,
+      lessons: course.lessons ?? 0,
+      lectureDuration: course.lectureDuration || '',
+      assignmentDuration: course.assignmentDuration || '',
+      projectDuration: course.projectDuration || '',
+      practiceDuration: course.practiceDuration || '',
       price: course.price,
       oldPrice: course.oldPrice,
       detailsPageHeading: course.detailsPageHeading || '',
@@ -2360,18 +2379,11 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
               <section>
                 <h3 className="m-0 mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">Basic details</h3>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <label className={`${labelClass} sm:col-span-2`}>Course type<select className={inputClass} name="courseType" onChange={updateCourseField} required value={courseForm.courseType}><option value="online">Online</option><option value="offline">Offline</option></select></label>
                   <label className={`${labelClass} sm:col-span-2`}>Course title<input className={inputClass} name="title" onChange={updateCourseField} placeholder="e.g. Product Design Fundamentals" required value={courseForm.title} /></label>
+                  <label className={`${labelClass} sm:col-span-2`}>Course card description<textarea className={inputClass} maxLength="500" name="cardDescription" onChange={updateCourseField} placeholder="Short description shown on course cards" rows="2" value={courseForm.cardDescription} /></label>
                   <label className={labelClass}>Level<select className={inputClass} name="level" onChange={updateCourseField} required value={courseForm.level}><option disabled value="">Select a level</option><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select></label>
                   <label className={`${labelClass} sm:col-span-2`}>Publishing<select className={inputClass} name="status" onChange={updateCourseField} required value={courseForm.status}><option disabled value="">Select publishing status</option><option value="published">Published</option><option value="draft">Draft</option></select></label>
-                </div>
-              </section>
-
-              <section>
-                <h3 className="m-0 mb-1 text-xs font-semibold uppercase tracking-wider text-slate-400">Course details page</h3>
-                <p className="mb-3 mt-0 text-xs text-slate-500">Customize the heading and subheading shown on the course details page.</p>
-                <div className="grid gap-3">
-                  <label className={labelClass}>Page heading<input className={inputClass} maxLength="120" name="detailsPageHeading" onChange={updateCourseField} placeholder="Defaults to the course title" value={courseForm.detailsPageHeading} /></label>
-                  <label className={labelClass}>Page subheading / description<textarea className={inputClass} maxLength="500" name="detailsPageSubheading" onChange={updateCourseField} placeholder="Defaults to the course description" rows="3" value={courseForm.detailsPageSubheading} /></label>
                 </div>
               </section>
 
@@ -2437,8 +2449,16 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
                 <div className="grid gap-4 sm:grid-cols-2">
                   <label className={`${labelClass} sm:col-span-2`}>Instructor<input className={inputClass} name="instructor" onChange={updateCourseField} placeholder="Instructor name" required value={courseForm.instructor} /></label>
                   <label className={labelClass}>Duration<input className={inputClass} name="duration" onChange={updateCourseField} placeholder="e.g. 8 weeks" required value={courseForm.duration} /></label>
-                  <label className={labelClass}>Hours<input className={inputClass} name="hours" onChange={updateCourseField} placeholder="e.g. 20 hours" required value={courseForm.hours} /></label>
-                  <label className={labelClass}>Lessons<input className={inputClass} min="1" name="lessons" onChange={updateCourseField} required type="number" value={courseForm.lessons} /></label>
+                  <label className={labelClass}>Total Hours<input className={inputClass} name="hours" onChange={updateCourseField} placeholder="e.g. 20 hours" required value={courseForm.hours} /></label>
+                  <label className={labelClass}>Lecture duration<input className={inputClass} name="lectureDuration" onChange={updateCourseField} placeholder="e.g. 10 hours" value={courseForm.lectureDuration} /></label>
+                  {courseForm.courseType === 'online' ? (
+                    <label className={labelClass}>Assignment duration<input className={inputClass} name="assignmentDuration" onChange={updateCourseField} placeholder="e.g. 4 hours" value={courseForm.assignmentDuration} /></label>
+                  ) : (
+                    <>
+                      <label className={labelClass}>Project duration<input className={inputClass} name="projectDuration" onChange={updateCourseField} placeholder="e.g. 6 hours" value={courseForm.projectDuration} /></label>
+                      <label className={labelClass}>Practice duration<input className={inputClass} name="practiceDuration" onChange={updateCourseField} placeholder="e.g. 8 hours" value={courseForm.practiceDuration} /></label>
+                    </>
+                  )}
                 </div>
               </section>
 
@@ -2463,7 +2483,7 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
                       </label>
                     </div>
                   </div>
-                  {courseForm.image && <img alt="Course cover preview" className="h-40 w-full rounded-xl border border-slate-200 bg-slate-100 object-cover" key={courseForm.image} onError={(event) => { event.currentTarget.style.display = 'none'; }} src={courseForm.image} />}
+                  {courseForm.image && <img alt="Course cover preview" className="h-40 w-full rounded-xl border border-slate-200 bg-slate-100 object-contain" key={courseForm.image} onError={(event) => { event.currentTarget.style.display = 'none'; }} src={courseForm.image} />}
                 </div>
               </section>
             </div>

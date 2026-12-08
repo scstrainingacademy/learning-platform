@@ -27,7 +27,13 @@ export async function initializeCatalog() {
         database.collection('wishlist_tracking').createIndex({ userId: 1, productKey: 1 }, { unique: true }),
       ]);
 
-      if (await courses.countDocuments() === 0) {
+      const [courseCount, courseSequence] = await Promise.all([
+        courses.countDocuments(),
+        database.collection('sequences').findOne({ _id: 'courses' }),
+      ]);
+      // The sequence survives course deletions, so an emptied catalog stays empty after restart.
+      const seedInitialCatalog = courseCount === 0 && !Number(courseSequence?.value || 0);
+      if (seedInitialCatalog) {
         await courses.insertMany(courseSeed.map((course) => ({
           ...course,
           status: 'published',
@@ -49,7 +55,7 @@ export async function initializeCatalog() {
       );
 
       let demoCourse = await courses.findOne({ demoKey: courseDetailsDemo.demoKey });
-      if (!demoCourse) {
+      if (!demoCourse && seedInitialCatalog) {
         const sequence = await database.collection('sequences').findOneAndUpdate(
           { _id: 'courses' },
           { $inc: { value: 1 } },
@@ -71,11 +77,13 @@ export async function initializeCatalog() {
         { userId: 'demo-course-details-sample-learner-2', userName: 'Demo Learner 2 (Sample)', rating: 5, body: 'Sample review showing how learner feedback appears. This is not a real testimonial.' },
         { userId: 'demo-course-details-sample-learner-3', userName: 'Demo Learner 3 (Sample)', rating: 4, body: 'Another sample review for the layout preview only.' },
       ];
-      await Promise.all(sampleReviews.map((review, index) => database.collection('course_reviews').updateOne(
-        { courseId: demoCourse.id, userId: review.userId },
-        { $setOnInsert: { ...review, courseId: demoCourse.id, status: 'approved', createdAt: new Date(Date.now() - index * 60000) } },
-        { upsert: true },
-      )));
+      if (demoCourse) {
+        await Promise.all(sampleReviews.map((review, index) => database.collection('course_reviews').updateOne(
+          { courseId: demoCourse.id, userId: review.userId },
+          { $setOnInsert: { ...review, courseId: demoCourse.id, status: 'approved', createdAt: new Date(Date.now() - index * 60000) } },
+          { upsert: true },
+        )));
+      }
       return database;
     })().catch((error) => {
       initialization = undefined;

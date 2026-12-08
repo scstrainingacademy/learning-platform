@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { AlertCircle, ArrowRight, BookOpen, CheckCircle2, Clock3, Search, Star } from 'lucide-react';
+import { AlertCircle, ArrowRight, CheckCircle2, Clock3, Search, Star } from 'lucide-react';
 import Footer from '../components/Footer.jsx';
 import Navbar from '../components/Navbar.jsx';
 import { addToCart, getCart, subscribeToCart } from '../../../services/cart.js';
 import { getWishlist, subscribeToWishlist, toggleWishlist } from '../../../services/wishlist.js';
+import { getJson } from '../../../services/api.js';
 
 function CourseCard({ course, enrolled = false, isInCart = false, onAddToCart, onGoToCart, onBuyNow }) {
   const rating = String(course.rating ?? '').trim();
@@ -30,22 +31,17 @@ function CourseCard({ course, enrolled = false, isInCart = false, onAddToCart, o
       ) : (
         courseDetailsPath && !enrolled ? (
           <Link className="block" to={courseDetailsPath} aria-label={`View ${course.title} course details`}>
-            <img className="h-[150px] w-full object-cover" src={course.image} alt="" loading="lazy" />
+            <img className="h-[150px] w-full bg-slate-100 object-contain" src={course.image} alt="" loading="lazy" />
           </Link>
         ) : (
-          <img className={enrolled ? 'h-[150px] w-[160px] shrink-0 object-cover max-[520px]:h-28 max-[520px]:w-full' : 'h-[150px] w-full object-cover'} src={course.image} alt="" loading="lazy" />
+          <img className={enrolled ? 'h-[150px] w-[160px] shrink-0 bg-slate-100 object-contain max-[520px]:h-28 max-[520px]:w-full' : 'h-[150px] w-full bg-slate-100 object-contain'} src={course.image} alt="" loading="lazy" />
         )
       )}
       <div className="flex flex-1 flex-col p-3.5">
         {!enrolled && <div className="flex items-center justify-between gap-3">
           {course.productType === 'mock-interview'
             ? <span className="rounded-full bg-[#f1effb] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#6048b7]">Interview</span>
-            : <>
-                <span className="rounded-full bg-[#f1effb] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#6048b7]">{course.level}</span>
-                {hasNumericRating
-                  ? <span className="flex items-center gap-1 text-[11px] font-semibold text-[#687789]"><Star size={12} className="fill-amber-400 text-amber-500" /> {rating}</span>
-                  : <span className="rounded-full bg-[#fffaf0] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#c98718]">New</span>}
-              </>}
+            : <span className="rounded-full bg-[#f1effb] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#6048b7]">{course.level}</span>}
         </div>}
         <h3 className={`${enrolled ? 'mt-1' : 'mt-2.5'} font-[Manrope] text-[15px] font-bold leading-[1.2] text-[#112e49]`}>
           {enrolled ? 'Continue with your course' : courseDetailsPath
@@ -58,10 +54,33 @@ function CourseCard({ course, enrolled = false, isInCart = false, onAddToCart, o
               <p><span className="font-semibold text-[#34495e]">Interviewer:</span> {course.interviewer}</p>
             </div>
           : <p className="mt-1.5 text-xs leading-5 text-[#687789]">{course.description}</p>)}
-        {!enrolled && (course.duration || course.hours) && <div className="mt-3 flex gap-4 border-t border-[#edf0f4] pt-3 text-[11px] font-semibold text-[#687789]">
-          {course.duration && <span className="flex items-center gap-1"><Clock3 size={13} /> {course.duration}</span>}
-          {course.hours && <span className="flex items-center gap-1"><BookOpen size={13} /> {course.hours}</span>}
-        </div>}
+        {!enrolled && course.productType !== 'mock-interview' && (
+          <div className="mt-3 space-y-1.5 border-t border-[#edf0f4] pt-3 text-[11px] font-semibold text-[#687789]">
+            {course.instructor && <p className="m-0 text-[#34495e]">Instructor: {course.instructor}</p>}
+            {course.duration && <p className="m-0 flex items-center gap-1"><Clock3 size={13} /> Duration: {course.duration}</p>}
+            {course.hours && <p className="m-0 flex items-center gap-1"><Clock3 size={13} /> Class hours: {course.hours}</p>}
+            {(course.lectureDuration || course.assignmentDuration || course.projectDuration || course.practiceDuration) && (
+              <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1">
+                {course.lectureDuration && <span>Lecture: {course.lectureDuration}</span>}
+                {course.assignmentDuration && <span>Assignment: {course.assignmentDuration}</span>}
+                {course.projectDuration && <span>Project: {course.projectDuration}</span>}
+                {course.practiceDuration && <span>Practice: {course.practiceDuration}</span>}
+              </p>
+            )}
+            <div className="flex items-center gap-1.5" aria-label={`Course rating ${hasNumericRating ? rating : '0.0'} out of 5`}>
+              <span className="flex items-center gap-0.5" aria-hidden="true">
+                {Array.from({ length: 5 }, (_, index) => (
+                  <Star
+                    key={index}
+                    size={12}
+                    className={hasNumericRating && index < Math.round(Number(rating)) ? 'fill-amber-400 text-amber-500' : 'fill-slate-200 text-slate-300'}
+                  />
+                ))}
+              </span>
+              <span className="text-[#34495e]">{hasNumericRating ? rating : '0.0'}</span>
+            </div>
+          </div>
+        )}
         {enrolled ? (
           <div className="mt-auto pt-3.5">
             <div className="mb-1.5 flex justify-between text-[11px] font-semibold text-[#687789]"><span>Your progress</span><span>{course.progress}%</span></div>
@@ -76,8 +95,6 @@ function CourseCard({ course, enrolled = false, isInCart = false, onAddToCart, o
             </div>
             <div className="flex flex-wrap gap-2">
               {course.cartId?.startsWith('catalog-') || course.cartId?.startsWith('mock-interview-') ? <>
-                {courseDetailsPath && <Link className="inline-flex min-h-9 items-center justify-center rounded-lg border border-slate-200 px-3 text-xs font-bold text-slate-700 no-underline" to={courseDetailsPath}>Details</Link>}
-                {course.productType !== 'mock-interview' && <Link className="inline-flex min-h-9 items-center justify-center rounded-lg border border-slate-200 px-3 text-xs font-bold text-slate-700 no-underline" to={`/learn/${course.cartId}`}>Curriculum</Link>}
               <button
                 type="button"
                 className="inline-flex min-h-9 items-center justify-center rounded-lg border border-[#7A1F2B] px-3 text-xs font-bold text-[#7A1F2B] transition hover:bg-[#7A1F2B] hover:text-white"
@@ -137,11 +154,11 @@ function CoursesPage() {
     cartId: `catalog-${course.id}`,
     productType: 'course',
     type: course.category,
-    description: `${course.title} - expert-led training for practical, industry-ready skills.`,
+    description: course.cardDescription || `${course.title} - expert-led training for practical, industry-ready skills.`,
     price: `₹${Number(course.price).toLocaleString('en-IN')}`,
     currentPrice: Number(course.price),
     originalPrice: Number(course.oldPrice),
-    hours: `${course.lessons} lessons`,
+    hours: course.hours || '',
     enrolled: false,
   })), [catalogCourses]);
   const catalogMockInterviews = useMemo(() => mockInterviews.map((interview) => ({
@@ -172,10 +189,8 @@ function CoursesPage() {
 
   useEffect(() => {
     let active = true;
-    fetch('/api/courses')
-      .then(async (response) => {
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error || 'Course catalog could not be loaded.');
+    getJson('/api/courses')
+      .then((data) => {
         if (!Array.isArray(data)) throw new Error('The course catalog response was invalid.');
         return data;
       })
@@ -194,10 +209,8 @@ function CoursesPage() {
 
   useEffect(() => {
     let active = true;
-    fetch('/api/mock-interviews')
-      .then(async (response) => {
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error || 'Mock interviews could not be loaded.');
+    getJson('/api/mock-interviews')
+      .then((data) => {
         if (!Array.isArray(data)) throw new Error('The mock interview response was invalid.');
         return data;
       })

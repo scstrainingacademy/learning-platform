@@ -803,7 +803,11 @@ function HomePage() {
                 oldPrice: Number(course.oldPrice),
                 image: course.image,
                 duration: course.duration,
-                hours: course.hours || `${course.lessons} lessons`,
+                hours: course.hours || '',
+                lectureDuration: course.lectureDuration || '',
+                assignmentDuration: course.assignmentDuration || '',
+                projectDuration: course.projectDuration || '',
+                practiceDuration: course.practiceDuration || '',
                 category: course.category,
                 level: course.level,
                 description: course.description || `Build practical ${course.category} skills with this career-focused course.`,
@@ -823,7 +827,7 @@ function HomePage() {
                 >
                 <div className="program-image-wrap group/image relative h-[220px] overflow-hidden bg-[#26243c]">
                   <a className="block h-full w-full" href={`/courses/${course.id}`} aria-label={`View ${cartCourse.title} course details`}>
-                    <img className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover/image:scale-110" src={cartCourse.image} alt={cartCourse.title} loading="lazy" />
+                    <img className="h-full w-full bg-slate-100 object-contain transition-transform duration-500 ease-out group-hover/image:scale-110" src={cartCourse.image} alt={cartCourse.title} loading="lazy" />
                   </a>
                   <span className="absolute bottom-3 left-3 z-10 rounded-full bg-white/95 px-3 py-1 text-xs font-bold text-[#7A1F2B]">{cartCourse.category}</span>
                   <button
@@ -844,8 +848,19 @@ function HomePage() {
                   <p className="mb-0 mt-4 text-sm font-semibold text-[#353342]">{cartCourse.instructor}</p>
                   <p className="mb-0 mt-2 text-sm text-[#686674]">{cartCourse.level}</p>
                   <div className="mt-2 grid grid-cols-2 gap-3">
-                    <div><span className="block text-xs font-bold uppercase tracking-wider text-[#8e899b]">Course hours</span><span className="mt-1 block text-sm font-semibold text-[#353342]">{cartCourse.hours}</span></div>
-                    <div><span className="block text-xs font-bold uppercase tracking-wider text-[#8e899b]">Duration</span><span className="mt-1 block text-sm font-semibold text-[#353342]">{cartCourse.duration}</span></div>
+                    {[
+                      ['Duration', cartCourse.duration],
+                      ['Total hours', cartCourse.hours],
+                      ['Lecture', cartCourse.lectureDuration],
+                      ['Assignment', cartCourse.assignmentDuration],
+                      ['Project', cartCourse.projectDuration],
+                      ['Practice', cartCourse.practiceDuration],
+                    ].filter(([, value]) => String(value ?? '').trim()).map(([label, value]) => (
+                      <div key={label}>
+                        <span className="block text-xs font-bold uppercase tracking-wider text-[#8e899b]">{label}</span>
+                        <span className="mt-1 block text-sm font-semibold text-[#353342]">{value}</span>
+                      </div>
+                    ))}
                   </div>
                   <div className="mt-2 flex items-center gap-1.5 text-sm text-[#686674]" aria-label={ratingValue ? `Course rating ${rating} out of 5` : 'New course'}>
                     <span className="inline-flex items-center gap-0.5" aria-hidden="true">
