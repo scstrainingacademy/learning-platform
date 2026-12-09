@@ -7,18 +7,23 @@ function sendError(response, status, message) {
   return response.status(status).json({ error: message });
 }
 
-function validateMockInterview(input, { requirePracticeFor = true } = {}) {
+function validateMockInterview(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
     return 'Request body must be a JSON object.';
   }
   if (!interviewTypes.includes(input.type)) {
     return 'type must be Personal Interview or Tool Test.';
   }
-  if ((requirePracticeFor || input.practiceFor !== undefined)
-    && (typeof input.practiceFor !== 'string' || !input.practiceFor.trim())) {
+  if (typeof input.duration !== 'string' || !input.duration.trim()) {
+    return 'duration is required.';
+  }
+  if (typeof input.practiceFor !== 'string' || !input.practiceFor.trim()) {
     return 'practiceFor is required.';
   }
-  if (typeof input.interviewer !== 'string' || !input.interviewer.trim()) {
+  if (typeof input.interviewDay !== 'string' || !input.interviewDay.trim()) {
+    return 'interviewDay is required.';
+  }
+  if (input.type === 'Personal Interview' && (typeof input.interviewer !== 'string' || !input.interviewer.trim())) {
     return 'interviewer is required.';
   }
   if (!Number.isFinite(Number(input.price)) || Number(input.price) < 0) {
@@ -89,10 +94,12 @@ export async function createMockInterview(request, response, next) {
     const interview = {
       id: await nextCatalogId('mock-interviews'),
       type: request.body.type,
-      practiceFor: request.body.practiceFor.trim(),
+      practiceFor: (request.body.practiceFor || '').trim(),
+      interviewDay: (request.body.interviewDay || '').trim(),
+      duration: request.body.duration.trim(),
       oldPrice: Number(request.body.oldPrice ?? request.body.price),
       price: Number(request.body.price),
-      interviewer: request.body.interviewer.trim(),
+      interviewer: request.body.type === 'Personal Interview' ? (request.body.interviewer || '').trim() : '',
       image: request.body.image.trim(),
       imagePositionX: Number(request.body.imagePositionX ?? 50),
       imagePositionY: Number(request.body.imagePositionY ?? 50),
@@ -124,6 +131,8 @@ export async function updateMockInterview(request, response, next) {
 
     const updated = {
       type: request.body.type ?? interview.type,
+      interviewDay: request.body.interviewDay ?? interview.interviewDay,
+      duration: request.body.duration ?? interview.duration,
       oldPrice: request.body.oldPrice ?? interview.oldPrice ?? interview.price,
       price: request.body.price ?? interview.price,
       interviewer: request.body.interviewer ?? interview.interviewer,
@@ -133,9 +142,14 @@ export async function updateMockInterview(request, response, next) {
       imageZoom: request.body.imageZoom ?? interview.imageZoom ?? 1,
       status: request.body.status ?? interview.status,
     };
-    const practiceFor = request.body.practiceFor ?? interview.practiceFor;
-    if (practiceFor !== undefined) updated.practiceFor = practiceFor;
-    const validationError = validateMockInterview(updated, { requirePracticeFor: updated.practiceFor !== undefined });
+    if (updated.type === 'Personal Interview') {
+      updated.practiceFor = request.body.practiceFor ?? interview.practiceFor;
+    } else {
+      updated.practiceFor = request.body.practiceFor ?? interview.practiceFor;
+      updated.interviewDay = request.body.interviewDay ?? interview.interviewDay;
+      updated.interviewer = '';
+    }
+    const validationError = validateMockInterview(updated);
     if (validationError) return sendError(response, 400, validationError);
 
     const saved = {
@@ -143,7 +157,9 @@ export async function updateMockInterview(request, response, next) {
       ...updated,
       oldPrice: Number(updated.oldPrice),
       price: Number(updated.price),
-      ...(updated.practiceFor !== undefined ? { practiceFor: updated.practiceFor.trim() } : {}),
+      interviewDay: updated.interviewDay.trim(),
+      duration: updated.duration.trim(),
+      ...(updated.practiceFor !== undefined ? { practiceFor: String(updated.practiceFor).trim() } : {}),
       imagePositionX: Number(updated.imagePositionX),
       imagePositionY: Number(updated.imagePositionY),
       imageZoom: Number(updated.imageZoom),

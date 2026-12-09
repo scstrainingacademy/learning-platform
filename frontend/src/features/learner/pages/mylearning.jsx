@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, BookOpen, LoaderCircle, Play, Star } from 'lucide-react';
+import { ArrowRight, BookOpen, LoaderCircle, MoreVertical, Star } from 'lucide-react';
 import Navbar from '../../landing/components/Navbar.jsx';
 import Footer from '../../landing/components/Footer.jsx';
 import { getJson } from '../../../services/api.js';
@@ -91,33 +91,37 @@ function MyLearning() {
           </section>
         ) : (
           <section className="mt-8" aria-labelledby="enrolled-courses-title">
-            <div className="grid max-w-5xl gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid max-w-5xl gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
               {courses.map((course) => {
                 const progress = Math.min(100, Math.max(0, Number(course.progress) || 0));
                 return (
-                  <article className="group overflow-hidden bg-white transition duration-200 hover:-translate-y-1 hover:shadow-lg" key={course.id}>
-                    <div className="p-4 pb-0">
-                      <Link className="relative block overflow-hidden no-underline" to={`/learn/catalog-${course.id}`} aria-label={`Continue learning ${course.title}`}>
-                        {course.image && <img className="h-[190px] w-full border border-slate-300 object-cover transition-transform duration-300 group-hover:scale-[1.03]" src={course.image} alt="" loading="lazy" />}
-                        <span className="absolute inset-0 grid place-items-center bg-black/0 transition-colors duration-200 group-hover:bg-black/25 group-focus-visible:bg-black/25" aria-hidden="true">
-                          <span className="grid size-14 scale-90 place-items-center rounded-full bg-white/95 text-[#6048b7] opacity-0 shadow-lg transition duration-200 group-hover:scale-100 group-hover:opacity-100 group-focus-visible:scale-100 group-focus-visible:opacity-100">
-                            <Play size={24} fill="currentColor" />
-                          </span>
-                        </span>
+                  <article className="group min-w-0 bg-white" key={course.id}>
+                    <div className="relative aspect-video overflow-hidden border border-slate-300 bg-white">
+                      <Link className="absolute inset-0 grid place-items-center no-underline" to={`/learn/catalog-${course.id}`} aria-label={`Continue learning ${course.title}`}>
+                        {course.image ? <img className="h-full w-full object-contain" src={course.image} alt="" loading="lazy" /> : <BookOpen className="text-slate-400" size={32} />}
                       </Link>
-                      <Link className="mt-3 block no-underline" to={`/learn/catalog-${course.id}`}>
-                        <h3 className="m-0 line-clamp-2 font-[Manrope] text-base font-bold leading-[1.3] text-slate-900">{course.title}</h3>
-                      </Link>
+                      <details className="absolute right-2 top-2">
+                        <summary className="grid size-7 cursor-pointer list-none place-items-center rounded-full bg-white/90 text-slate-700 shadow-sm hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#6048b7]" aria-label={`Options for ${course.title}`}>
+                          <MoreVertical size={17} />
+                        </summary>
+                        <div className="absolute right-0 top-full z-10 mt-1 min-w-36 rounded-md border border-slate-200 bg-white py-1 shadow-lg">
+                          <Link className="block px-3 py-2 text-xs text-slate-700 no-underline hover:bg-slate-50" to={`/learn/catalog-${course.id}`}>Continue learning</Link>
+                          <Link className="block px-3 py-2 text-xs text-slate-700 no-underline hover:bg-slate-50" to={`/learn/catalog-${course.id}`}>Leave a rating</Link>
+                        </div>
+                      </details>
                     </div>
-                    <div className="px-4 pb-4">
+                    <div className="pt-2.5">
+                      <Link className="block no-underline" to={`/learn/catalog-${course.id}`}>
+                        <h3 className="m-0 line-clamp-2 font-[Manrope] text-[15px] font-bold leading-[1.3] text-slate-900">{course.title}</h3>
+                      </Link>
                       <p className="mt-1 mb-0 truncate text-xs text-slate-500">{course.instructor || 'SCS Academy'}</p>
                       <div className="mt-4 h-2 overflow-hidden bg-[#dedee5]" role="progressbar" aria-label={`${course.title} progress`} aria-valuemin="0" aria-valuemax="100" aria-valuenow={progress}>
-                        <div className="h-full bg-[#6048b7]" style={{ width: `${progress}%` }} />
+                        <div className="h-full bg-[#7b2be7]" style={{ width: `${progress}%` }} />
                       </div>
-                      <div className="mt-2 flex items-start justify-between gap-2 text-xs leading-4">
-                        <span className="font-medium text-slate-600">{progress}% complete</span>
-                        <Link className="flex flex-col items-end gap-1 font-medium text-slate-700 no-underline hover:text-[#6048b7]" to={`/learn/catalog-${course.id}`} aria-label={`Leave a rating for ${course.title}`}>
-                          <span className="flex text-amber-600" aria-hidden="true">{[1, 2, 3, 4, 5].map((star) => <Star key={star} size={12} />)}</span>
+                      <div className="mt-1 flex items-start justify-between gap-2 text-xs leading-4">
+                        <span className="font-medium text-slate-700">{progress}% complete</span>
+                        <Link className="flex flex-col items-end gap-0.5 font-medium text-slate-700 no-underline hover:text-[#6048b7]" to={`/learn/catalog-${course.id}`} aria-label={`Leave a rating for ${course.title}`}>
+                          <span className="flex text-amber-600" aria-hidden="true">{[1, 2, 3, 4, 5].map((star) => <Star key={star} size={10} />)}</span>
                           <span>Leave a rating</span>
                         </Link>
                       </div>

@@ -4,7 +4,7 @@ import {
   GraduationCap, LayoutDashboard, Menu, Pencil, Plus, RefreshCw, Search, Trash2, X,
   Activity, BadgePercent, BookOpenCheck, ClipboardList, Download, Inbox, LibraryBig, Megaphone, MessageSquare, Shield, Ticket, Users, UsersRound, Wallet,
 } from 'lucide-react';
-import ReactCrop from 'react-image-crop';
+import ReactCrop, { centerCrop, makeAspectCrop } from 'react-image-crop';
 import 'react-image-crop/dist/ReactCrop.css';
 import { apiRequest, downloadAdminFile, getAdminBlob } from '../services/api.js';
 import { getAdminToken } from '../auth/adminSession.js';
@@ -23,7 +23,7 @@ const emptyCourse = {
 };
 
 const emptyMockInterview = {
-  type: 'Personal Interview', practiceFor: '', oldPrice: 0, price: 0, interviewer: '', image: '',
+  type: 'Personal Interview', practiceFor: '', interviewDay: '', duration: '', oldPrice: 0, price: 0, interviewer: '', image: '',
   imagePositionX: 50, imagePositionY: 50, imageZoom: 1, status: 'published',
 };
 
@@ -40,6 +40,7 @@ const panels = [
 
 const LEARNER_PAGE_SIZE = 10;
 const PROFILE_PHOTO_MAX_SIZE = 2 * 1024 * 1024;
+const COURSE_COVER_ASPECT_RATIO = 16 / 9;
 
 const rolePanels = {
   owner: panels.map(([id]) => id),
@@ -63,7 +64,7 @@ async function loadAdminProfilePhoto(photoUrl) {
   return URL.createObjectURL(blob);
 }
 
-function ImageCropDialog({ file, error, uploading, onCancel, onApply, purpose = 'cover', maxOutputSize = 5 * 1024 * 1024 }) {
+function ImageCropDialog({ file, error, uploading, onCancel, onApply, purpose = 'cover', aspect, maxOutputSize = 5 * 1024 * 1024 }) {
   const isProfilePhoto = purpose === 'profile-photo';
   const imageRef = useRef(null);
   const cropStageRef = useRef(null);
@@ -90,6 +91,14 @@ function ImageCropDialog({ file, error, uploading, onCancel, onApply, purpose = 
       width: image.naturalWidth * scale,
       height: image.naturalHeight * scale,
     });
+    if (aspect) {
+      setCrop(centerCrop(
+        makeAspectCrop({ unit: '%', width: 90 }, aspect, image.naturalWidth, image.naturalHeight),
+        image.naturalWidth,
+        image.naturalHeight,
+      ));
+      setCompletedCrop(null);
+    }
   };
 
   const applyCrop = async () => {
@@ -144,7 +153,7 @@ function ImageCropDialog({ file, error, uploading, onCancel, onApply, purpose = 
         <header className="flex items-start justify-between gap-4 border-b border-slate-200 px-5 py-4">
           <div>
             <h2 className="m-0 text-base font-bold text-slate-900" id="image-crop-title">{isProfilePhoto ? 'Crop and adjust profile photo' : purpose === 'banner' ? 'Crop and adjust banner image' : 'Crop and adjust cover'}</h2>
-            <p className="m-0 mt-1 text-xs text-slate-500">Drag the selection to reposition it, or resize it freely before applying.</p>
+            <p className="m-0 mt-1 text-xs text-slate-500">{aspect ? 'Course covers use a fixed 16:9 ratio. Resize or move the crop without changing its ratio.' : 'Drag the selection to reposition it, or resize it freely before applying.'}</p>
           </div>
           <button className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" disabled={uploading} onClick={onCancel} type="button" aria-label="Cancel image crop"><X size={18} /></button>
         </header>
@@ -153,6 +162,7 @@ function ImageCropDialog({ file, error, uploading, onCancel, onApply, purpose = 
             <ReactCrop
               className="max-w-full"
               crop={crop}
+              aspect={aspect}
               minWidth={32}
               minHeight={32}
               onChange={(_, percentCrop) => { setCrop(percentCrop); setCropError(''); }}
@@ -1043,6 +1053,8 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
     setMockInterviewForm({
       type: interview.type,
       practiceFor: interview.practiceFor || '',
+      interviewDay: interview.interviewDay || '',
+      duration: interview.duration || '',
       oldPrice: interview.oldPrice ?? interview.price,
       price: interview.price,
       interviewer: interview.interviewer,
@@ -1699,7 +1711,7 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
                   <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                     {visibleCourses.map((course) => (
                       <article className="flex min-w-0 flex-col overflow-hidden rounded-sm border border-slate-200 bg-white shadow-[0_2px_8px_rgba(15,23,42,0.08)] transition hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-md" key={course.id}>
-                        <img alt="" className="h-32 w-full bg-slate-100 object-cover" loading="lazy" src={course.image} />
+                        <img alt="" className="block h-auto w-full bg-slate-100" loading="lazy" src={course.image} />
                         <div className="flex flex-1 flex-col p-3">
                           <div className="mb-2 flex items-start justify-between gap-2">
                             <h3 className="m-0 line-clamp-2 min-h-9 font-[Manrope,sans-serif] text-sm font-bold leading-[18px] text-slate-900" title={course.title}>{course.title}</h3>
@@ -1713,6 +1725,14 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
                             <div className="flex items-center justify-between gap-2">
                               <dt className="text-xs font-medium text-slate-500">Level</dt>
                               <dd className="m-0 text-right text-xs font-semibold text-slate-800">{course.level}</dd>
+                            </div>
+                            <div className="flex items-center justify-between gap-2">
+                              <dt className="text-xs font-medium text-slate-500">Course mode</dt>
+                              <dd className="m-0">
+                                <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-700">
+                                  {course.courseType === 'offline' ? 'Offline' : 'Online'}
+                                </span>
+                              </dd>
                             </div>
                             <div className="flex items-center justify-between gap-2">
                               <dt className="text-xs font-medium text-slate-500">Duration</dt>
@@ -1793,13 +1813,23 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
                             </div>
                             <dl className="m-0 grid gap-1.5">
                               <div className="flex items-center justify-between gap-2">
-                                <dt className="text-xs font-medium text-slate-500">Practice for</dt>
+                                <dt className="text-xs font-medium text-slate-500">{interview.type === 'Tool Test' ? 'Tool practice for' : 'Practice for'}</dt>
                                 <dd className="m-0 truncate text-right text-xs font-semibold text-slate-800" title={interview.practiceFor || ''}>{interview.practiceFor || 'Not specified'}</dd>
                               </div>
                               <div className="flex items-center justify-between gap-2">
-                                <dt className="text-xs font-medium text-slate-500">Interviewer</dt>
-                                <dd className="m-0 truncate text-right text-xs font-semibold text-slate-800" title={interview.interviewer}>{interview.interviewer}</dd>
+                                <dt className="text-xs font-medium text-slate-500">{interview.type === 'Tool Test' ? 'Test day' : 'Interview day'}</dt>
+                                <dd className="m-0 truncate text-right text-xs font-semibold text-slate-800" title={interview.interviewDay || ''}>{interview.interviewDay || 'Not specified'}</dd>
                               </div>
+                              <div className="flex items-center justify-between gap-2">
+                                <dt className="text-xs font-medium text-slate-500">Duration</dt>
+                                <dd className="m-0 truncate text-right text-xs font-semibold text-slate-800" title={interview.duration || ''}>{interview.duration || 'Not specified'}</dd>
+                              </div>
+                              {interview.type === 'Personal Interview' && (
+                                <div className="flex items-center justify-between gap-2">
+                                  <dt className="text-xs font-medium text-slate-500">Interviewer</dt>
+                                  <dd className="m-0 truncate text-right text-xs font-semibold text-slate-800" title={interview.interviewer}>{interview.interviewer}</dd>
+                                </div>
+                              )}
                               <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-2">
                                 <dt className="text-xs font-medium text-slate-500">Price</dt>
                                 <dd className="m-0 flex items-center gap-2 text-right text-xs">
@@ -2483,7 +2513,7 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
                       </label>
                     </div>
                   </div>
-                  {courseForm.image && <img alt="Course cover preview" className="h-40 w-full rounded-xl border border-slate-200 bg-slate-100 object-contain" key={courseForm.image} onError={(event) => { event.currentTarget.style.display = 'none'; }} src={courseForm.image} />}
+                  {courseForm.image && <img alt="Course cover preview" className="aspect-video w-full rounded-xl border border-slate-200 bg-slate-100 object-contain" key={courseForm.image} onError={(event) => { event.currentTarget.style.display = 'none'; }} src={courseForm.image} />}
                 </div>
               </section>
             </div>
@@ -2523,13 +2553,33 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
                 </select>
               </label>
               <label className={labelClass}>
-                <span>Interview practice for</span>
+                <span>{mockInterviewForm.type === 'Tool Test' ? 'Tool practice for' : 'Interview practice for'}</span>
                 <input
                   className={inputClass}
                   onChange={(event) => setMockInterviewForm((current) => ({ ...current, practiceFor: event.target.value }))}
-                  placeholder="e.g. Frontend Developer, Product Designer"
+                  placeholder={mockInterviewForm.type === 'Tool Test' ? 'e.g. Excel, Salesforce, Figma' : 'e.g. Frontend Developer, Product Designer'}
                   required
                   value={mockInterviewForm.practiceFor}
+                />
+              </label>
+              <label className={labelClass}>
+                <span>{mockInterviewForm.type === 'Tool Test' ? 'Test day' : 'Interview day'}</span>
+                <input
+                  className={inputClass}
+                  onChange={(event) => setMockInterviewForm((current) => ({ ...current, interviewDay: event.target.value }))}
+                  placeholder="e.g. Monday or 15 December"
+                  required
+                  value={mockInterviewForm.interviewDay}
+                />
+              </label>
+              <label className={labelClass}>
+                <span>Duration</span>
+                <input
+                  className={inputClass}
+                  onChange={(event) => setMockInterviewForm((current) => ({ ...current, duration: event.target.value }))}
+                  placeholder="e.g. 45 minutes"
+                  required
+                  value={mockInterviewForm.duration}
                 />
               </label>
               <div className="grid gap-4 sm:grid-cols-2">
@@ -2556,16 +2606,18 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
                   />
                 </label>
               </div>
-              <label className={labelClass}>
-                <span>Interviewer</span>
-                <input
-                  className={inputClass}
-                  onChange={(event) => setMockInterviewForm((current) => ({ ...current, interviewer: event.target.value }))}
-                  placeholder="Interviewer name"
-                  required
-                  value={mockInterviewForm.interviewer}
-                />
-              </label>
+              {mockInterviewForm.type === 'Personal Interview' && (
+                <label className={labelClass}>
+                  <span>Interviewer</span>
+                  <input
+                    className={inputClass}
+                    onChange={(event) => setMockInterviewForm((current) => ({ ...current, interviewer: event.target.value }))}
+                    placeholder="Interviewer name"
+                    required
+                    value={mockInterviewForm.interviewer}
+                  />
+                </label>
+              )}
               <label className={labelClass}>
                 <span>Publishing</span>
                 <select
@@ -2630,6 +2682,7 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
           error={imageCropRequest.target === 'admin-profile' ? profileError : error}
           uploading={imageCropRequest.target === 'admin-profile' ? profileSaving : imageUploading}
           purpose={imageCropRequest.target === 'admin-profile' ? 'profile-photo' : 'cover'}
+          aspect={imageCropRequest.target === 'course' ? COURSE_COVER_ASPECT_RATIO : undefined}
           maxOutputSize={imageCropRequest.target === 'admin-profile' ? PROFILE_PHOTO_MAX_SIZE : undefined}
           onCancel={() => {
             setImageCropRequest(null);

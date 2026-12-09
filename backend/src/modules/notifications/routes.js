@@ -174,4 +174,15 @@ router.post('/read-all', async (request, response, next) => {
   }
 });
 
+router.post('/clear', async (request, response, next) => {
+  try {
+    const user = await requireLearner(request);
+    const database = await initializeCatalog();
+    const result = await database.collection('notifications').deleteMany({ userId: user._id });
+    response.json({ success: true, deletedCount: result.deletedCount });
+  } catch (error) {
+    next(error);
+  }
+});
+
 export default router;

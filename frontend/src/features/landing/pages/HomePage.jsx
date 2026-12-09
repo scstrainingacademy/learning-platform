@@ -13,37 +13,6 @@ import { addToCart, getCart, subscribeToCart } from '../../../services/cart.js';
 import { getWishlist, subscribeToWishlist, toggleWishlist } from '../../../services/wishlist.js';
 import { getJson } from '../../../services/api.js';
 
-const toolkitItems = [
-  {
-    image: '/images/Ravit.png',
-    title: 'Autodesk Revit',
-    category: 'Arch + Struct + MEP',
-    text: 'Full parametric 3D modeling, rebar detailing, structural framing, HVAC ducting, plumbing layouts, and smart family generation up to LOD 400.',
-    tags: ['LOD 100-400', 'BOQ Schedule'],
-  },
-  {
-    image: '/images/N-MAN.png',
-    title: 'Navisworks Manage',
-    category: 'Clash & 4D Simulation',
-    text: 'Federate multi-disciplinary models, run hard/soft clash detection tests, create clash matrix reports, and simulate 4D time-liner construction schedules.',
-    tags: ['Hard Clashes', '4D TimeLiner'],
-  },
-  {
-    image: '/images/C3D.png',
-    title: 'Autodesk Civil 3D',
-    category: 'Site & Corridor Modeling',
-    text: 'Create digital terrain models (DTM), contour gradings, road corridor alignments, stormwater pipe networks, and earthwork cut-fill calculations.',
-    tags: ['DTM Surfaces', 'Cut & Fill'],
-  },
-  {
-    image: '/images/B-3D.png',
-    title: 'BIM 360 & ISO 19650',
-    category: 'Cloud CDE & Standards',
-    text: 'Master Common Data Environment (CDE) management, cloud worksharing, issue management, and ISO 19650 compliant naming conventions.',
-    tags: ['ISO 19650', 'Cloud Worksharing'],
-  },
-];
-
 const careerTrackComparisons = [
   {
     id: 'traditional',
@@ -174,20 +143,6 @@ const flexibleLearningTracks = [
     ],
   },
 ];
-
-const toolkitGridVariants = {
-  hidden: {},
-  visible: { transition: { staggerChildren: 0.13 } },
-};
-
-const toolkitCardVariants = {
-  hidden: { opacity: 0, y: 24 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: { duration: 0.55, ease: [0.22, 1, 0.36, 1] },
-  },
-};
 
 const courseGuidanceSlides = [
   { src: '/images/course-guidance-1.png', alt: 'Learning advisor guiding a student through course options' },
@@ -666,50 +621,7 @@ function HomePage() {
           <div className="trust-stats"><div><strong>12k<span>+</span></strong><span>curious learners</span></div><i /><div><strong>40<span>+</span></strong><span>expert-led courses</span></div><i /><div><strong>92<span>%</span></strong><span>finish what they start</span></div><i /><div className="trust-partner">BUILT FOR <strong>WHAT'S NEXT <ArrowUpRight size={13} /></strong></div></div>
         </section>
 
-        <section
-          className="landing-section !bg-[#faf9f6] !px-[clamp(20px,7vw,100px)] !py-[72px] !text-[#092744] max-[720px]:!px-[20px] max-[720px]:!py-[52px]"
-          id="how-it-works"
-        >
-          <div className="mx-auto max-w-[1184px]">
-            <div className="mb-10 flex items-end justify-between gap-8 max-[720px]:mb-6 max-[720px]:flex-col max-[720px]:items-start max-[720px]:gap-3">
-              <div>
-                <p className="mb-2 text-[12px] font-bold tracking-[.12em] text-[#a46100]">INDUSTRY STANDARD TOOLS</p>
-                <h2 className="m-0 font-[Manrope] text-[clamp(1.9rem,3.8vw,2.4rem)] font-bold leading-[1.15] tracking-[-.045em] text-[#092744]">The Full-Stack BIM Engineering Toolkit</h2>
-              </div>
-              <p className="mb-1 max-w-[420px] text-[15px] leading-[1.5] text-[#263d55] max-[720px]:max-w-[540px]">Learn the official Autodesk software eco-system implemented across L&amp;T, Atkins, Jacobs, and Tata Projects.</p>
-            </div>
-            <motion.div
-              className="grid grid-cols-4 gap-[22px] max-[960px]:grid-cols-2 max-[600px]:grid-cols-1"
-              variants={toolkitGridVariants}
-              initial={shouldReduceMotion ? false : 'hidden'}
-              whileInView={shouldReduceMotion ? undefined : 'visible'}
-              viewport={{ once: true, amount: 0.2 }}
-            >
-              {toolkitItems.map(({ image, title, category, text, tags }) => (
-                <motion.article
-                  className="flex min-h-[324px] flex-col rounded-[14px] border border-[#efedf4] bg-white p-6 shadow-[0_2px_8px_rgba(27,38,61,0.025)] transition-shadow hover:shadow-[0_10px_28px_rgba(27,38,61,0.09)]"
-                  key={title}
-                  variants={toolkitCardVariants}
-                  whileHover={shouldReduceMotion ? undefined : { y: -5 }}
-                >
-                  <div className="mb-[18px] flex h-[76px] items-center gap-3">
-                    <img alt="" className="h-14 w-14 shrink-0 object-contain" src={image} />
-                    <div className="min-w-0">
-                      <h3 className="mb-1 whitespace-nowrap font-[Manrope] text-[15px] font-bold leading-[1.25] tracking-[-.025em] text-[#092744]">{title}</h3>
-                      <span className="whitespace-nowrap text-[12px] font-medium tracking-[.02em] text-[#a46100]">{category}</span>
-                    </div>
-                  </div>
-                  <p className="mb-5 text-[14px] leading-[1.43] text-[#34475d]">{text}</p>
-                  <div className="mt-auto flex flex-wrap gap-[6px]">
-                    {tags.map((tag) => <span className="rounded-[3px] bg-[#eceeff] px-2 py-[3px] text-[11px] leading-[1.2] text-[#253c65]" key={tag}>{tag}</span>)}
-                  </div>
-                </motion.article>
-              ))}
-            </motion.div>
-          </div>
-        </section>
-
-        <section className="landing-section border-y border-[#e7e5df] !bg-white !px-[clamp(20px,7vw,100px)] !pt-[71px] !pb-[72px] !text-[#092744] max-[720px]:!px-[20px] max-[720px]:!pt-[51px] max-[720px]:!pb-[52px]">
+        <section className="landing-section border-y border-[#e7e5df] !bg-white !px-[clamp(20px,7vw,100px)] !pt-[71px] !pb-[72px] !text-[#092744] max-[720px]:!px-[20px] max-[720px]:!pt-[51px] max-[720px]:!pb-[52px]" id="how-it-works">
           <div className="mx-auto max-w-[1184px]">
             <header className="mx-auto mb-11 max-w-[780px] text-center max-[720px]:mb-8">
               <p className="mb-3 text-[12px] font-bold uppercase tracking-[.14em] text-[#a46100]">Industry Reality Check</p>
@@ -825,9 +737,9 @@ function HomePage() {
                   viewport={{ once: true, amount: 0.2 }}
                   transition={{ duration: 0.35, delay: shouldReduceMotion ? 0 : index * 0.08 }}
                 >
-                <div className="program-image-wrap group/image relative h-[220px] overflow-hidden bg-[#26243c]">
+                <div className="program-image-wrap group/image relative overflow-hidden bg-[#26243c]">
                   <a className="block h-full w-full" href={`/courses/${course.id}`} aria-label={`View ${cartCourse.title} course details`}>
-                    <img className="h-full w-full bg-slate-100 object-contain transition-transform duration-500 ease-out group-hover/image:scale-110" src={cartCourse.image} alt={cartCourse.title} loading="lazy" />
+                    <img className="block h-auto w-full bg-slate-100" src={cartCourse.image} alt={cartCourse.title} loading="lazy" />
                   </a>
                   <span className="absolute bottom-3 left-3 z-10 rounded-full bg-white/95 px-3 py-1 text-xs font-bold text-[#7A1F2B]">{cartCourse.category}</span>
                   <button

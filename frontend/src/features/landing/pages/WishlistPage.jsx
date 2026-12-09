@@ -60,9 +60,9 @@ function WishlistPage() {
           <section className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3" aria-label="Wishlisted courses">
             {wishlist.map((course) => (
               <article key={course.id} className="flex flex-col overflow-hidden rounded-xl border border-[#e1e4eb] bg-white transition duration-200 hover:-translate-y-0.5 hover:border-[#c9c1ee] hover:shadow-[0_8px_20px_rgba(27,39,58,0.08)]">
-                <div className="relative h-[170px] overflow-hidden bg-[#f2f0ec]">
+                <div className={`relative overflow-hidden bg-[#f2f0ec] ${course.image ? '' : 'h-[170px]'}`}>
                   {course.image
-                    ? <Link className="block h-full w-full" to={`/courses/${String(course.id).replace(/^catalog-/, '')}`} aria-label={`View ${course.title} course details`}>                    <img className="h-full w-full bg-slate-100 object-contain" src={course.image} alt="" loading="lazy" /></Link>
+                    ? <Link className="block w-full" to={`/courses/${String(course.id).replace(/^catalog-/, '')}`} aria-label={`View ${course.title} course details`}>                    <img className="block h-auto w-full bg-slate-100" src={course.image} alt="" loading="lazy" /></Link>
                     : <div className="grid h-full place-items-center text-[#7A1F2B]"><Heart size={32} /></div>}
                   {course.category && <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-[#7A1F2B]">{course.category}</span>}
                   <button type="button" className="absolute right-3 top-3 grid size-8 place-items-center rounded-full bg-white/95 text-[#7A1F2B] shadow-sm transition hover:scale-105" onClick={() => removeCourse(course.id)} aria-label={`Remove ${course.title} from wishlist`}>

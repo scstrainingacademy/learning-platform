@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { ArrowUpRight, Bell, BookOpen, Heart, HelpCircle, LogOut, Menu, MoreVertical, Plus, Settings, ShoppingCart, User, Wallet, X } from 'lucide-react';
+import { ArrowUpRight, Bell, BookOpen, Heart, HelpCircle, LogOut, Menu, MoreVertical, Plus, Settings, ShoppingCart, Trash2, User, Wallet, X } from 'lucide-react';
 import { getBlob, getJson, patchJson, postJson } from '../../../services/api.js';
 import { clearCartData, getCart, subscribeToCart } from '../../../services/cart.js';
 import { getWishlist } from '../../../services/wishlist.js';
@@ -92,6 +92,7 @@ function Navbar({ onAuth, logoSrc = '/images/logo.png', isHomePageOverride, disa
   const [unreadCount, setUnreadCount] = useState(0);
   const [notificationsLoading, setNotificationsLoading] = useState(false);
   const [notificationsError, setNotificationsError] = useState('');
+  const [clearingNotifications, setClearingNotifications] = useState(false);
   const notificationWrapperRef = useRef(null);
 
   const updateProfileMenuPosition = (button = (isCompactNav ? mobileProfileButtonRef.current : profileButtonRef.current)) => {
@@ -314,6 +315,21 @@ function Navbar({ onAuth, logoSrc = '/images/logo.png', isHomePageOverride, disa
     }
   };
 
+  const clearAllNotifications = async () => {
+    if (!window.confirm('Clear all notifications? This cannot be undone.')) return;
+    setClearingNotifications(true);
+    try {
+      await postJson('/api/notifications/clear', {});
+      setNotifications([]);
+      setUnreadCount(0);
+      setNotificationsError('');
+    } catch (error) {
+      setNotificationsError(error.message);
+    } finally {
+      setClearingNotifications(false);
+    }
+  };
+
   const profileItems = [
     { label: "My SCS Profile", icon: User, href: '/profile' },
     { label: 'My Learning', icon: BookOpen, href: '/dashboard' },
@@ -440,9 +456,21 @@ function Navbar({ onAuth, logoSrc = '/images/logo.png', isHomePageOverride, disa
                       <h2 className="m-0 text-sm font-bold text-[#252735]">Notifications</h2>
                       {unreadCount > 0 && <p className="m-0 mt-0.5 text-[11px] text-[#85899a]">{unreadCount} unread</p>}
                     </div>
-                    {unreadCount > 0 && (
-                      <button type="button" className="text-[12px] font-bold text-[#7A1F2B] hover:underline" onClick={markAllNotificationsRead}>Mark all read</button>
-                    )}
+                    <div className="flex items-center gap-3">
+                      {unreadCount > 0 && (
+                        <button type="button" className="text-[12px] font-bold text-[#7A1F2B] hover:underline" onClick={markAllNotificationsRead}>Mark all read</button>
+                      )}
+                      {notifications.length > 0 && (
+                        <button
+                          type="button"
+                          className="inline-flex items-center gap-1 text-[12px] font-bold text-[#7A1F2B] hover:underline disabled:cursor-wait disabled:opacity-60"
+                          disabled={clearingNotifications}
+                          onClick={clearAllNotifications}
+                        >
+                          <Trash2 size={13} />{clearingNotifications ? 'Clearing…' : 'Clear all'}
+                        </button>
+                      )}
+                    </div>
                   </div>
                   <div className="max-h-[420px] overflow-y-auto">
                     {notificationsLoading && notifications.length === 0 ? (

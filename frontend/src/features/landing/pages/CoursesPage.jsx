@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AlertCircle, ArrowRight, CheckCircle2, Clock3, Search, Star } from 'lucide-react';
 import Footer from '../components/Footer.jsx';
@@ -6,6 +6,65 @@ import Navbar from '../components/Navbar.jsx';
 import { addToCart, getCart, subscribeToCart } from '../../../services/cart.js';
 import { getWishlist, subscribeToWishlist, toggleWishlist } from '../../../services/wishlist.js';
 import { getJson } from '../../../services/api.js';
+
+function CourseDescription({ description }) {
+  const textRef = useRef(null);
+  const [preview, setPreview] = useState({ firstLine: description, secondLine: '', truncated: false });
+
+  useEffect(() => {
+    const element = textRef.current;
+    if (!element) return undefined;
+
+    const measure = () => {
+      const style = window.getComputedStyle(element);
+      const canvas = document.createElement('canvas');
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('Canvas text measurement is unavailable.');
+      context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+
+      const words = description.trim().split(/\s+/).filter(Boolean);
+      const measureText = (text) => context.measureText(text).width;
+      const firstWords = [];
+      const secondWords = [];
+      let remainingWords = words;
+
+      while (remainingWords.length) {
+        const candidate = [...firstWords, remainingWords[0]].join(' ');
+        if (firstWords.length && measureText(candidate) > element.clientWidth) break;
+        firstWords.push(remainingWords.shift());
+      }
+
+      const secondLineWidth = element.clientWidth / 2;
+      while (remainingWords.length) {
+        const candidate = [...secondWords, remainingWords[0]].join(' ');
+        if (measureText(`${candidate} ...`) > secondLineWidth) break;
+        secondWords.push(remainingWords.shift());
+      }
+
+      setPreview({
+        firstLine: firstWords.join(' '),
+        secondLine: secondWords.join(' '),
+        truncated: remainingWords.length > 0,
+      });
+    };
+
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [description]);
+
+  return (
+    <div className="mt-1.5 text-xs leading-5 text-[#687789]" ref={textRef} title={description}>
+      <p className="m-0 whitespace-nowrap">{preview.firstLine}</p>
+      {preview.secondLine && (
+        <p className="m-0 w-1/2 whitespace-nowrap">
+          {preview.secondLine}{preview.truncated ? '...' : ''}
+        </p>
+      )}
+    </div>
+  );
+}
 
 function CourseCard({ course, enrolled = false, isInCart = false, onAddToCart, onGoToCart, onBuyNow }) {
   const rating = String(course.rating ?? '').trim();
@@ -16,32 +75,33 @@ function CourseCard({ course, enrolled = false, isInCart = false, onAddToCart, o
   return (
     <article className={`flex overflow-hidden rounded-xl border border-[#e1e4eb] bg-white transition duration-200 hover:-translate-y-0.5 hover:border-[#c9c1ee] hover:shadow-[0_8px_20px_rgba(27,39,58,0.08)] ${enrolled ? 'max-w-[520px] flex-row max-[520px]:flex-col' : 'flex-col'}`}>
       {course.productType === 'mock-interview' && !enrolled ? (
-        <div className="aspect-video w-full overflow-hidden bg-slate-50">
+        <div className="w-full overflow-hidden bg-slate-50">
           <img
-            className="h-full w-full object-cover"
+            className="block h-auto w-full"
             src={course.image}
             alt=""
             loading="lazy"
-            style={{
-              objectPosition: `${course.imagePositionX}% ${course.imagePositionY}%`,
-              transform: `scale(${course.imageZoom})`,
-            }}
           />
         </div>
       ) : (
         courseDetailsPath && !enrolled ? (
           <Link className="block" to={courseDetailsPath} aria-label={`View ${course.title} course details`}>
-            <img className="h-[150px] w-full bg-slate-100 object-contain" src={course.image} alt="" loading="lazy" />
+            <img className="block h-auto w-full bg-slate-100" src={course.image} alt="" loading="lazy" />
           </Link>
         ) : (
-          <img className={enrolled ? 'h-[150px] w-[160px] shrink-0 bg-slate-100 object-contain max-[520px]:h-28 max-[520px]:w-full' : 'h-[150px] w-full bg-slate-100 object-contain'} src={course.image} alt="" loading="lazy" />
+          <img className={enrolled ? 'block h-auto w-[160px] shrink-0 self-start bg-slate-100 max-[520px]:w-full' : 'block h-auto w-full bg-slate-100'} src={course.image} alt="" loading="lazy" />
         )
       )}
       <div className="flex flex-1 flex-col p-3.5">
         {!enrolled && <div className="flex items-center justify-between gap-3">
           {course.productType === 'mock-interview'
             ? <span className="rounded-full bg-[#f1effb] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#6048b7]">Interview</span>
-            : <span className="rounded-full bg-[#f1effb] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#6048b7]">{course.level}</span>}
+            : <>
+                <span className="rounded-full bg-[#f1effb] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#6048b7]">{course.level}</span>
+                <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-700">
+                  {course.courseType === 'offline' ? 'Offline' : 'Online'}
+                </span>
+              </>}
         </div>}
         <h3 className={`${enrolled ? 'mt-1' : 'mt-2.5'} font-[Manrope] text-[15px] font-bold leading-[1.2] text-[#112e49]`}>
           {enrolled ? 'Continue with your course' : courseDetailsPath
@@ -50,10 +110,12 @@ function CourseCard({ course, enrolled = false, isInCart = false, onAddToCart, o
         </h3>
         {!enrolled && (course.productType === 'mock-interview'
           ? <div className="mt-1.5 space-y-0.5 text-xs leading-5 text-[#687789]">
-              {course.practiceFor && <p>{course.practiceFor}</p>}
-              <p><span className="font-semibold text-[#34495e]">Interviewer:</span> {course.interviewer}</p>
+              {course.practiceFor && <p><span className="font-semibold text-[#34495e]">{course.interviewType === 'Tool Test' ? 'Tool practice for:' : 'Practice for:'}</span> {course.practiceFor}</p>}
+              {course.interviewType === 'Personal Interview' && course.interviewer && <p><span className="font-semibold text-[#34495e]">Interviewer:</span> {course.instructor}</p>}
+              {course.interviewDay && <p><span className="font-semibold text-[#34495e]">{course.interviewType === 'Tool Test' ? 'Test day:' : 'Interview day:'}</span> {course.interviewDay}</p>}
+              {course.duration && <p><span className="font-semibold text-[#34495e]">Duration:</span> {course.duration}</p>}
             </div>
-          : <p className="mt-1.5 text-xs leading-5 text-[#687789]">{course.description}</p>)}
+          : <CourseDescription description={course.description} />)}
         {!enrolled && course.productType !== 'mock-interview' && (
           <div className="mt-3 space-y-1.5 border-t border-[#edf0f4] pt-3 text-[11px] font-semibold text-[#687789]">
             {course.instructor && <p className="m-0 text-[#34495e]">Instructor: {course.instructor}</p>}
@@ -170,7 +232,7 @@ function CoursesPage() {
     level: '',
     type: 'Mock Interview',
     instructor: interview.interviewer,
-    duration: '',
+    duration: interview.duration || '',
     hours: '',
     price: `₹${Number(interview.price).toLocaleString('en-IN')}`,
     currentPrice: Number(interview.price),
@@ -184,7 +246,6 @@ function CoursesPage() {
     badge: '',
   })), [mockInterviews]);
   const allCourses = visibleCatalog;
-  const enrolledCourses = allCourses.filter((course) => course.enrolled);
   const availableLevels = ['All levels', ...new Set(allCourses.map((course) => course.level))];
 
   useEffect(() => {
@@ -293,13 +354,8 @@ function CoursesPage() {
         <section className="border-b border-[#edf0f4] py-7 sm:py-9">
           <div className="mt-2.5 flex flex-wrap items-start justify-between gap-4">
             <div><h1 className="customer-page-title text-[#112e49]">Empower Your Future with Industry-Ready Skills.</h1><p className="customer-page-lead mb-0 max-w-2xl text-[#687789]">Explore expert-led courses designed to build real-world skills, enhance your knowledge, and accelerate your career growth.</p></div>
-            <label className="mt-2 flex h-10 w-full max-w-[300px] items-center gap-2.5 rounded-md border border-[#dfe3ea] px-3 shadow-sm focus-within:border-[#6048b7]"><Search size={16} className="text-[#8290a0]" /><span className="sr-only">Search courses</span><input className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-[#9aa4b1]" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search courses" /></label>
+            <label className="mt-2 ml-auto flex h-10 w-full max-w-[300px] items-center gap-2.5 rounded-md border border-[#dfe3ea] px-3 shadow-sm focus-within:border-[#6048b7]"><Search size={16} className="text-[#8290a0]" /><span className="sr-only">Search courses</span><input className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-[#9aa4b1]" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search courses" /></label>
           </div>
-        </section>
-
-        <section className="py-7" aria-labelledby="my-course-title">
-          <div className="mb-6 flex items-end justify-between gap-4"><div><h2 id="my-course-title" className="m-0 font-['DM_Sans',_sans-serif] text-[32px] font-bold leading-tight tracking-[-.035em] text-[#182b49]">Continue Your learning...</h2></div></div>
-          <div className="grid max-w-[520px] gap-4">{enrolledCourses.map((course) => <CourseCard key={course.title} course={course} enrolled />)}</div>
         </section>
 
         <section className="pt-7" aria-labelledby="all-courses-title">
@@ -314,11 +370,11 @@ function CoursesPage() {
                   <h3 id={`${section.title}-title`} className="m-0 font-[Manrope] text-base font-bold text-[#112e49]">{section.title}</h3>
                 </div>
                 {catalogLoading ? (
-                  <div className="grid max-w-[960px] gap-4 sm:grid-cols-2 lg:grid-cols-3" role="status" aria-busy="true" aria-label="Loading courses">
+                  <div className="grid w-full gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6" role="status" aria-busy="true" aria-label="Loading courses">
                     {[0, 1, 2].map((skeleton) => <CourseCardSkeleton key={skeleton} />)}
                   </div>
                 ) : catalogError ? null : section.items.length > 0 ? (
-                  <div className="grid max-w-[960px] gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  <div className="grid w-full gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6">
                     {section.items.map((course) => (
                       <CourseCard
                         key={`${section.title}-${course.cartId}`}
@@ -354,7 +410,7 @@ function CoursesPage() {
             <div className="mb-5 flex items-center gap-3">
               <h2 id="mock-interviews-title" className="m-0 font-[Manrope] text-2xl font-bold leading-tight tracking-[-.025em] text-[#182b49]">Mock interview practice</h2>
             </div>
-            <div className="grid max-w-[960px] gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid w-full gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6">
               {filteredMockInterviews.map((interview) => (
                 <CourseCard
                   key={interview.cartId}
