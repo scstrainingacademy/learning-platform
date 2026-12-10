@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { ArrowUpRight, Bell, BookOpen, Heart, HelpCircle, LogOut, Menu, MoreVertical, Plus, Settings, ShoppingCart, Trash2, User, Wallet, X } from 'lucide-react';
+import { ArrowUpRight, Bell, BookOpen, Heart, HelpCircle, LogOut, Menu, MoreVertical, Plus, Settings, ShoppingCart, Trash2, User, Video, Wallet, X } from 'lucide-react';
 import { getBlob, getJson, patchJson, postJson } from '../../../services/api.js';
 import { clearCartData, getCart, subscribeToCart } from '../../../services/cart.js';
 import { getWishlist } from '../../../services/wishlist.js';
@@ -333,6 +333,7 @@ function Navbar({ onAuth, logoSrc = '/images/logo.png', isHomePageOverride, disa
   const profileItems = [
     { label: "My SCS Profile", icon: User, href: '/profile' },
     { label: 'My Learning', icon: BookOpen, href: '/dashboard' },
+    { label: 'Live Classes', icon: Video, href: '/live-classes' },
     { label: 'My Cart', icon: ShoppingCart, href: '/cart' },
     { label: 'Wishlist', icon: Heart, href: '/wishlist' },
     { label: 'Notification', icon: Bell, href: '/dashboard' },

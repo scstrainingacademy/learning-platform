@@ -1,5 +1,5 @@
 import {
-  completeAdminPasswordReset, createAdminUser, deleteAdminProfilePhoto, deleteAdminSession, getAdminProfile, getAdminProfilePhoto,
+  completeAdminPasswordReset, createAdminUser, deleteAdminProfilePhoto, deleteAdminSession, deleteAdminUser, getAdminProfile, getAdminProfilePhoto,
   getAdminSession, listAdminUsers, loginAdmin, requestAdminEmailChange, requestAdminPasswordReset,
   updateAdminProfile, updateAdminUser, verifyAdminEmailChange,
 } from './service.js';
@@ -146,6 +146,14 @@ export async function addAdmin(request, response, next) {
 export async function editAdmin(request, response, next) {
   try {
     response.json(await updateAdminUser(request.params.id, request.body || {}));
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function removeAdmin(request, response, next) {
+  try {
+    response.json(await deleteAdminUser(request.params.id));
   } catch (error) {
     next(error);
   }

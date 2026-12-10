@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowRight, ArrowUpRight, BadgeCheck, Building2, Check, ChevronDown, CircleCheck, CircleX,
-  Code2, GraduationCap, Heart, MessageCircle, Monitor, PhoneCall, Rocket, Star,
+  Code2, GraduationCap, Heart, MessageCircle, Monitor, PhoneCall, Rocket, ShoppingCart, Star,
   TriangleAlert, UserRound, Video, X,
 } from 'lucide-react';
 import Navbar from '../components/Navbar.jsx';
@@ -752,7 +752,14 @@ function HomePage() {
                     <Heart size={18} fill={wishlistCourseIds.includes(cartCourse.cartId) ? 'currentColor' : 'none'} />
                   </button>
                 </div>
-                <div className="p-6">
+                <div className="relative p-6">
+                  <span className={`absolute right-6 top-2 animate-pulse rounded-full px-3 py-1 text-xs font-bold motion-reduce:animate-none ${
+                    course.courseType === 'offline'
+                      ? 'bg-violet-50 text-violet-700'
+                      : 'bg-emerald-50 text-emerald-700'
+                  }`}>
+                    {course.courseType === 'offline' ? 'Offline' : 'Online'}
+                  </span>
                   <h3 className="m-0 line-clamp-2 font-[Manrope] text-xl font-bold leading-7 text-[#24232d]">
                     <a className="text-inherit no-underline hover:text-[#7A1F2B]" href={`/courses/${course.id}`}>{cartCourse.title}</a>
                   </h3>
@@ -798,14 +805,20 @@ function HomePage() {
                     <div className="flex flex-wrap gap-2">
                       <button
                         type="button"
-                        className="inline-flex min-h-9 items-center justify-center rounded-md border border-[#E97832] bg-white px-3 text-xs font-bold !text-[#7A1F2B] transition-colors hover:bg-[#fff3eb]"
+                        className="inline-flex size-9 items-center justify-center rounded-md border border-[#E97832] bg-white !text-[#7A1F2B] transition-colors hover:bg-[#fff3eb] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7A1F2B] disabled:cursor-not-allowed disabled:opacity-50"
+                        aria-label={cartCourse.purchasable
+                          ? (cartCourseIds.includes(cartCourse.cartId) ? `Go to cart with ${cartCourse.title}` : `Add ${cartCourse.title} to cart`)
+                          : `Enrollment for ${cartCourse.title} opens soon`}
+                        title={cartCourse.purchasable
+                          ? (cartCourseIds.includes(cartCourse.cartId) ? 'Go to cart' : 'Add to cart')
+                          : 'Enrollment opens soon'}
                         disabled={!cartCourse.purchasable}
                         onClick={() => cartCourseIds.includes(cartCourse.cartId) ? navigate('/cart') : addProgramToCart(cartCourse)}
                       >
-                        {cartCourse.purchasable ? (cartCourseIds.includes(cartCourse.cartId) ? 'Go to cart' : 'Add to cart') : 'Enrollment opens soon'}
+                        <ShoppingCart size={17} aria-hidden="true" />
                       </button>
                       <button type="button" disabled={!cartCourse.purchasable} className="inline-flex min-h-9 items-center justify-center rounded-md bg-[#7A1F2B] px-3 text-xs font-bold !text-white transition-colors hover:bg-[#641a25] disabled:cursor-not-allowed disabled:opacity-50" onClick={() => { if (addProgramToCart(cartCourse)) navigate('/checkout'); }}>
-                        {cartCourse.purchasable ? 'Buy now' : 'Not available'}
+                        {cartCourse.purchasable ? 'Enroll now' : 'Not available'}
                       </button>
                     </div>
                   </div>

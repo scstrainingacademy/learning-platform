@@ -4,10 +4,11 @@ import { getAdminToken } from '../auth/adminSession.js';
 import { useAdminSession } from '../auth/useAdminSession.js';
 import AdminDashboardPage from '../pages/AdminDashboardPage.jsx';
 import ScsProfilePage from '../../../frontend/src/features/landing/pages/ScsProfilePage.jsx';
+import TeacherDashboard from '../pages/TeacherDashboard.jsx';
 
 function AdminApp() {
   const {
-    authenticated, authMessage, checkingSession, signIn, signOut,
+    authenticated, authMessage, checkingSession, signIn, signOut, adminRole,
   } = useAdminSession();
   const learnerProfileId = new URLSearchParams(window.location.search).get('learnerProfile');
   const passwordResetToken = new URLSearchParams(window.location.search).get('passwordResetToken');
@@ -20,6 +21,9 @@ function AdminApp() {
   }
   if (!authenticated) {
     return <AdminLoginPage onLogin={signIn} message={authMessage} />;
+  }
+  if (adminRole === 'teacher') {
+    return <TeacherDashboard onLogout={signOut} />;
   }
   if (learnerProfileId) {
     return <AdminDashboardPage

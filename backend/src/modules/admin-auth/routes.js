@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import multer from 'multer';
 import {
-  addAdmin, currentAdmin, currentAdminProfile, currentAdminProfilePhoto, deleteCurrentAdminProfilePhoto, editAdmin, listAdmins, login, logout,
+  addAdmin, currentAdmin, currentAdminProfile, currentAdminProfilePhoto, deleteCurrentAdminProfilePhoto, editAdmin, listAdmins, login, logout, removeAdmin,
   requestEmailChange, requestPasswordReset, requireAdmin, requireAdminRoles, resetPassword,
   updateCurrentAdminProfile, verifyEmailChange,
 } from './controller.js';
@@ -32,5 +32,6 @@ router.post('/account/password-reset', requireAdmin, requestPasswordReset);
 router.get('/users', requireAdminRoles('owner'), listAdmins);
 router.post('/users', requireAdminRoles('owner'), addAdmin);
 router.patch('/users/:id', requireAdminRoles('owner'), editAdmin);
+router.delete('/users/:id', requireAdminRoles('owner'), removeAdmin);
 
 export default router;

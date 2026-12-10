@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { AlertCircle, ArrowRight, CheckCircle2, Clock3, Search, Star } from 'lucide-react';
+import { AlertCircle, ArrowRight, CheckCircle2, Clock3, Search, ShoppingCart, Star } from 'lucide-react';
 import Footer from '../components/Footer.jsx';
 import Navbar from '../components/Navbar.jsx';
 import { addToCart, getCart, subscribeToCart } from '../../../services/cart.js';
@@ -159,12 +159,14 @@ function CourseCard({ course, enrolled = false, isInCart = false, onAddToCart, o
               {course.cartId?.startsWith('catalog-') || course.cartId?.startsWith('mock-interview-') ? <>
               <button
                 type="button"
-                className="inline-flex min-h-9 items-center justify-center rounded-lg border border-[#7A1F2B] px-3 text-xs font-bold text-[#7A1F2B] transition hover:bg-[#7A1F2B] hover:text-white"
+                className="inline-flex size-9 items-center justify-center rounded-lg border border-[#7A1F2B] text-[#7A1F2B] transition hover:bg-[#7A1F2B] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7A1F2B]"
+                aria-label={isInCart ? `Go to cart with ${course.title}` : `Add ${course.title} to cart`}
+                title={isInCart ? 'Go to cart' : 'Add to cart'}
                 onClick={isInCart ? onGoToCart : onAddToCart}
               >
-                {isInCart ? 'Go to cart' : 'Add to cart'}
+                <ShoppingCart size={16} aria-hidden="true" />
               </button>
-              <button type="button" className="inline-flex min-h-9 items-center justify-center rounded-lg bg-[#7A1F2B] px-3 text-xs font-bold text-white transition hover:bg-[#641a25]" onClick={onBuyNow}>Buy now</button>
+              <button type="button" className="inline-flex min-h-9 items-center justify-center rounded-lg bg-[#7A1F2B] px-3 text-xs font-bold text-white transition hover:bg-[#641a25]" onClick={onBuyNow}>Enroll now</button>
               </> : <span className="self-center text-xs font-semibold text-slate-500">Enrollment opens soon</span>}
             </div>
           </div>

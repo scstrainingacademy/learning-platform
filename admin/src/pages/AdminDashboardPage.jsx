@@ -1,13 +1,15 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUpRight, BookOpen, Camera, Check, ChevronDown, ChevronFirst, ChevronLeft, ChevronRight, CircleAlert, ListFilter, LogOut,
   GraduationCap, LayoutDashboard, Menu, Pencil, Plus, RefreshCw, Search, Trash2, X,
-  Activity, BadgePercent, BookOpenCheck, ClipboardList, Download, Inbox, LibraryBig, Megaphone, MessageSquare, Shield, Ticket, Users, UsersRound, Wallet,
+  Activity, BadgePercent, BookOpenCheck, ClipboardList, Download, Eye, EyeOff, Inbox, LibraryBig, Megaphone, MessageSquare, Shield, Ticket, Users, UsersRound, Video, Wallet,
 } from 'lucide-react';
 import ReactCrop, { centerCrop, makeAspectCrop } from 'react-image-crop';
 import 'react-image-crop/dist/ReactCrop.css';
 import { apiRequest, downloadAdminFile, getAdminBlob } from '../services/api.js';
 import { getAdminToken } from '../auth/adminSession.js';
+
+const AdminLiveClassManagement = lazy(() => import('../features/live-classes/AdminLiveClassManagement.jsx'));
 
 /* ------------------------------------------------------------------ */
 /*  Constants                                                          */
@@ -47,6 +49,7 @@ const rolePanels = {
   course_manager: ['learning', 'course-details', 'learners', 'payments', 'content', 'support', 'settings'],
   support: ['learners', 'content', 'support', 'settings'],
   finance: ['analytics', 'payments', 'settings'],
+  teacher: [],
 };
 
 const roleLabels = {
@@ -54,6 +57,7 @@ const roleLabels = {
   course_manager: 'Course manager',
   support: 'Support',
   finance: 'Finance',
+  teacher: 'Teacher',
 };
 
 const ADMIN_VIEW_KEY = 'skillpath-admin-view';
@@ -202,6 +206,7 @@ function getInitialAdminView() {
     'homepage-courses',
     'learners',
     'enrollments',
+    'live-classes',
     ...panels.map(([id]) => `tools:${id}`),
   ]);
   return validViews.has(savedView) ? savedView : 'overview';
@@ -589,6 +594,33 @@ function Avatar({ name }) {
 }
 
 function Field({ label, value, onChange, type = 'text', required = false, className = '', ...props }) {
+  const [showPassword, setShowPassword] = useState(false);
+  if (type === 'password') {
+    return (
+      <label className={labelClass}>
+        <span>{label}{required && <span className="text-rose-500"> *</span>}</span>
+        <div className="relative">
+          <input
+            className={`${inputClass} !pr-11 ${className}`}
+            value={value}
+            onChange={(event) => onChange(event.target.value)}
+            type={showPassword ? 'text' : 'password'}
+            required={required}
+            {...props}
+          />
+          <button
+            aria-label={showPassword ? 'Hide password' : 'Show password'}
+            aria-pressed={showPassword}
+            className="absolute right-2 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-md text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"
+            onClick={() => setShowPassword((visible) => !visible)}
+            type="button"
+          >
+            {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+          </button>
+        </div>
+      </label>
+    );
+  }
   return (
     <label className={labelClass}>
       <span>{label}{required && <span className="text-rose-500"> *</span>}</span>
@@ -1403,6 +1435,7 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
   }, [courseDrawerOpen, editingId]);
 
   const showCatalog = ['owner', 'course_manager'].includes(adminRole);
+  const showLiveClasses = showCatalog;
   const showLearners = ['owner', 'course_manager', 'support'].includes(adminRole);
   const showEnrollments = ['owner', 'course_manager', 'support', 'finance'].includes(adminRole);
   const showActivity = ['owner', 'finance'].includes(adminRole);
@@ -1413,15 +1446,16 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
     const allowedViews = [
       'overview',
       ...(showCatalog ? ['courses', 'homepage-courses'] : []),
+      ...(showLiveClasses ? ['live-classes'] : []),
       ...(showLearners ? ['learners'] : []),
       ...(showEnrollments ? ['enrollments'] : []),
       ...toolPanels.map(([id]) => `tools:${id}`),
     ];
     if (!pageContent && !allowedViews.includes(view)) setView('overview');
-  }, [adminRole, pageContent, showCatalog, showLearners, showEnrollments, toolPanels, view]);
+  }, [adminRole, pageContent, showCatalog, showLiveClasses, showLearners, showEnrollments, toolPanels, view]);
   const viewTitle = pageContent ? 'Learner profile' : activeToolPanel
     ? activeToolPanel[1]
-    : { overview: 'Dashboard', courses: 'Courses', 'homepage-courses': 'Homepage courses', learners: 'Learners', enrollments: 'Enrollments' }[view];
+    : { overview: 'Dashboard', courses: 'Courses', 'homepage-courses': 'Homepage courses', learners: 'Learners', enrollments: 'Enrollments', 'live-classes': 'Live classes' }[view];
   const formatCount = (value) => Number(value || 0).toLocaleString('en-IN');
   const recentActivityPageSize = 4;
   const recentActivityPageCount = Math.ceil(overview.recentActivity.length / recentActivityPageSize);
@@ -1439,6 +1473,7 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
 
   const quickActions = [
     showCatalog && { icon: Plus, title: 'Add a new course', text: 'Create a course for your catalog', onClick: openNewCourse },
+    showLiveClasses && { icon: Video, title: 'Manage live classes', text: 'Schedule instructor-led sessions', onClick: () => goTo('live-classes') },
     showLearners && { icon: Users, title: 'Manage learners', text: 'Search accounts and control access', onClick: () => goTo('learners') },
     showEnrollments && { icon: ClipboardList, title: 'Review enrollments', text: 'Track and update learner progress', onClick: () => goTo('enrollments') },
     toolPanels.length > 0 && { icon: Activity, title: toolPanels[0][1], text: 'Open your platform tools', onClick: () => goTo(`tools:${toolPanels[0][0]}`) },
@@ -1487,6 +1522,7 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
           <NavGroup collapsed={sidebarCollapsed} label="Workspace">
             <NavItem active={view === 'overview'} collapsed={sidebarCollapsed} icon={LayoutDashboard} label="Dashboard" onClick={() => goTo('overview')} />
             {showCatalog && <NavItem active={view === 'courses' || view === 'homepage-courses'} collapsed={sidebarCollapsed} count={courses.length} icon={BookOpen} label="Courses" onClick={() => goTo('courses')} />}
+            {showLiveClasses && <NavItem active={view === 'live-classes'} collapsed={sidebarCollapsed} icon={Video} label="Live classes" onClick={() => goTo('live-classes')} />}
             {showLearners && <NavItem active={view === 'learners'} collapsed={sidebarCollapsed} count={overview.learners} icon={Users} label="Learners" onClick={() => goTo('learners')} />}
             {showEnrollments && <NavItem active={view === 'enrollments'} collapsed={sidebarCollapsed} count={overview.enrollments} icon={ClipboardList} label="Enrollments" onClick={() => goTo('enrollments')} />}
           </NavGroup>
@@ -1664,6 +1700,12 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
                 </section>
               </div>
             </>
+          )}
+
+          {view === 'live-classes' && showLiveClasses && (
+            <Suspense fallback={<div aria-live="polite" className="grid min-h-64 place-items-center text-sm text-slate-500">Loading live class management…</div>}>
+              <AdminLiveClassManagement />
+            </Suspense>
           )}
 
           {/* ------------------------------- Courses ------------------------------- */}
@@ -3431,7 +3473,7 @@ function AdminOperationsPage({ courses, learners, onRefresh, panel, onPanelChang
   const [settings, setSettings] = useState({ supportEmail: '', integrations: {} });
   const [settingsCategory, setSettingsCategory] = useState('');
   const [admins, setAdmins] = useState([]);
-  const [adminForm, setAdminForm] = useState({ email: '', password: '', role: 'course_manager' });
+  const [adminForm, setAdminForm] = useState({ email: '', password: '', name: '', role: 'course_manager' });
   const [accountEmail, setAccountEmail] = useState('');
   const [newAccountEmail, setNewAccountEmail] = useState('');
   const [emailOtpDigits, setEmailOtpDigits] = useState(() => Array(6).fill(''));
@@ -3847,10 +3889,39 @@ function AdminOperationsPage({ courses, learners, onRefresh, panel, onPanelChang
 
   async function createAdmin(event) {
     event.preventDefault();
+    const accountLabel = roleLabels[adminForm.role] || 'Admin';
     await perform(async () => {
       await apiRequest('/api/admin-auth/users', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(adminForm) });
-      setAdminForm({ email: '', password: '', role: 'course_manager' });
-    }, 'Admin account created.', loadAdmins);
+      setAdminForm({ email: '', password: '', name: '', role: 'course_manager' });
+    }, `${accountLabel} account created.`, loadAdmins);
+  }
+
+  async function deleteAdmin(admin) {
+    if (!window.confirm(`Delete ${admin.email}? This will permanently remove the account and revoke its sessions.`)) return;
+    await perform(
+      () => apiRequest(`/api/admin-auth/users/${admin.id}`, { method: 'DELETE' }),
+      'Admin account deleted.',
+      loadAdmins,
+    );
+  }
+
+  async function changeAdminRole(admin, role) {
+    let name;
+    if (role === 'teacher') {
+      name = window.prompt(`Enter the teacher name for ${admin.email}:`, admin.name || '');
+      if (name === null) return;
+      name = name.trim();
+      if (!name) {
+        setError('Teacher name is required.');
+        return;
+      }
+    }
+    await action(
+      `/api/admin-auth/users/${admin.id}`,
+      role === 'teacher' ? { role, name } : { role },
+      'Admin role updated.',
+      loadAdmins,
+    );
   }
 
   async function action(url, body, message, reload) {
@@ -4583,17 +4654,19 @@ function AdminOperationsPage({ courses, learners, onRefresh, panel, onPanelChang
                 <OperationsForm onSubmit={createAdmin}>
                   <Field label="Admin email" onChange={(email) => setAdminForm({ ...adminForm, email })} required type="email" value={adminForm.email} />
                   <Field label="Initial password (12+ characters)" minLength="12" onChange={(password) => setAdminForm({ ...adminForm, password })} required type="password" value={adminForm.password} />
-                  <label className={labelClass}>Role<select className={inputClass} onChange={(event) => setAdminForm({ ...adminForm, role: event.target.value })} value={adminForm.role}><option value="course_manager">Course manager</option><option value="support">Support</option><option value="finance">Finance</option></select></label>
-                  <div className="self-end"><button className={buttonClass}><Plus size={15} />Add admin</button></div>
+                  {adminForm.role === 'teacher' && (
+                    <Field label="Teacher name" maxLength="120" onChange={(name) => setAdminForm({ ...adminForm, name })} placeholder="Enter teacher's full name" required value={adminForm.name} />
+                  )}
+                  <label className={labelClass}>Role<select className={inputClass} onChange={(event) => setAdminForm({ ...adminForm, role: event.target.value, name: event.target.value === 'teacher' ? adminForm.name : '' })} value={adminForm.role}><option value="course_manager">Course manager</option><option value="support">Support</option><option value="finance">Finance</option><option value="teacher">Teacher</option></select></label>
+                  <div className="self-end"><button className={buttonClass}><Plus size={15} />Add {roleLabels[adminForm.role] || 'admin'}</button></div>
                 </OperationsForm>
-                <DataTable headers={['Email', 'Role', 'Status', 'Source', 'Actions']}>
+                <DataTable headers={['Email', 'Role', 'Status', 'Actions']}>
                   {admins.map((admin) => (
                     <tr key={admin.id || admin.email}>
                       <Cell>{admin.email}</Cell>
                       <Cell>{roleLabels[admin.role] || admin.role}</Cell>
                       <Cell><Badge tone={statusTone(admin.status || 'active')}>{admin.status || 'active'}</Badge></Cell>
-                      <Cell>{admin.source}</Cell>
-                      <Cell>{admin.source === 'managed' && <div className="flex items-center gap-3"><select aria-label={`Role for ${admin.email}`} className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs" onChange={(event) => action(`/api/admin-auth/users/${admin.id}`, { role: event.target.value }, 'Admin role updated.', loadAdmins)} value={admin.role}><option value="course_manager">Course manager</option><option value="support">Support</option><option value="finance">Finance</option></select><button className={admin.status === 'disabled' ? linkClass : dangerLinkClass} onClick={() => action(`/api/admin-auth/users/${admin.id}`, { status: admin.status === 'disabled' ? 'active' : 'disabled' }, 'Admin access updated.', loadAdmins)} type="button">{admin.status === 'disabled' ? 'Enable' : 'Disable'}</button></div>}</Cell>
+                      <Cell>{admin.source === 'managed' && <div className="flex items-center gap-2"><select aria-label={`Role for ${admin.email}`} className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs" onChange={(event) => changeAdminRole(admin, event.target.value)} value={admin.role}><option value="course_manager">Course manager</option><option value="support">Support</option><option value="finance">Finance</option><option value="teacher">Teacher</option></select><button className={admin.status === 'disabled' ? linkClass : dangerLinkClass} onClick={() => action(`/api/admin-auth/users/${admin.id}`, { status: admin.status === 'disabled' ? 'active' : 'disabled' }, 'Admin access updated.', loadAdmins)} type="button">{admin.status === 'disabled' ? 'Enable' : 'Disable'}</button><button aria-label={`Delete ${admin.email}`} className="inline-flex size-8 items-center justify-center rounded-lg border border-rose-200 bg-white text-rose-700 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50" disabled={busy} onClick={() => deleteAdmin(admin)} title={`Delete ${admin.email}`} type="button"><Trash2 size={15} /></button></div>}</Cell>
                     </tr>
                   ))}
                 </DataTable>

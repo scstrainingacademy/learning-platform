@@ -6,6 +6,7 @@ export function useAdminSession() {
   const [authenticated, setAuthenticated] = useState(false);
   const [checkingSession, setCheckingSession] = useState(true);
   const [authMessage, setAuthMessage] = useState('');
+  const [adminRole, setAdminRole] = useState('');
 
   useEffect(() => {
     const handleExpiredSession = () => {
@@ -21,7 +22,10 @@ export function useAdminSession() {
     }
 
     apiRequest('/api/admin-auth/me')
-      .then(() => setAuthenticated(true))
+      .then(({ admin }) => {
+        setAdminRole(admin.role);
+        setAuthenticated(true);
+      })
       .catch((error) => {
         if (error.status === 401) {
           clearAdminToken();
@@ -37,7 +41,12 @@ export function useAdminSession() {
   const signIn = useCallback((token) => {
     setAdminToken(token);
     setAuthMessage('');
-    setAuthenticated(true);
+    apiRequest('/api/admin-auth/me')
+      .then(({ admin }) => {
+        setAdminRole(admin.role);
+        setAuthenticated(true);
+      })
+      .catch((error) => setAuthMessage(error.message));
   }, []);
 
   const signOut = useCallback(async () => {
@@ -49,6 +58,7 @@ export function useAdminSession() {
     } finally {
       clearAdminToken();
       setAuthenticated(false);
+      setAdminRole('');
     }
   }, []);
 
@@ -58,5 +68,6 @@ export function useAdminSession() {
     checkingSession,
     signIn,
     signOut,
+    adminRole,
   };
 }

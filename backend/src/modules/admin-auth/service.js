@@ -12,7 +12,7 @@ const MAX_EMAIL_OTP_ATTEMPTS = 5;
 let sessionCollectionPromise;
 let securityIndexesPromise;
 
-const roles = new Set(['owner', 'course_manager', 'support', 'finance']);
+const roles = new Set(['owner', 'course_manager', 'support', 'finance', 'teacher']);
 
 function hash(value) {
   return crypto.createHash('sha256').update(String(value)).digest('hex');
@@ -184,20 +184,24 @@ export async function listAdminUsers() {
     source: 'environment',
   }));
   const stored = await database.collection('admin_users')
-    .find({}, { projection: { email: 1, role: 1, status: 1, createdAt: 1 } })
+    .find({}, { projection: { email: 1, name: 1, role: 1, status: 1, createdAt: 1 } })
     .sort({ createdAt: 1 })
     .toArray();
   return [...configured, ...stored.map(({ _id, ...user }) => ({ id: String(_id), source: 'managed', ...user }))];
 }
 
-export async function createAdminUser({ email: rawEmail, password, role }) {
+export async function createAdminUser({ email: rawEmail, password, role, name: rawName }) {
   const email = String(rawEmail || '').trim().toLowerCase();
   const normalizedPassword = String(password || '');
+  const name = String(rawName || '').trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw makeError('Enter a valid admin email address.', 400);
   if (normalizedPassword.length < 12 || normalizedPassword.length > 128) {
     throw makeError('Admin passwords must be between 12 and 128 characters.', 400);
   }
   if (!roles.has(role) || role === 'owner') throw makeError('Select a supported non-owner admin role.', 400);
+  if (role === 'teacher' && (!name || name.length > 120)) {
+    throw makeError('Teacher name is required and must be at most 120 characters.', 400);
+  }
 
   const database = await connectDatabase();
   const existing = await database.collection('admin_users').findOne({ email });
@@ -215,6 +219,7 @@ export async function createAdminUser({ email: rawEmail, password, role }) {
   const passwordHash = await derivePassword(normalizedPassword, salt);
   const result = await database.collection('admin_users').insertOne({
     email,
+    ...(name ? { name } : {}),
     role,
     status: 'active',
     passwordSalt: salt.toString('base64'),
@@ -225,15 +230,27 @@ export async function createAdminUser({ email: rawEmail, password, role }) {
   return { id: String(result.insertedId), email, role, status: 'active' };
 }
 
-export async function updateAdminUser(id, { role, status }) {
+export async function updateAdminUser(id, { role, status, name: rawName }) {
   const { ObjectId } = await import('mongodb');
   if (!ObjectId.isValid(id)) throw makeError('A valid admin ID is required.', 400);
   if (role !== undefined && (!roles.has(role) || role === 'owner')) throw makeError('Select a supported non-owner admin role.', 400);
   if (status !== undefined && !['active', 'disabled'].includes(status)) throw makeError('status must be active or disabled.', 400);
   const changes = { updatedAt: new Date() };
-  if (role !== undefined) changes.role = role;
+  if (role !== undefined) {
+    changes.role = role;
+  }
+  if (rawName !== undefined) {
+    const name = String(rawName || '').trim();
+    if (name.length > 120) throw makeError('Teacher name must be at most 120 characters.', 400);
+    if (role === 'teacher' && !name) throw makeError('Teacher name is required.', 400);
+    changes.name = name;
+  }
   if (status !== undefined) changes.status = status;
   const database = await connectDatabase();
+  if (role === 'teacher' && rawName === undefined) {
+    const existing = await database.collection('admin_users').findOne({ _id: new ObjectId(id) }, { projection: { name: 1 } });
+    if (!String(existing?.name || '').trim()) throw makeError('Teacher name is required.', 400);
+  }
   const result = await database.collection('admin_users').findOneAndUpdate(
     { _id: new ObjectId(id) },
     { $set: changes },
@@ -241,6 +258,23 @@ export async function updateAdminUser(id, { role, status }) {
   );
   if (!result) throw makeError('Admin user not found.', 404);
   return { id: String(result._id), email: result.email, role: result.role, status: result.status };
+}
+
+export async function deleteAdminUser(id) {
+  const { ObjectId } = await import('mongodb');
+  if (!ObjectId.isValid(id)) throw makeError('A valid admin ID is required.', 400);
+  const database = await connectDatabase();
+  const objectId = new ObjectId(id);
+  const admin = await database.collection('admin_users').findOne({ _id: objectId });
+  if (!admin) throw makeError('Admin user not found.', 404);
+  if (admin.role === 'owner') throw makeError('Owner accounts cannot be deleted.', 403);
+
+  await database.collection('admin_users').deleteOne({ _id: objectId });
+  await (await getSessions()).deleteMany({
+    $or: [{ userId: objectId }, { email: admin.email }],
+  });
+  await database.collection('admin_profiles').deleteMany({ identityKey: `managed:${id}` });
+  return { id, email: admin.email };
 }
 
 function getAdminIdentity(admin) {

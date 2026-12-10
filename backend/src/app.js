@@ -11,6 +11,7 @@ import adminWorkspaceRoutes from './modules/admin-workspace/routes.js';
 import { adminRouter as adminPlatformRoutes, publicRouter as platformContentRoutes, supportRouter } from './modules/admin-platform/routes.js';
 import { handleRazorpayWebhook } from './modules/payments/controller.js';
 import notificationRoutes from './modules/notifications/routes.js';
+import liveClassRoutes from './modules/live-classes/routes.js';
 
 const app = express();
 app.set('trust proxy', 1);
@@ -72,6 +73,7 @@ app.use('/api/platform', platformContentRoutes);
 app.use('/api/support', supportRouter);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/notifications', notificationRoutes);
+app.use('/api/live-classes', liveClassRoutes);
 
 app.use((error, _request, response, _next) => {
   if (error.name === 'MulterError') {

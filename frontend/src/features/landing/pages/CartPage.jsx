@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, BookOpen, Clock3, Crown, ShoppingCart, Star } from 'lucide-react';
+import { ArrowRight, BookOpen, Clock3, Crown, ShoppingCart, Star, Trash2 } from 'lucide-react';
 import Footer from '../components/Footer.jsx';
 import Navbar from '../components/Navbar.jsx';
 import {
@@ -124,7 +124,9 @@ function CartPage() {
                     </div>
                     <div className="flex items-center justify-between gap-4 sm:col-span-2 lg:col-span-1 lg:flex-col lg:items-end lg:justify-start">
                       <div className="flex gap-4 text-xs font-semibold text-[#7A1F2B]">
-                        <button type="button" className="transition-colors hover:text-[#A52A32] hover:underline" onClick={() => removeItem(course.id)} aria-label={`Remove ${course.title} from cart`}>Remove</button>
+                        <button type="button" className="inline-flex size-9 items-center justify-center rounded-md text-[#7A1F2B] transition-colors hover:bg-red-50 hover:text-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700" onClick={() => removeItem(course.id)} aria-label={`Remove ${course.title} from cart`} title="Remove from cart">
+                          <Trash2 size={17} aria-hidden="true" />
+                        </button>
                       </div>
                       <strong className="inline-flex items-center gap-1 whitespace-nowrap text-base font-bold text-[#7A1F2B]">
                         ₹{course.price.toLocaleString('en-IN')}.00
@@ -145,7 +147,9 @@ function CartPage() {
                         <strong className="mt-1 block text-sm text-[#7A1F2B]">₹{course.price.toLocaleString('en-IN')}.00</strong>
                       </div>
                       <button type="button" className="text-sm font-semibold text-[#7A1F2B] hover:underline" onClick={() => restoreItem(course.id)}>Move to cart</button>
-                      <button type="button" className="text-sm text-[#777582] hover:text-red-700" onClick={() => deleteSavedItem(course.id)} aria-label={`Remove saved ${course.title}`}>Remove</button>
+                      <button type="button" className="inline-flex size-9 items-center justify-center rounded-md text-[#777582] transition-colors hover:bg-red-50 hover:text-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700" onClick={() => deleteSavedItem(course.id)} aria-label={`Remove saved ${course.title}`} title="Remove saved course">
+                        <Trash2 size={17} aria-hidden="true" />
+                      </button>
                     </article>
                   ))}
                 </section>
@@ -184,7 +188,9 @@ function CartPage() {
                       <strong className="mt-1 block text-sm text-[#7A1F2B]">₹{course.price.toLocaleString('en-IN')}.00</strong>
                     </div>
                     <button type="button" className="text-sm font-semibold text-[#7A1F2B] hover:underline" onClick={() => restoreItem(course.id)}>Move to cart</button>
-                    <button type="button" className="text-sm text-[#777582] hover:text-red-700" onClick={() => deleteSavedItem(course.id)} aria-label={`Remove saved ${course.title}`}>Remove</button>
+                    <button type="button" className="inline-flex size-9 items-center justify-center rounded-md text-[#777582] transition-colors hover:bg-red-50 hover:text-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700" onClick={() => deleteSavedItem(course.id)} aria-label={`Remove saved ${course.title}`} title="Remove saved course">
+                      <Trash2 size={17} aria-hidden="true" />
+                    </button>
                   </article>
                 ))}
               </section>

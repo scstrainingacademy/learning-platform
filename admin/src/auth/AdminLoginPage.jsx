@@ -85,7 +85,7 @@ function AdminLoginPage({ message, onLogin }) {
         <div className="flex items-center justify-center px-7 py-10 sm:px-12 md:px-14 lg:px-[76px]">
           <div className="w-full max-w-[380px]">
             <header className="mb-8">
-              <p className="mb-3 text-[11px] font-bold uppercase tracking-[1.7px] text-[#748092]">Administrator access</p>
+              <p className="mb-3 text-[11px] font-bold uppercase tracking-[1.7px] text-[#748092]">Administrator &amp; teacher access</p>
               <h1 className="font-[Manrope,sans-serif] text-[30px] font-semibold tracking-[-1px] text-[#202b3b] sm:text-[34px]" id="admin-login-title">{resetToken ? 'Choose a new password' : 'Welcome back'}</h1>
               <p className="mt-2 text-sm leading-6 text-[#77808e]">{resetToken ? 'Set a new password to secure your admin account.' : 'Sign in to continue to your admin dashboard.'}</p>
             </header>
