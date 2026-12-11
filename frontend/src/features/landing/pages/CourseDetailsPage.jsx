@@ -263,7 +263,10 @@ function Instructor({ course }) {
 
 function Reviews({ reviews, error, rating, hasRating }) {
   const [showAll, setShowAll] = useState(false);
-  const valid = reviews.filter(review => Number.isInteger(Number(review.rating)) && Number(review.rating) >= 1 && Number(review.rating) <= 5);
+  const valid = reviews.filter(review => {
+    const value = Number(review.rating);
+    return Number.isFinite(value) && value >= 0.5 && value <= 5 && Math.abs(value * 2 - Math.round(value * 2)) < 1e-9;
+  });
   const average = valid.length ? valid.reduce((sum, review) => sum + Number(review.rating), 0) / valid.length : null;
   return <section><SectionHeading title="Learner reviews" />{error ? <Notice error>Reviews could not be loaded: {error}</Notice> : <>{valid.length > 0 && <div className="mb-5 grid gap-5 rounded-none border border-[#e8e2e5] p-5 sm:grid-cols-[130px_1fr]"><div className="flex flex-col items-start justify-center"><strong className="text-4xl font-extrabold text-[#29242e]">{average.toFixed(1)}</strong><span className="mt-1 flex items-center gap-1 text-amber-600" aria-label={`${average.toFixed(1)} out of 5 stars`}>{Array.from({length:5}, (_, i) => <Star key={i} size={15} fill={i < Math.round(average) ? 'currentColor' : 'none'} />)}</span><span className="mt-2 text-xs text-[#77717c]">{valid.length} loaded ratings</span></div><div className="space-y-2">{[5,4,3,2,1].map(star => { const percentage = Math.round(valid.filter(r => Number(r.rating) === star).length / valid.length * 100); return <div key={star} className="flex items-center gap-2 text-xs text-[#66616c]"><span className="w-8 shrink-0">{star} ★</span><div className="h-2 flex-1 overflow-hidden rounded-full bg-[#f1e9ec]" aria-hidden="true"><div className="h-full rounded-full bg-[#7A1F2B]" style={{ width: `${percentage}%` }} /></div><span className="w-10 text-right">{percentage}%</span></div>; })}</div></div>}{!valid.length && hasRating && <p className="text-sm text-[#66616c]">Catalog rating: {rating.toFixed(1)} / 5</p>}{reviews.length ? <div className="divide-y divide-[#eee8eb]">{(showAll ? reviews : reviews.slice(0,5)).map((review, i) => <article key={review.id ?? i} className="py-4"><div className="flex flex-wrap items-center gap-2 text-sm"><span className="grid size-9 shrink-0 place-items-center rounded-full bg-[#f6edef] font-bold text-[#7A1F2B]">{(text(review.userName) || 'L').charAt(0).toUpperCase()}</span><strong>{text(review.userName) || 'Learner'}</strong>{Number(review.rating) >= 1 && Number(review.rating) <= 5 && <span className="ml-auto inline-flex items-center gap-1 text-amber-700"><Star size={14} fill="currentColor" />{review.rating}/5</span>}</div><p className={`mb-0 mt-2 whitespace-pre-wrap ${MUTED}`}>{text(review.body)}</p></article>)}{reviews.length > 5 && <button type="button" className={`mt-4 ${SECONDARY}`} onClick={() => setShowAll(!showAll)}>{showAll ? 'Show fewer reviews' : 'Show all loaded reviews'}</button>}</div> : <Notice>There are no approved reviews for this course yet.</Notice>}</>}</section>;
 }
@@ -358,12 +361,10 @@ function CourseDetailsPage() {
   const certificate = course?.certificate && typeof course.certificate === 'object' ? course.certificate : null;
   const certificateImage = safeUrl(certificate?.imageUrl);
   const certificateIncluded = course?.certificateIncluded === true || certificate?.included === true;
-  const learningPath = `/learn/catalog-${courseId}`;
-  const openLearning = () => navigate(learningPath);
-
   const switchTab = (tab, scroll = false) => {
     if (scroll) sectionRefs.current[tab]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
+  const openLearning = () => switchTab('Curriculum', true);
   const clearActions = () => { setActionError(''); setActionMessage(''); };
   const addCourseToCart = () => {
     if (enrolled || !cartItem) return;

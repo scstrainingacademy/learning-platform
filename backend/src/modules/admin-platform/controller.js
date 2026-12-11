@@ -277,7 +277,7 @@ export async function createLesson(request, response, next) {
       type: 'course',
       title: 'New lesson available',
       body: `A new lesson "${lesson.title}" was added to "${course.title}".`,
-      link: `/learn/catalog-${course.id}`,
+      link: `/courses/${course.id}`,
       eventKey: `course-lesson:${course.id}:${lesson.id}`,
     });
     response.status(201).json(lesson);
@@ -316,7 +316,7 @@ export async function updateLesson(request, response, next) {
       type: 'course',
       title: 'Course content updated',
       body: `The lesson "${lesson.title}" in "${course.title}" was updated.`,
-      link: `/learn/catalog-${course.id}`,
+      link: `/courses/${course.id}`,
       eventKey: `course-lesson-update:${course.id}:${lesson.id}:${lesson.updatedAt.getTime()}`,
     });
     response.json(lesson);
@@ -956,8 +956,8 @@ export async function createReview(request, response, next) {
     const courseId = Number(request.body?.courseId);
     const rating = Number(request.body?.rating);
     const body = String(request.body?.body || '').trim();
-    if (!Number.isSafeInteger(courseId) || courseId < 1 || !Number.isInteger(rating) || rating < 1 || rating > 5 || !body || body.length > 5000) {
-      return sendError(response, 400, 'Provide a course, a rating from 1 to 5, and a review under 5000 characters.');
+    if (!Number.isSafeInteger(courseId) || courseId < 1 || !Number.isFinite(rating) || rating < 0.5 || rating > 5 || Math.abs(rating * 2 - Math.round(rating * 2)) > 1e-9 || body.length > 5000) {
+      return sendError(response, 400, 'Provide a course and a rating from 0.5 to 5 in half-star steps.');
     }
     const database = await initializeCatalog();
     const enrollment = await database.collection('enrollments').findOne({ courseId, userId: request.user._id });
@@ -968,7 +968,7 @@ export async function createReview(request, response, next) {
       userName: request.user.name,
       rating,
       body,
-      status: 'pending',
+      status: 'approved',
       createdAt: new Date(),
     };
     const result = await database.collection('course_reviews').updateOne(
@@ -982,30 +982,29 @@ export async function createReview(request, response, next) {
   }
 }
 
-export async function listReviews(_request, response, next) {
+export async function deleteReview(request, response, next) {
   try {
+    const courseId = Number(request.params.courseId);
+    if (!Number.isSafeInteger(courseId) || courseId < 1) {
+      return sendError(response, 400, 'A valid course ID is required.');
+    }
     const database = await initializeCatalog();
-    const reviews = await database.collection('course_reviews').find().sort({ createdAt: -1 }).limit(250).toArray();
-    response.json({ reviews: reviews.map(({ _id, ...review }) => ({ id: String(_id), ...review })) });
+    const result = await database.collection('course_reviews').deleteOne({
+      courseId,
+      userId: request.user._id,
+    });
+    if (!result.deletedCount) return sendError(response, 404, 'Review not found.');
+    response.status(204).end();
   } catch (error) {
     next(error);
   }
 }
 
-export async function moderateReview(request, response, next) {
+export async function listReviews(_request, response, next) {
   try {
-    const _id = safeId(request.params.id, 'Review ID');
-    const status = request.body?.status;
-    if (!['approved', 'rejected'].includes(status)) return sendError(response, 400, 'status must be approved or rejected.');
     const database = await initializeCatalog();
-    const result = await database.collection('course_reviews').findOneAndUpdate(
-      { _id },
-      { $set: { status, moderatedBy: request.admin.email, moderatedAt: new Date() } },
-      { returnDocument: 'after' },
-    );
-    if (!result) return sendError(response, 404, 'Review not found.');
-    await recordAdminAction(request, `review.${status}`, 'course_review', _id);
-    response.json({ id: String(_id), status });
+    const reviews = await database.collection('course_reviews').find().sort({ createdAt: -1 }).limit(250).toArray();
+    response.json({ reviews: reviews.map(({ _id, ...review }) => ({ id: String(_id), ...review })) });
   } catch (error) {
     next(error);
   }
@@ -1161,7 +1160,20 @@ export async function listReviewsPublic(request, response, next) {
     const courseId = Number(request.params.courseId);
     if (!Number.isSafeInteger(courseId) || courseId < 1) return sendError(response, 400, 'A valid course ID is required.');
     const database = await initializeCatalog();
-    const reviews = await database.collection('course_reviews').find({ courseId, status: 'approved' }, { projection: { userId: 0 } }).sort({ createdAt: -1 }).limit(50).toArray();
+    let ownUserId = null;
+    const token = request.get('authorization')?.replace(/^Bearer\s+/i, '');
+    if (token) {
+      try {
+        const user = await getAuthenticatedUser(token);
+        ownUserId = user._id;
+      } catch (_error) {
+        ownUserId = null;
+      }
+    }
+    const visibility = ownUserId
+      ? { $or: [{ courseId, status: 'approved' }, { courseId, userId: ownUserId }] }
+      : { courseId, status: 'approved' };
+    const reviews = await database.collection('course_reviews').find(visibility, { projection: { userId: 0 } }).sort({ createdAt: -1 }).limit(50).toArray();
     response.json({ reviews: reviews.map(({ _id, ...review }) => ({ id: String(_id), ...review })) });
   } catch (error) {
     next(error);

@@ -330,7 +330,7 @@ function HomePage() {
       title: promotion.title,
       body: promotion.bannerText || promotion.courseTitle,
       image: promotion.image,
-      link: `/learn/catalog-${promotion.courseId}`,
+      link: `/courses/${promotion.courseId}`,
     })),
   ], [publicContent.banners, publicContent.promotions]);
   const bannerSignature = hangingBannerItems.map((item) => item.id).join('|');

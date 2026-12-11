@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  BookOpen, CalendarDays, CheckCircle2, Clock3, LoaderCircle,
+  BookOpen, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Clock3, LoaderCircle,
   Radio, UserRound, Video, X,
 } from 'lucide-react';
 import Navbar from '../../landing/components/Navbar.jsx';
@@ -29,6 +29,89 @@ function formatDate(value) {
   });
 }
 
+function getCurrentClassStatus(item, now) {
+  if (item.status === 'cancelled') return 'cancelled';
+  const start = new Date(item.scheduledAt).getTime();
+  const end = start + Number(item.durationMinutes) * 60_000;
+  const current = now.getTime();
+  if (current < start) return 'upcoming';
+  if (current < end) return 'live';
+  return 'completed';
+}
+
+function SummaryCard({ icon: Icon, title, count, active, onClick, accent = false }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={`flex min-h-[58px] items-center gap-3 rounded-lg border px-4 text-left transition ${
+        active ? 'border-[#7A1F2B]/25 bg-[#fff8f9] shadow-sm' : 'border-[#eeeaf0] bg-white hover:border-[#ddd5dc]'
+      }`}
+    >
+      <span className={`grid size-9 shrink-0 place-items-center rounded-full ${accent ? 'bg-[#fff0df] text-[#b96a16]' : 'bg-[#f3eef8] text-[#6048b7]'}`}>
+        <Icon size={17} />
+      </span>
+      <span className="min-w-0">
+        <strong className="block text-sm text-[#24212a]">{title}</strong>
+        <span className="mt-0.5 block text-xs font-semibold text-[#77717c]">{count} {count === 1 ? 'class' : 'classes'}</span>
+      </span>
+    </button>
+  );
+}
+
+function Calendar({ classes, month, setMonth }) {
+  const monthStart = new Date(month.getFullYear(), month.getMonth(), 1);
+  const gridStart = new Date(monthStart);
+  gridStart.setDate(1 - monthStart.getDay());
+  const days = Array.from({ length: 42 }, (_, index) => {
+    const date = new Date(gridStart);
+    date.setDate(gridStart.getDate() + index);
+    return date;
+  });
+  const today = new Date();
+  const datesWithClasses = new Set(classes.map((item) => {
+    const date = new Date(item.scheduledAt);
+    return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+  }));
+
+  return (
+    <section className="rounded-lg border border-[#eeeaf0] bg-white p-3">
+      <div className="mb-3 flex items-center justify-between">
+        <h3 className="m-0 text-sm font-bold text-[#24212a]">
+          {month.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}
+        </h3>
+        <div className="flex items-center gap-1">
+          <button type="button" aria-label="Previous month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))} className="grid size-7 place-items-center rounded-md text-[#7A1F2B] hover:bg-[#f7eff1]">
+            <ChevronLeft size={16} />
+          </button>
+          <button type="button" aria-label="Next month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))} className="grid size-7 place-items-center rounded-md text-[#7A1F2B] hover:bg-[#f7eff1]">
+            <ChevronRight size={16} />
+          </button>
+        </div>
+      </div>
+      <div className="grid grid-cols-7 text-center text-[9px] font-bold uppercase text-[#aaa1a7]">
+        {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => <span key={day} className="py-1">{day}</span>)}
+      </div>
+      <div className="mt-1 grid grid-cols-7 gap-y-1 text-center">
+        {days.map((date) => {
+          const inMonth = date.getMonth() === month.getMonth();
+          const isToday = sameDay(date, today);
+          const hasClass = datesWithClasses.has(`${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`);
+          return (
+            <span key={date.toISOString()} className="relative grid h-7 place-items-center text-[11px]">
+              <span className={`grid size-6 place-items-center rounded-full ${isToday ? 'bg-[#7A1F2B] font-bold text-white' : inMonth ? 'text-[#49434b]' : 'text-[#c9c3c7]'}`}>
+                {date.getDate()}
+              </span>
+              {hasClass && <span className="absolute bottom-0 size-1 rounded-full bg-[#6048b7]" />}
+            </span>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 function ClassCard({ item, onDetails }) {
   const start = new Date(item.scheduledAt);
   const live = item.currentStatus === 'live';
@@ -36,35 +119,48 @@ function ClassCard({ item, onDetails }) {
   const cancelled = item.currentStatus === 'cancelled';
 
   return (
-    <article className={`group overflow-hidden rounded-xl border bg-white transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_20px_rgba(27,39,58,0.08)] ${live ? 'border-[#7A1F2B] ring-2 ring-[#7A1F2B]/10' : 'border-[#e1e4eb]'}`}>
-      <div className="relative aspect-video overflow-hidden bg-slate-100">
+    <article className="group grid overflow-hidden rounded-lg border border-[#ece8eb] bg-white transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_20px_rgba(27,39,58,0.08)] sm:grid-cols-[clamp(300px,44%,520px)_minmax(0,1fr)]">
+      <div className="relative aspect-video w-full overflow-hidden bg-[#f4f2f5] sm:aspect-auto sm:h-full">
         {item.courseImage
-          ? <img className="h-full w-full object-contain" src={item.courseImage} alt={item.courseTitle || 'Course'} loading="lazy" />
-          : <div className="grid h-full place-items-center"><BookOpen size={36} className="text-slate-400" /></div>}
-        {live && (
-          <div className="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-[#fff1f2] px-3 py-1 text-xs font-bold text-[#7A1F2B]">
-            <Radio size={13} className="animate-pulse" /> Live now
-          </div>
-        )}
+          ? (
+            <>
+              <img className="absolute inset-0 h-full w-full object-cover object-center transition duration-300 group-hover:scale-[1.02]" src={item.courseImage} alt={item.courseTitle || 'Course'} loading="lazy" />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/20 via-transparent to-transparent" />
+            </>
+          )
+          : (
+            <div className="absolute inset-0 grid place-items-center bg-gradient-to-br from-[#f7eff1] to-[#eeeaf7]">
+              <span className="grid size-16 place-items-center rounded-full border border-white/80 bg-white/80 text-[#7A1F2B] shadow-sm">
+                <BookOpen size={28} />
+              </span>
+            </div>
+          )}
       </div>
-      <div className="flex flex-1 flex-col p-3.5">
-        <p className="m-0 text-[10px] font-bold uppercase tracking-[.12em] text-[#7A1F2B]">{item.courseTitle || 'Course'}</p>
-        <h2 className="mt-2 line-clamp-2 font-[Manrope] text-[15px] font-bold leading-[1.3] text-[#112e49]">{item.title}</h2>
-        <div className="mt-3 space-y-1.5 border-t border-[#edf0f4] pt-3 text-[11px] font-semibold text-[#687789]">
-          <p className="m-0 flex items-center gap-1.5"><UserRound size={13} /> Teacher: {item.teacher}</p>
-          <p className="m-0 flex items-center gap-1.5"><CalendarDays size={13} /> {formatDate(start)}</p>
-          <p className="m-0 flex items-center gap-1.5"><Clock3 size={13} /> {formatTime(start)} · {item.durationMinutes} min</p>
+      <div className="flex flex-1 flex-col p-4">
+        <p className="m-0 text-[13px] font-bold uppercase tracking-[.08em] text-[#7A1F2B]">{item.courseTitle || 'Course'}</p>
+        <div className="mt-1.5 flex items-start justify-between gap-2">
+          <h2 className="m-0 line-clamp-2 font-[Manrope] text-[18px] font-bold leading-[1.3] text-[#112e49]">{item.title}</h2>
+          {live && (
+            <div className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1.5 text-[12px] font-bold text-emerald-700">
+              <Radio size={13} className="animate-pulse" /> Live now
+            </div>
+          )}
+        </div>
+        <div className="mt-3 space-y-2 border-t border-[#edf0f4] pt-3 text-[15px] font-semibold text-[#687789]">
+          <p className="m-0 flex items-center gap-2"><UserRound size={15} /> Teacher: {item.teacher}</p>
+          <p className="m-0 flex items-center gap-2"><CalendarDays size={15} /> {formatDate(start)}</p>
+          <p className="m-0 flex items-center gap-2"><Clock3 size={15} /> {formatTime(start)} · {item.durationMinutes} min</p>
         </div>
         <div className="mt-auto flex items-center justify-between gap-3 pt-4">
-          <span className={`text-xs font-bold ${completed ? 'text-slate-500' : cancelled ? 'text-rose-600' : live ? 'text-emerald-700' : 'text-[#7A1F2B]'}`}>
+          <span className={`text-[15px] font-bold ${completed ? 'text-slate-500' : cancelled ? 'text-rose-600' : live ? 'text-emerald-700' : 'text-[#7A1F2B]'}`}>
             {live ? 'In progress' : completed ? 'Completed' : cancelled ? 'Cancelled' : 'Upcoming'}
           </span>
         {live ? (
-          <button type="button" onClick={() => onDetails(item)} className="inline-flex min-h-9 items-center gap-2 rounded-lg bg-[#7A1F2B] px-3 text-xs font-bold text-white hover:bg-[#641a25]">
-            <Video size={16} /> Join class
+          <button type="button" onClick={() => onDetails(item)} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#7A1F2B] px-4 text-[14px] font-bold text-white hover:bg-[#641a25]">
+            <Video size={17} /> Join class
           </button>
         ) : (
-          <button type="button" onClick={() => onDetails(item)} className="inline-flex min-h-9 items-center rounded-lg border border-[#7A1F2B] px-3 text-xs font-bold text-[#7A1F2B] hover:bg-[#fff7f8]">
+          <button type="button" onClick={() => onDetails(item)} className="inline-flex min-h-10 items-center rounded-lg border border-[#7A1F2B] px-4 text-[14px] font-bold text-[#7A1F2B] hover:bg-[#fff7f8]">
             Details
           </button>
         )}
@@ -76,10 +172,7 @@ function ClassCard({ item, onDetails }) {
 
 function EmptyState({ text }) {
   return (
-    <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-5 py-10 text-center">
-      <CalendarDays className="mx-auto text-slate-400" size={30} />
-      <p className="mt-3 mb-0 text-sm font-medium text-slate-600">{text}</p>
-    </div>
+    <p className="m-0 py-8 text-center text-sm font-medium text-slate-500">{text}</p>
   );
 }
 
@@ -89,7 +182,12 @@ export default function LiveClassesPage() {
   const [signedIn, setSignedIn] = useState(Boolean(localStorage.getItem('scs_session_token')));
   const [error, setError] = useState('');
   const [selected, setSelected] = useState(null);
-  const [activeFilter, setActiveFilter] = useState('today');
+  const [activeFilter, setActiveFilter] = useState('live');
+  const [calendarMonth, setCalendarMonth] = useState(() => {
+    const date = new Date();
+    return new Date(date.getFullYear(), date.getMonth(), 1);
+  });
+  const [clock, setClock] = useState(() => new Date());
 
   const loadClasses = useCallback(async () => {
     if (!localStorage.getItem('scs_session_token')) {
@@ -119,37 +217,48 @@ export default function LiveClassesPage() {
     return () => window.removeEventListener('scs-auth-state', updateAuth);
   }, [loadClasses]);
 
-  const now = useMemo(() => new Date(), [classes]);
-  const todayClasses = useMemo(() => classes
+  useEffect(() => {
+    if (!localStorage.getItem('scs_session_token')) {
+      window.dispatchEvent(new CustomEvent('scs-auth', { detail: 'signup' }));
+    }
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setClock(new Date()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const now = clock;
+  const classesWithStatus = useMemo(() => classes.map((item) => ({
+    ...item,
+    currentStatus: getCurrentClassStatus(item, now),
+  })), [classes, now]);
+  const todayClasses = useMemo(() => classesWithStatus
     .filter((item) => sameDay(new Date(item.scheduledAt), now))
-    .sort((a, b) => new Date(a.scheduledAt) - new Date(b.scheduledAt)), [classes]);
-  const upcomingClasses = useMemo(() => classes
-    .filter((item) => {
-      const date = new Date(item.scheduledAt);
-      return date > now && !sameDay(date, now) && item.currentStatus !== 'cancelled';
-    })
-    .sort((a, b) => new Date(a.scheduledAt) - new Date(b.scheduledAt)), [classes]);
-  const completedClasses = useMemo(() => classes
+    .sort((a, b) => new Date(a.scheduledAt) - new Date(b.scheduledAt)), [classesWithStatus, now]);
+  const upcomingClasses = useMemo(() => classesWithStatus
+    .filter((item) => item.currentStatus === 'upcoming')
+    .sort((a, b) => new Date(a.scheduledAt) - new Date(b.scheduledAt)), [classesWithStatus]);
+  const completedClasses = useMemo(() => classesWithStatus
     .filter((item) => ['completed', 'cancelled'].includes(item.currentStatus))
-    .sort((a, b) => new Date(b.scheduledAt) - new Date(a.scheduledAt)), [classes]);
-  const allClasses = useMemo(() => [...classes]
-    .sort((a, b) => new Date(b.scheduledAt) - new Date(a.scheduledAt)), [classes]);
-  const visibleClasses = activeFilter === 'today'
-    ? todayClasses
+    .sort((a, b) => new Date(b.scheduledAt) - new Date(a.scheduledAt)), [classesWithStatus]);
+  const liveClasses = useMemo(() => classesWithStatus
+    .filter((item) => item.currentStatus === 'live')
+    .sort((a, b) => new Date(a.scheduledAt) - new Date(b.scheduledAt)), [classesWithStatus]);
+  const visibleClasses = activeFilter === 'live'
+    ? liveClasses
     : activeFilter === 'upcoming'
       ? upcomingClasses
-      : activeFilter === 'completed'
-        ? completedClasses
-        : allClasses;
+      : completedClasses;
 
   const filters = [
-    { id: 'today', label: 'Today', count: todayClasses.length },
+    { id: 'live', label: 'Live Now', count: liveClasses.length },
     { id: 'upcoming', label: 'Upcoming', count: upcomingClasses.length },
     { id: 'completed', label: 'Completed', count: completedClasses.length },
-    { id: 'all', label: 'All classes', count: allClasses.length },
   ];
 
   const requestSignIn = () => window.dispatchEvent(new CustomEvent('scs-auth', { detail: 'login' }));
+  const requestSignUp = () => window.dispatchEvent(new CustomEvent('scs-auth', { detail: 'signup' }));
 
   return (
     <div className="min-h-screen bg-[#fafafa] font-['DM_Sans',_sans-serif] text-slate-900">
@@ -158,6 +267,7 @@ export default function LiveClassesPage() {
         <header>
           <p className="m-0 text-sm font-bold uppercase tracking-[.16em] text-[#7A1F2B]">Live learning</p>
           <h1 className="customer-page-title mt-2">Live Classes</h1>
+          <p className="mt-1.5 mb-0 text-xs text-[#77717c]">Attend scheduled live sessions, interact with experts, and learn in real time.</p>
         </header>
 
         {error && <p className="mt-5 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800" role="alert">{error}</p>}
@@ -171,43 +281,99 @@ export default function LiveClassesPage() {
             <Video className="mx-auto text-[#7A1F2B]" size={34} />
             <h2 className="mt-4 font-[Manrope] text-xl font-bold">Sign in to view live classes</h2>
             <p className="mt-2 text-sm text-slate-600">Live class schedules are available for enrolled courses.</p>
-            <button type="button" className="mt-5 rounded-lg bg-[#7A1F2B] px-5 py-2.5 text-sm font-bold text-white" onClick={requestSignIn}>Sign in</button>
+            <div className="mt-5 flex flex-wrap justify-center gap-3">
+              <button type="button" className="rounded-lg bg-[#7A1F2B] px-5 py-2.5 text-sm font-bold text-white" onClick={requestSignIn}>Sign in</button>
+              <button type="button" className="rounded-lg border border-[#7A1F2B] px-5 py-2.5 text-sm font-bold text-[#7A1F2B]" onClick={requestSignUp}>Sign up</button>
+            </div>
           </section>
         ) : (
-          <div className="mt-8">
-            <div className="mb-6 overflow-x-auto border-b border-slate-200" role="tablist" aria-label="Live class filters">
-              <div className="flex min-w-max items-center gap-1">
-                {filters.map((filter) => (
+          <div className="mt-7">
+            <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Live class filters">
+              {filters.map((filter) => {
+                const active = activeFilter === filter.id;
+                const isLive = filter.id === 'live';
+                const isCompleted = filter.id === 'completed';
+                return (
                   <button
                     key={filter.id}
                     type="button"
                     role="tab"
-                    aria-selected={activeFilter === filter.id}
+                    aria-selected={active}
                     onClick={() => setActiveFilter(filter.id)}
-                    className={`inline-flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-bold transition ${activeFilter === filter.id ? 'border-[#7A1F2B] text-[#7A1F2B]' : 'border-transparent text-slate-500 hover:text-slate-800'}`}
+                    className={`inline-flex min-h-9 items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-bold transition ${
+                      active
+                        ? 'border-[#7A1F2B] bg-[#7A1F2B] text-white shadow-[0_5px_12px_rgba(122,31,43,.16)]'
+                        : 'border-[#eadfe4] bg-white text-[#4d4652] hover:border-[#cbb8bf]'
+                    }`}
                   >
+                    {isLive ? (
+                      <span className={`size-2 rounded-full ${active ? 'bg-white' : 'bg-emerald-500'}`} />
+                    ) : isCompleted ? (
+                      <CheckCircle2 size={17} />
+                    ) : filter.id === 'upcoming' ? (
+                      <Clock3 size={17} />
+                    ) : (
+                      <CalendarDays size={17} />
+                    )}
                     {filter.label}
-                    <span className={`rounded-full px-2 py-0.5 text-[11px] ${activeFilter === filter.id ? 'bg-[#f6edef] text-[#7A1F2B]' : 'bg-slate-100 text-slate-500'}`}>{filter.count}</span>
+                    {filter.id === 'upcoming' && (
+                      <span className={active ? 'text-white' : 'text-[#77717c]'}>({filter.count})</span>
+                    )}
                   </button>
-                ))}
-              </div>
+                );
+              })}
             </div>
 
-            {visibleClasses.length ? (
-              <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                {visibleClasses.map((item) => <ClassCard key={item.id} item={item} onDetails={setSelected} />)}
-              </div>
-            ) : (
-              <EmptyState text={
-                activeFilter === 'today'
-                  ? 'Aaj koi live class nahi hai'
-                  : activeFilter === 'upcoming'
-                    ? 'Koi upcoming live class scheduled nahi hai'
-                    : activeFilter === 'completed'
-                      ? 'Abhi koi completed class nahi hai'
-                      : 'Abhi koi live class scheduled nahi hai'
-              } />
-            )}
+            <div className="mt-5 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_260px]">
+              <section>
+                {visibleClasses.length ? (
+                  <div className="grid gap-3">
+                    {visibleClasses.map((item) => <ClassCard key={item.id} item={item} onDetails={setSelected} />)}
+                  </div>
+                ) : (
+                  <EmptyState text={
+                    activeFilter === 'live'
+                      ? 'No live classes are currently in progress'
+                      : activeFilter === 'upcoming'
+                        ? 'No upcoming live classes have been scheduled'
+                        : activeFilter === 'completed'
+                          ? 'No completed classes are available'
+                          : 'No live classes have been scheduled'
+                  } />
+                )}
+              </section>
+
+              <aside className="space-y-4">
+                <Calendar classes={classes} month={calendarMonth} setMonth={setCalendarMonth} />
+                <section className="rounded-lg border border-[#eeeaf0] bg-white p-3">
+                  <div className="mb-2 flex items-center justify-between">
+                    <h3 className="m-0 text-sm font-bold text-[#302b33]">Upcoming Schedule</h3>
+                    <button type="button" onClick={() => setActiveFilter('upcoming')} className="text-[11px] font-bold text-[#7A1F2B]">View all →</button>
+                  </div>
+                  {upcomingClasses.length ? (
+                    <div className="divide-y divide-[#f0edf1]">
+                      {upcomingClasses.slice(0, 4).map((item) => {
+                        const date = new Date(item.scheduledAt);
+                        return (
+                          <button type="button" key={item.id} onClick={() => setSelected(item)} className="grid w-full grid-cols-[48px_minmax(0,1fr)] gap-2 py-2 text-left">
+                            <span className="rounded-md bg-[#f3eef8] px-1 py-1 text-center">
+                              <span className="block text-[9px] font-bold uppercase text-[#6048b7]">{date.toLocaleDateString('en-IN', { month: 'short' })}</span>
+                              <strong className="block text-sm text-[#302b33]">{date.getDate()}</strong>
+                            </span>
+                            <span className="min-w-0">
+                              <strong className="block truncate text-[11px] text-[#302b33]">{item.title}</strong>
+                              <span className="mt-1 block text-[9px] text-[#77717c]">{item.teacher} · {formatTime(item.scheduledAt)}</span>
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <p className="m-0 py-4 text-center text-[11px] text-[#77717c]">No upcoming classes scheduled</p>
+                  )}
+                </section>
+              </aside>
+            </div>
           </div>
         )}
       </main>

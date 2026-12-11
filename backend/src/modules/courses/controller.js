@@ -186,7 +186,7 @@ export async function updateCourse(request, response, next) {
       type: 'course',
       title: 'Course details updated',
       body: `The details for "${saved.title}" were updated.`,
-      link: `/learn/catalog-${id}`,
+      link: `/courses/${id}`,
       eventKey: `course-update:${id}:${saved.updatedAt.getTime()}`,
     });
     response.json(saved);

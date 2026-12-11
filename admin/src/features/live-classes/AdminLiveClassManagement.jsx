@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, LoaderCircle, Pencil, Plus, Search, X,
+  CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, LoaderCircle, Pencil, Plus, Search, Trash2, X,
 } from 'lucide-react';
 import { apiRequest } from '../../services/api.js';
 
@@ -363,7 +363,7 @@ function ClassEditor({ courses, initialClass, saving, error, onClose, onSave }) 
   );
 }
 
-function LiveClassRow({ liveClass, onEdit, onCancel }) {
+function LiveClassRow({ liveClass, onEdit, onCancel, onDelete }) {
   return (
     <tr className="group border-b border-slate-100 last:border-0 hover:bg-slate-50/70">
       <td className="min-w-[220px] px-4 py-3.5">
@@ -388,13 +388,14 @@ function LiveClassRow({ liveClass, onEdit, onCancel }) {
               <button aria-label={`Cancel ${liveClass.title}`} className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-rose-700" onClick={() => onCancel(liveClass)} title="Cancel class" type="button"><X size={14} />Cancel</button>
             </>
           )}
+          <button aria-label={`Delete ${liveClass.title}`} className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-rose-700" onClick={() => onDelete(liveClass)} title="Delete class permanently" type="button"><Trash2 size={13} />Delete</button>
         </div>
       </td>
     </tr>
   );
 }
 
-function LiveClassCard({ liveClass, onEdit, onCancel }) {
+function LiveClassCard({ liveClass, onEdit, onCancel, onDelete }) {
   return (
     <article className="border-b border-slate-200 px-4 py-4 last:border-0">
       <div className="flex items-start justify-between gap-3">
@@ -416,6 +417,7 @@ function LiveClassCard({ liveClass, onEdit, onCancel }) {
           <button className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-rose-700" onClick={() => onCancel(liveClass)} type="button"><X size={14} />Cancel</button>
         </div>
       )}
+      <button className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-rose-700" onClick={() => onDelete(liveClass)} type="button"><Trash2 size={13} />Delete</button>
     </article>
   );
 }
@@ -529,6 +531,17 @@ export default function AdminLiveClassManagement() {
     }
   };
 
+  const deleteClass = async (liveClass) => {
+    if (!window.confirm(`Permanently delete "${liveClass.title}"? This action cannot be undone.`)) return;
+    setError('');
+    try {
+      await apiRequest(`/api/live-classes/admin/${liveClass.id}`, { method: 'DELETE' });
+      await loadData({ refresh: true });
+    } catch (requestError) {
+      setError(requestError.message);
+    }
+  };
+
   return (
     <div className="space-y-5">
       <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
@@ -589,10 +602,10 @@ export default function AdminLiveClassManagement() {
                 <thead className="text-[11px] font-semibold text-slate-500">
                   <tr className="border-b border-slate-200"><th className="px-4 py-3">Class / course</th><th className="px-4 py-3">Date and time</th><th className="px-4 py-3">Teacher</th><th className="px-4 py-3">Duration</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Recording</th><th className="px-4 py-3 text-right">Actions</th></tr>
                 </thead>
-                <tbody>{visibleClasses.map((item) => <LiveClassRow key={item.id} liveClass={item} onCancel={cancelClass} onEdit={openEditClass} />)}</tbody>
+                <tbody>{visibleClasses.map((item) => <LiveClassRow key={item.id} liveClass={item} onCancel={cancelClass} onDelete={deleteClass} onEdit={openEditClass} />)}</tbody>
               </table>
             </div>
-            <div className="md:hidden">{visibleClasses.map((item) => <LiveClassCard key={item.id} liveClass={item} onCancel={cancelClass} onEdit={openEditClass} />)}</div>
+            <div className="md:hidden">{visibleClasses.map((item) => <LiveClassCard key={item.id} liveClass={item} onCancel={cancelClass} onDelete={deleteClass} onEdit={openEditClass} />)}</div>
           </>
         ) : (
           <div className="px-4 py-10 text-center sm:py-12">

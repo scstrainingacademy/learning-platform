@@ -4563,12 +4563,6 @@ function AdminOperationsPage({ courses, learners, onRefresh, panel, onPanelChang
               <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" key={review.id}>
                 <div className="flex items-center justify-between gap-2"><strong className="text-sm text-slate-900">{review.userName} · {review.rating}/5</strong><Badge tone={statusTone(review.status)}>{review.status}</Badge></div>
                 <p className="m-0 mt-2 text-sm leading-6 text-slate-600">{review.body}</p>
-                {review.status === 'pending' && (
-                  <div className="mt-4 flex gap-2 border-t border-slate-100 pt-4">
-                    <button className={buttonClass} onClick={() => action(`/api/admin/platform/reviews/${review.id}`, { status: 'approved' }, 'Review approved.', loadReviews)} type="button">Approve</button>
-                    <button className={softButtonClass} onClick={() => action(`/api/admin/platform/reviews/${review.id}`, { status: 'rejected' }, 'Review rejected.', loadReviews)} type="button">Reject</button>
-                  </div>
-                )}
               </article>
             ))}
             {!reviews.length && <div className="rounded-2xl border border-dashed border-slate-300 bg-white"><EmptyState icon={MessageSquare} title="No reviews reported or submitted." /></div>}

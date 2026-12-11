@@ -219,3 +219,23 @@ export async function cancelLiveClass(request, response, next) {
     next(error);
   }
 }
+
+export async function deleteLiveClass(request, response, next) {
+  try {
+    const id = Number(request.params.id);
+    if (!Number.isSafeInteger(id) || id < 1) {
+      return sendError(response, 400, 'A valid live class ID is required.');
+    }
+
+    const database = await initializeCatalog();
+    const liveClasses = database.collection('live_classes');
+    const liveClass = await liveClasses.findOne({ id }, { projection: { title: 1 } });
+    if (!liveClass) return sendError(response, 404, 'Live class not found.');
+
+    await liveClasses.deleteOne({ id });
+    await recordAdminAction(request, 'live_class.deleted', 'live_class', id, { title: liveClass.title });
+    response.status(204).end();
+  } catch (error) {
+    next(error);
+  }
+}

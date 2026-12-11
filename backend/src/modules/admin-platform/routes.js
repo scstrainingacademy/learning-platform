@@ -8,10 +8,10 @@ import {
 import {
   createContent, createCoupon, createCourseSection, createPublicSupportTicket, createSupportTicket,
   createLesson, createManualEnrollment, createPromotion, deleteContent, deleteCourseSection,
-  createReview, deleteLesson, deletePromotion, exportReport, getAnalytics, importCourses,
+  createReview, deleteLesson, deletePromotion, deleteReview, exportReport, getAnalytics, importCourses,
   listContent, listCourseSections, listCoupons, listPromotions, listPublicContent,
   listReviews, listReviewsPublic, listSettings, listSupportTickets,
-  moderateReview, revokeEnrollment, saveSettings,
+  revokeEnrollment, saveSettings,
   sendCampaign, transferEnrollment, updateContent, uploadBannerImage, validateCoupon,
   updateCoupon, updateCourseSection, updateLesson, updateSupportTicket, listLearnerProfile, listCourseContent,
 } from './controller.js';
@@ -107,7 +107,6 @@ adminRouter.post('/campaigns/send', requireAdminRoles('owner', 'support'), sendC
 adminRouter.get('/support/tickets', requireAdminRoles('owner', 'support'), listSupportTickets);
 adminRouter.patch('/support/tickets/:id', requireAdminRoles('owner', 'support'), updateSupportTicket);
 adminRouter.get('/reviews', requireAdminRoles('owner', 'course_manager', 'support'), listReviews);
-adminRouter.patch('/reviews/:id', requireAdminRoles('owner', 'support'), moderateReview);
 
 publicRouter.get('/content', listPublicContent);
 publicRouter.get('/courses/:courseId/content', listCourseContent);
@@ -116,5 +115,6 @@ publicRouter.post('/coupons/validate', validateCoupon);
 supportRouter.post('/tickets', requireLearner, createSupportTicket);
 supportRouter.post('/contact', limitContactSubmissions, createPublicSupportTicket);
 supportRouter.post('/reviews', requireLearner, createReview);
+supportRouter.delete('/reviews/:courseId', requireLearner, deleteReview);
 
 export { adminRouter, publicRouter, supportRouter };

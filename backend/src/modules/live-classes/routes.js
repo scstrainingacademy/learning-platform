@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { requireAdminRoles } from '../admin-auth/controller.js';
 import {
-  cancelLiveClass, createLiveClass, getLiveClassOptions, listLearnerLiveClasses,
+  cancelLiveClass, createLiveClass, deleteLiveClass, getLiveClassOptions, listLearnerLiveClasses,
   listLiveClasses, updateLiveClass,
 } from './controller.js';
 import { listTeacherLiveClasses } from './controller.js';
@@ -14,5 +14,6 @@ router.get('/admin', requireAdminRoles('owner', 'course_manager'), listLiveClass
 router.post('/admin', requireAdminRoles('owner', 'course_manager'), createLiveClass);
 router.put('/admin/:id', requireAdminRoles('owner', 'course_manager'), updateLiveClass);
 router.post('/admin/:id/cancel', requireAdminRoles('owner', 'course_manager'), cancelLiveClass);
+router.delete('/admin/:id', requireAdminRoles('owner', 'course_manager'), deleteLiveClass);
 
 export default router;

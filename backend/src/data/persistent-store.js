@@ -28,6 +28,36 @@ export async function initializeCatalog() {
         database.collection('wishlist_tracking').createIndex({ userId: 1, productKey: 1 }, { unique: true }),
       ]);
 
+      const demoCourseFilter = {
+        $or: [
+          { demoKey: { $regex: 'demo', $options: 'i' } },
+          { title: { $regex: '^DEMO\\s*:', $options: 'i' } },
+          { title: 'DEMO: Complete Product Design Lab' },
+        ],
+      };
+      const demoCourses = await courses.find(demoCourseFilter, { projection: { id: 1 } }).toArray();
+      const demoCourseIds = demoCourses.map((course) => course.id);
+      if (demoCourseIds.length) {
+        await Promise.all([
+          courses.deleteMany(demoCourseFilter),
+          enrollments.deleteMany({ courseId: { $in: demoCourseIds } }),
+          liveClasses.deleteMany({ courseId: { $in: demoCourseIds } }),
+          database.collection('course_reviews').deleteMany({ courseId: { $in: demoCourseIds } }),
+          database.collection('promotions').updateMany(
+            { courseId: { $in: demoCourseIds } },
+            { $pull: { courseId: { $in: demoCourseIds } } },
+          ),
+          database.collection('coupons').updateMany(
+            { courseIds: { $in: demoCourseIds } },
+            { $pull: { courseIds: { $in: demoCourseIds } } },
+          ),
+          database.collection('platform_settings').updateOne(
+            { _id: 'homepage-featured-courses' },
+            { $pull: { courseIds: { $in: demoCourseIds } } },
+          ),
+        ]);
+      }
+
       const latestCourse = await courses.find().sort({ id: -1 }).limit(1).next();
       const latestMockInterview = await mockInterviews.find().sort({ id: -1 }).limit(1).next();
       const latestLiveClass = await liveClasses.find().sort({ id: -1 }).limit(1).next();

@@ -14,11 +14,24 @@ export async function listMyEnrollments(request, response, next) {
     const courses = courseIds.length
       ? await database.collection('courses').find({ id: { $in: courseIds } }).toArray()
       : [];
+    const reviews = courseIds.length
+      ? await database.collection('course_reviews')
+        .find({ courseId: { $in: courseIds }, userId: user._id })
+        .toArray()
+      : [];
+    const reviewsByCourseId = new Map(reviews.map((review) => [review.courseId, review]));
     const coursesById = new Map(courses.map((course) => [course.id, course]));
     const enrolledCourses = enrollments.flatMap((enrollment) => {
       const course = coursesById.get(enrollment.courseId);
       if (!course) return [];
-      const courseData = { ...course, enrolled: true, progress: enrollment.progress || 0 };
+      const review = reviewsByCourseId.get(enrollment.courseId);
+      const courseData = {
+        ...course,
+        enrolled: true,
+        progress: enrollment.progress || 0,
+        reviewRating: Number(review?.rating) > 0 ? Number(review.rating) : 0,
+        reviewBody: review?.body || '',
+      };
       delete courseData._id;
       delete courseData.sections;
       return [courseData];

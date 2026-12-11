@@ -331,9 +331,9 @@ function Navbar({ onAuth, logoSrc = '/images/logo.png', isHomePageOverride, disa
   };
 
   const profileItems = [
+    { label: 'Live Classes', icon: Video, href: '/live-classes', accent: true },
     { label: "My SCS Profile", icon: User, href: '/profile' },
     { label: 'My Learning', icon: BookOpen, href: '/dashboard' },
-    { label: 'Live Classes', icon: Video, href: '/live-classes' },
     { label: 'My Cart', icon: ShoppingCart, href: '/cart' },
     { label: 'Wishlist', icon: Heart, href: '/wishlist' },
     { label: 'Notification', icon: Bell, href: '/dashboard' },
@@ -408,9 +408,26 @@ function Navbar({ onAuth, logoSrc = '/images/logo.png', isHomePageOverride, disa
       >
         <a className="text-[15px] font-bold text-[#171923] no-underline transition-colors hover:text-[#6048b7] max-[980px]:border-b max-[980px]:border-[#edf0f4] max-[980px]:px-[3px] max-[980px]:py-3" href="/bim" onClick={closeMenu}>Learn BIM</a>
         <a className="text-[15px] font-bold text-[#171923] no-underline transition-colors hover:text-[#6048b7] max-[980px]:border-b max-[980px]:border-[#edf0f4] max-[980px]:px-[3px] max-[980px]:py-3" href="/#courses" onClick={(event) => scrollToSection(event, 'courses')}>Explore courses</a>
-
         <a className="text-[15px] font-bold text-[#171923] no-underline transition-colors hover:text-[#6048b7] max-[980px]:border-b max-[980px]:border-[#edf0f4] max-[980px]:px-[3px] max-[980px]:py-3" href="/#how-it-works" onClick={(event) => scrollToSection(event, 'how-it-works')}>About SAS Academy</a>
         <a className="text-[15px] font-bold text-[#171923] no-underline transition-colors hover:text-[#6048b7] max-[980px]:border-b max-[980px]:border-[#edf0f4] max-[980px]:px-[3px] max-[980px]:py-3" href="/#stories" onClick={(event) => scrollToSection(event, 'stories')}>Our learners</a>
+        <a
+          className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-2 text-[14px] font-bold text-emerald-600 no-underline transition-colors hover:text-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#64748b] max-[980px]:mt-1 max-[980px]:min-h-11 max-[980px]:justify-center max-[980px]:border-b max-[980px]:border-[#edf0f4] max-[980px]:px-[3px]"
+          style={{ color: '#059669' }}
+          href="/live-classes"
+          onClick={(event) => {
+            closeMenu();
+            if (!user) {
+              event.preventDefault();
+              openAuth('signup');
+            }
+          }}
+        >
+          <span className="relative grid size-5 place-items-center">
+            <span className="absolute inset-0 animate-ping rounded-full bg-emerald-200/80 motion-reduce:animate-none" />
+            <Video className="relative" size={17} strokeWidth={2} />
+          </span>
+          Live Classes
+        </a>
         {!user && (
           <div className="mt-3 flex items-center gap-2 min-[981px]:hidden">
             <button className="min-h-10 cursor-pointer rounded-md border border-[#dfe3ea] bg-white px-4 font-['DM_Sans'] text-[14px] font-bold text-[#24384d] transition-colors hover:border-[#aeb8c6] hover:bg-[#f8fafc]" onClick={() => openAuth('login')}>Login</button>
@@ -623,12 +640,14 @@ function Navbar({ onAuth, logoSrc = '/images/logo.png', isHomePageOverride, disa
                       </div>
                     </div>
                     <div className="p-2">
-                      {profileItems.map(({ label, icon: Icon, href }) => (
+                      {profileItems.map(({ label, icon: Icon, href, accent }) => (
                         <a
                           key={label}
                           href={href}
                           role="menuitem"
-                          className="!flex !min-h-11 !items-center !gap-3 !rounded-none !px-3 !py-2.5 !text-[13px] !font-semibold !text-[#555b6d] no-underline transition-colors hover:!bg-[#f4f3ff] hover:!text-[#6048b7]"
+                          className={`!flex !min-h-11 !items-center !gap-3 !rounded-none !px-3 !py-2.5 !text-[13px] !font-semibold no-underline transition-colors hover:!bg-[#f4f3ff] ${
+                            accent ? '!text-emerald-600 hover:!text-emerald-700' : '!text-[#555b6d] hover:!text-[#6048b7]'
+                          }`}
                           onClick={() => setProfileOpen(false)}
                         >
                           <Icon size={17} strokeWidth={1.8} aria-hidden="true" />

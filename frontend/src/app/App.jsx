@@ -13,7 +13,6 @@ import CheckoutPage from '../features/landing/pages/CheckoutPage.jsx';
 import WishlistPage from '../features/landing/pages/WishlistPage.jsx';
 import AccountSettingsPage from '../features/landing/pages/AccountSettingsPage.jsx';
 import SupportPage from '../features/landing/pages/SupportPage.jsx';
-import CourseLearningPage from '../features/learner/pages/CourseLearningPage.jsx';
 import PurchaseHistoryPage from '../features/learner/pages/PurchaseHistoryPage.jsx';
 import PaymentMethodPage from '../features/landing/pages/PaymentMethodPage.jsx';
 import CourseDetailsPage from '../features/landing/pages/CourseDetailsPage.jsx';
@@ -72,7 +71,6 @@ function App() {
         <Route path="/courses" element={<CoursesPage />} />
         <Route path="/bim" element={<BimPage />} />
         <Route path="/courses/:slug" element={<CourseDetailsPage />} />
-        <Route path="/learn/:courseId" element={<CourseLearningPage />} />
         <Route path="/support" element={<SupportPage />} />
         <Route path="/orders" element={<PurchaseHistoryPage />} />
         <Route path="/live-classes" element={<LiveClassesPage />} />

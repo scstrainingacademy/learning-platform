@@ -378,7 +378,7 @@ export async function setEnrollmentProgress(request, response, next) {
         body: completed
           ? `Congratulations! You completed "${course?.title || 'your course'}".`
           : `You have completed ${milestone}% of "${course?.title || 'your course'}". Keep going!`,
-        link: `/learn/catalog-${enrollment.courseId}`,
+        link: `/courses/${enrollment.courseId}`,
         eventKey: `progress-milestone:${id}:${milestone}`,
       });
     }
