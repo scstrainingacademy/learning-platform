@@ -29,6 +29,10 @@ This does not move existing files automatically. Existing Cloudinary photos and 
   - Logs when the authenticated resume-upload endpoint is reached; no file content or credentials are logged.
 - `backend/package.json` and root `package-lock.json`
   - Add the `basic-ftp` dependency.
+- `backend/src/scripts/migrate-cpanel-images.js`
+  - Provides a rerunnable migration utility for existing public course, mock-interview, banner, promotion, content, instructor, and certificate images.
+  - `npm run migrate:cpanel-images --workspace @skillpath/backend -- --dry-run` previews migration.
+  - Run without `--dry-run` only after FTPS environment variables are configured and `PUBLIC_API_URL` is set.
 - `backend/test/cpanel-ftps-storage.test.js`
   - Tests FTPS configuration, private paths, and TLS hostname handling.
 

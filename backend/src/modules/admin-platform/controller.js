@@ -2,7 +2,8 @@ import nodemailer from 'nodemailer';
 import { ObjectId } from 'mongodb';
 import { initializeCatalog, nextCatalogId, recordAdminAction } from '../../data/persistent-store.js';
 import { uploadImage, validateImageFile } from '../../utils/cloudinary.js';
-import { getAuthenticatedUser } from '../auth/service.js';
+import { buildPublicImageUrl, uploadPrivateFile } from '../../utils/cpanel-ftps-storage.js';
+import { getAuthenticatedUser, isCpanelFileStorageEnabled } from '../auth/service.js';
 import { createAnnouncementNotification, createNotification, createNotificationForEnrolledUsers } from '../notifications/service.js';
 
 const COURSE_FIELDS = ['title', 'category', 'level', 'instructor', 'duration', 'lessons', 'price', 'oldPrice', 'image', 'color', 'status'];
@@ -599,7 +600,24 @@ export async function listContent(request, response, next) {
 export async function uploadBannerImage(request, response, next) {
   try {
     validateImageFile(request.file, 5 * 1024 * 1024, 'Banner image');
-    const { url } = await uploadImage(request.file, 'skillpath/homepage-banners');
+    const category = String(request.body?.category || 'banners');
+    if (!['banners', 'promotions', 'content'].includes(category)) {
+      return sendError(response, 400, 'Unsupported banner image category.');
+    }
+    if (isCpanelFileStorageEnabled()) {
+      const extension = request.file.mimetype === 'image/png'
+        ? '.png'
+        : request.file.mimetype === 'image/webp'
+          ? '.webp'
+          : '.jpg';
+      const storagePath = await uploadPrivateFile(request.file.buffer, category, extension);
+      return response.json({ url: buildPublicImageUrl(request, category, storagePath) });
+    }
+    const { url } = await uploadImage(request.file, category === 'promotions'
+      ? 'skillpath/promotions'
+      : category === 'content'
+        ? 'skillpath/content'
+        : 'skillpath/homepage-banners');
     return response.json({ url });
   } catch (error) {
     return next(error);

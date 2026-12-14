@@ -118,6 +118,15 @@ CPANEL_FTPS_REMOTE_DIR=/home/your-cpanel-username/private_uploads
 
 Ask the hosting provider for the explicit FTPS hostname and port, FTP account credentials, passive-mode port range, and the exact remote path to a directory outside `public_html`. Prefer an FTP account restricted to that private folder; if its visible root is `/`, set `CPANEL_FTPS_REMOTE_DIR=/` only for that jailed account. Use the certificate's DNS hostname in `CPANEL_FTPS_TLS_SERVERNAME` when connecting to an IP address. The backend verifies the TLS certificate and never disables TLS verification. The FTPS server and its data connections must be reachable from Render. Keep the FTP password only in Render's environment settings. The backend serves learner and admin profile photos through authenticated endpoints. Existing Cloudinary photos and MongoDB-stored learner resumes remain readable, but are not copied automatically. Set `UPLOAD_FILE_STORAGE=legacy` or remove it to keep new uploads on their current providers.
 
+Existing public course, mock-interview, banner, promotion, content, instructor, and certificate images can be copied to cPanel with:
+
+```bash
+npm run migrate:cpanel-images --workspace @skillpath/backend -- --dry-run
+npm run migrate:cpanel-images --workspace @skillpath/backend
+```
+
+Set `PUBLIC_API_URL=https://api.example.com` and the cPanel FTPS variables before the real migration. The migration skips URLs already served from `/api/images/` and updates MongoDB image fields to the new cPanel-backed API URLs.
+
 Both React frontends use Tailwind CSS 4 through the Vite plugin. Keep static images and videos under `frontend/public/images` and `frontend/public/videos`, and reference them from the site with root-relative URLs such as `/images/logo.png`.
 
 ## Build

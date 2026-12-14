@@ -10,6 +10,7 @@ import adminAuthRoutes from './modules/admin-auth/routes.js';
 import adminWorkspaceRoutes from './modules/admin-workspace/routes.js';
 import { adminRouter as adminPlatformRoutes, publicRouter as platformContentRoutes, supportRouter } from './modules/admin-platform/routes.js';
 import { handleRazorpayWebhook } from './modules/payments/controller.js';
+import { downloadPublicImage } from './utils/cpanel-ftps-storage.js';
 import notificationRoutes from './modules/notifications/routes.js';
 import liveClassRoutes from './modules/live-classes/routes.js';
 
@@ -61,6 +62,21 @@ app.use(express.urlencoded({ limit: '10mb', extended: true }));
 
 app.get('/api/health', (_request, response) => {
   response.json({ status: 'ok', service: 'skillpath-backend' });
+});
+app.get('/api/images/:category/:filename', async (request, response, next) => {
+  try {
+    const data = await downloadPublicImage(request.params.category, request.params.filename);
+    const contentType = request.params.filename.toLowerCase().endsWith('.png')
+      ? 'image/png'
+      : request.params.filename.toLowerCase().endsWith('.webp')
+        ? 'image/webp'
+        : 'image/jpeg';
+    response.set('Cache-Control', 'public, max-age=86400');
+    response.type(contentType);
+    return response.send(data);
+  } catch (error) {
+    return next(error);
+  }
 });
 app.use('/api/courses', courseRoutes);
 app.use('/api/mock-interviews', mockInterviewRoutes);

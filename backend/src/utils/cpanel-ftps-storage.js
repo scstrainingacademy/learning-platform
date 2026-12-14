@@ -8,7 +8,24 @@ const fileCategoryDirectories = {
   avatars: 'profile_photos',
   'admin-avatars': 'admin_profile',
   resumes: 'resumes',
+  'course-covers': 'course_covers',
+  'mock-interviews': 'mock_interviews',
+  banners: 'banners',
+  promotions: 'promotions',
+  content: 'content',
+  'instructor-profiles': 'instructor_profiles',
+  certificates: 'certificates',
 };
+
+export const publicImageCategoryDirectories = Object.freeze({
+  'course-covers': 'course_covers',
+  'mock-interviews': 'mock_interviews',
+  banners: 'banners',
+  promotions: 'promotions',
+  content: 'content',
+  'instructor-profiles': 'instructor_profiles',
+  certificates: 'certificates',
+});
 
 function configurationError(message) {
   const error = new Error(message);
@@ -113,5 +130,52 @@ export async function deletePrivateFile(remotePath) {
   return withFtpsClient(async (client, remoteDirectory) => {
     const managedPath = getManagedRemotePath(remotePath, remoteDirectory);
     await client.remove(managedPath);
+  });
+}
+
+export function buildPublicImageUrl(request, category, remotePath) {
+  if (!publicImageCategoryDirectories[category]) {
+    throw new Error('Unsupported public cPanel image category.');
+  }
+  const filename = path.posix.basename(remotePath);
+  if (!filename) throw new Error('The cPanel image path has no filename.');
+  const configuredBase = String(process.env.PUBLIC_API_URL || '').trim().replace(/\/$/, '');
+  const baseUrl = configuredBase || `${request.protocol}://${request.get('host')}`;
+  return `${baseUrl}/api/images/${encodeURIComponent(category)}/${encodeURIComponent(filename)}`;
+}
+
+export function buildPublicImageUrlFromBase(baseUrl, category, remotePath) {
+  if (!publicImageCategoryDirectories[category]) {
+    throw new Error('Unsupported public cPanel image category.');
+  }
+  const normalizedBase = String(baseUrl || '').trim().replace(/\/$/, '');
+  if (!normalizedBase) throw new Error('PUBLIC_API_URL is required for image migration.');
+  const filename = path.posix.basename(remotePath);
+  return `${normalizedBase}/api/images/${encodeURIComponent(category)}/${encodeURIComponent(filename)}`;
+}
+
+export async function downloadPublicImage(category, filename) {
+  const directoryName = publicImageCategoryDirectories[category];
+  if (!directoryName) {
+    const error = new Error('Unsupported public cPanel image category.');
+    error.statusCode = 404;
+    throw error;
+  }
+  if (!/^[a-zA-Z0-9_-]+\.[a-zA-Z0-9]{1,10}$/.test(filename)) {
+    const error = new Error('Invalid cPanel image filename.');
+    error.statusCode = 400;
+    throw error;
+  }
+  return withFtpsClient(async (client, remoteDirectory) => {
+    const remotePath = path.posix.join(remoteDirectory, directoryName, filename);
+    const chunks = [];
+    const destination = new Writable({
+      write(chunk, _encoding, callback) {
+        chunks.push(Buffer.from(chunk));
+        callback();
+      },
+    });
+    await client.downloadTo(destination, remotePath);
+    return Buffer.concat(chunks);
   });
 }

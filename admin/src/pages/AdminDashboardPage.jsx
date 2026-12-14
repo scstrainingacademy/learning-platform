@@ -1019,6 +1019,7 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
     try {
       const formData = new FormData();
       formData.append('image', file);
+      formData.append('category', imageCropRequest.target === 'mock-interview' ? 'mock-interviews' : 'course-covers');
       const { url } = await apiRequest('/api/courses/image', { method: 'POST', body: formData });
       if (imageCropRequest.target === 'course') {
         setCourseForm((current) => ({ ...current, image: url }));
@@ -1042,6 +1043,29 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
   const handleCoverImageUpload = (event) => startImageCrop(event, 'course');
   const handleMockInterviewImageUpload = (event) => startImageCrop(event, 'mock-interview');
   const handleProfilePhotoUpload = (event) => startImageCrop(event, 'admin-profile');
+
+  const uploadUrlImage = async (event, category, applyUrl) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+      setError('Image must be a JPEG, PNG, or WebP file smaller than 5 MB.');
+      return;
+    }
+    setImageUploading(true);
+    setError('');
+    try {
+      const formData = new FormData();
+      formData.append('image', file);
+      formData.append('category', category);
+      const { url } = await apiRequest('/api/courses/image', { method: 'POST', body: formData });
+      applyUrl(url);
+    } catch (uploadError) {
+      setError(uploadError.message);
+    } finally {
+      setImageUploading(false);
+    }
+  };
 
   const openNewMockInterview = () => {
     setEditingMockInterviewId(null);
@@ -3355,7 +3379,12 @@ function CourseDetailsManager({ courses, onRefresh }) {
 
             <section className="grid gap-3 border-t border-slate-100 pt-5 sm:grid-cols-2">
               <h3 className="m-0 text-sm font-semibold text-slate-800 sm:col-span-2">Instructor</h3>
-              {['name', 'title', 'experience', 'imageUrl'].map((field) => <Field key={field} label={{ name: 'Instructor name', title: 'Role / title', experience: 'Experience', imageUrl: 'Instructor image URL' }[field]} onChange={(value) => setForm((current) => ({ ...current, instructorProfile: { ...current.instructorProfile, [field]: value } }))} placeholder={field === 'imageUrl' ? 'https://' : ''} value={form.instructorProfile[field]} />)}
+              {['name', 'title', 'experience'].map((field) => <Field key={field} label={{ name: 'Instructor name', title: 'Role / title', experience: 'Experience' }[field]} onChange={(value) => setForm((current) => ({ ...current, instructorProfile: { ...current.instructorProfile, [field]: value } }))} value={form.instructorProfile[field]} />)}
+              <label className={labelClass}>
+                <span>Instructor photo</span>
+                <input accept="image/jpeg,image/png,image/webp" className={inputClass} disabled={imageUploading} onChange={(event) => uploadUrlImage(event, 'instructor-profiles', (url) => setForm((current) => ({ ...current, instructorProfile: { ...current.instructorProfile, imageUrl: url } })))} type="file" />
+                {form.instructorProfile.imageUrl && <img alt="Instructor preview" className="mt-2 h-24 w-24 rounded-full border border-slate-200 object-cover" src={form.instructorProfile.imageUrl} />}
+              </label>
               <label className={`${labelClass} sm:col-span-2`}>Instructor biography<textarea className={inputClass} maxLength="10000" onChange={(event) => setForm((current) => ({ ...current, instructorProfile: { ...current.instructorProfile, bio: event.target.value } }))} rows="4" value={form.instructorProfile.bio} /></label>
               <label className={`${labelClass} sm:col-span-2`}>Instructor introduction in Description<textarea className={inputClass} maxLength="10000" onChange={(event) => updateForm('descriptionInstructorIntro', event.target.value)} rows="4" value={form.descriptionInstructorIntro} /></label>
             </section>
@@ -3366,7 +3395,11 @@ function CourseDetailsManager({ courses, onRefresh }) {
                 <label className="flex items-center gap-2 text-sm text-slate-700"><input checked={form.certificateIncluded} className="size-4 accent-violet-600" onChange={(event) => updateForm('certificateIncluded', event.target.checked)} type="checkbox" />Included</label>
               </div>
               <label className={labelClass}>Certificate description<textarea className={inputClass} maxLength="2000" onChange={(event) => setForm((current) => ({ ...current, certificate: { ...current.certificate, description: event.target.value } }))} rows="2" value={form.certificate.description} /></label>
-              <Field label="Certificate image URL" onChange={(value) => setForm((current) => ({ ...current, certificate: { ...current.certificate, imageUrl: value } }))} placeholder="https://" value={form.certificate.imageUrl} />
+              <label className={labelClass}>
+                <span>Certificate image</span>
+                <input accept="image/jpeg,image/png,image/webp" className={inputClass} disabled={imageUploading} onChange={(event) => uploadUrlImage(event, 'certificates', (url) => setForm((current) => ({ ...current, certificate: { ...current.certificate, imageUrl: url } })))} type="file" />
+                {form.certificate.imageUrl && <img alt="Certificate preview" className="mt-2 max-h-40 max-w-full rounded-lg border border-slate-200 object-contain" src={form.certificate.imageUrl} />}
+              </label>
             </section>
           </div>
         </Card>
@@ -3807,6 +3840,11 @@ function AdminOperationsPage({ courses, learners, onRefresh, panel, onPanelChang
     try {
       const formData = new FormData();
       formData.append('image', file);
+      formData.append('category', bannerImageCropRequest.target === 'promotion'
+        ? 'promotions'
+        : bannerImageCropRequest.target === 'content'
+          ? 'content'
+          : 'banners');
       const { url } = await apiRequest('/api/admin/platform/content-banner-image', { method: 'POST', body: formData });
       if (bannerImageCropRequest.target === 'promotion') {
         setPromotionForm((current) => ({ ...current, image: url }));
