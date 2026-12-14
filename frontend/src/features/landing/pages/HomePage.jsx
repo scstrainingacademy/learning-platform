@@ -3,9 +3,9 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import {
-  ArrowRight, ArrowUpRight, BadgeCheck, Building2, Check, ChevronDown, CircleCheck, CircleX,
-  Code2, GraduationCap, Heart, MessageCircle, Monitor, PhoneCall, Rocket, ShoppingCart, Star,
-  TriangleAlert, UserRound, Video, X,
+  ArrowRight, ArrowUpRight, BadgeCheck, Briefcase, Building2, Check, ChevronDown, CircleCheck, CircleX,
+  Code2, GraduationCap, Handshake, Heart, MessageCircle, Monitor, PhoneCall, Presentation, Rocket, ShoppingCart, Star,
+  TriangleAlert, UserRound, Users, Video, X,
 } from 'lucide-react';
 import Navbar from '../components/Navbar.jsx';
 import Footer from '../components/Footer.jsx';
@@ -143,6 +143,34 @@ const flexibleLearningTracks = [
     ],
   },
 ];
+
+const careerSupportSteps = [
+  { icon: UserRound, label: 'Personalized 1-on-1 Guidance' },
+  { icon: Presentation, label: 'Industry Insights through Guest Lectures' },
+  { icon: Users, label: 'Mock Interviews for Real-World Preparation' },
+  { icon: Briefcase, label: 'Strategic Job Search & LinkedIn Optimization' },
+  { icon: Handshake, label: 'End-to-End Support Until Job Placement' },
+];
+
+const careerSupportDash = (direction) => ({
+  backgroundImage: `linear-gradient(to ${direction}, rgba(9, 39, 68, 0.55) 60%, transparent 0)`,
+  backgroundSize: direction === 'right' ? '14px 2px' : '2px 14px',
+  backgroundRepeat: direction === 'right' ? 'repeat-x' : 'repeat-y',
+});
+
+function CareerSupportNode({ icon: Icon, label, className = '', labelClassName = '' }) {
+  return (
+    <div className={className}>
+      <span
+        className="relative z-10 grid size-[72px] shrink-0 place-items-center rounded-full border border-[#7A1F2B] text-white outline-none shadow-[0_10px_24px_rgba(122,31,43,0.22)]"
+        style={{ background: 'linear-gradient(145deg, #7A1F2B 0%, #641a25 100%)' }}
+      >
+        <Icon size={28} strokeWidth={1.8} aria-hidden="true" />
+      </span>
+      <span className={`block max-w-[210px] font-[Manrope] text-[15px] font-semibold leading-[1.45] text-[#092744] ${labelClassName}`}>{label}</span>
+    </div>
+  );
+}
 
 const courseGuidanceSlides = [
   { src: '/images/course-guidance-1.png', alt: 'Learning advisor guiding a student through course options' },
@@ -316,7 +344,7 @@ function HomePage() {
   const [bannerQueue, setBannerQueue] = useState([]);
   const [featuredCoursesError, setFeaturedCoursesError] = useState('');
   const [featuredCourses, setFeaturedCourses] = useState([]);
-  const [openLearningPhases, setOpenLearningPhases] = useState(() => learningPathPhases.map((phase) => phase.number));
+  const [openLearningPhases, setOpenLearningPhases] = useState(() => ['01']);
   const initializedBannerSignatureRef = useRef('');
   const partnerTrackRef = useRef(null);
   const footerRef = useRef(null);
@@ -753,15 +781,11 @@ function HomePage() {
                   </button>
                 </div>
                 <div className="relative p-6">
-                  <span className={`absolute right-6 top-2 animate-pulse rounded-full px-3 py-1 text-xs font-bold motion-reduce:animate-none ${
-                    course.courseType === 'offline'
-                      ? 'bg-violet-50 text-violet-700'
-                      : 'bg-emerald-50 text-emerald-700'
-                  }`}>
-                    {course.courseType === 'offline' ? 'Offline' : 'Online'}
-                  </span>
-                  <h3 className="m-0 line-clamp-2 font-[Manrope] text-xl font-bold leading-7 text-[#24232d]">
+                  <h3 className="m-0 flex flex-wrap items-baseline gap-2 font-[Manrope] text-xl font-bold leading-7 text-[#24232d]">
                     <a className="text-inherit no-underline hover:text-[#7A1F2B]" href={`/courses/${course.id}`}>{cartCourse.title}</a>
+                    <span className={course.courseType === 'offline' ? 'text-[#2563eb]' : 'text-[#15803d]'}>
+                      {course.courseType === 'offline' ? 'Offline' : 'Online'}
+                    </span>
                   </h3>
                   <p className="m-0 min-h-10 text-sm leading-5 text-[#686674]">{cardDescription}</p>
                   <p className="mb-0 mt-4 text-sm font-semibold text-[#353342]">{cartCourse.instructor}</p>
@@ -830,6 +854,102 @@ function HomePage() {
             {!featuredCourses.length && !featuredCoursesError && <p className="col-span-full text-center text-sm text-[#aaa6b8]">Featured courses will appear here soon.</p>}
           </div>
 
+        </section>
+
+        <section
+          className="landing-section !bg-white !px-[clamp(20px,7vw,100px)] !py-[48px] !text-[#092744] max-[720px]:!px-[20px] max-[720px]:!py-[36px]"
+          id="career-support"
+          aria-labelledby="career-support-heading"
+        >
+          <div className="mx-auto max-w-[1184px] -translate-x-[clamp(0px,5.2vw,100px)] max-[900px]:translate-x-0">
+            <h2
+              className="mx-auto mb-0 mt-0 max-w-[1184px] whitespace-nowrap text-center font-[Manrope] text-[clamp(1.8rem,3.6vw,2.5rem)] font-bold leading-[1.2] tracking-[-.045em] text-[#092744] max-[900px]:whitespace-normal"
+              id="career-support-heading"
+            >
+              <em className="mr-3 font-bold text-[#b9a6ff]">Career support</em>
+              <span>for your journey to top global firms</span>
+            </h2>
+
+            {/* Desktop: connected path */}
+            <div className="mt-20 max-[900px]:hidden">
+              <style>{`
+                .cs-flow { pointer-events: none; background-repeat: no-repeat; animation-duration: 7s; animation-timing-function: linear; animation-iteration-count: infinite; filter: drop-shadow(0 0 3px rgba(122, 31, 43, 0.95)) drop-shadow(0 0 9px rgba(122, 31, 43, 0.55)); }
+                .cs-flow-a, .cs-flow-c { background-size: 220px 100%; }
+                .cs-flow-b { background-size: 100% 220px; }
+                .cs-flow-a { background-image: linear-gradient(to right, rgba(122, 31, 43, 0) 0%, rgba(122, 31, 43, 0.55) 45%, #b8334a 90%, #f2a3b0 100%); animation-name: cs-flow-a; }
+                .cs-flow-b { background-image: linear-gradient(to bottom, rgba(122, 31, 43, 0) 0%, rgba(122, 31, 43, 0.55) 45%, #b8334a 90%, #f2a3b0 100%); animation-name: cs-flow-b; }
+                .cs-flow-c { background-image: linear-gradient(to left, rgba(122, 31, 43, 0) 0%, rgba(122, 31, 43, 0.55) 45%, #b8334a 90%, #f2a3b0 100%); animation-name: cs-flow-c; }
+                @keyframes cs-flow-a {
+                  0% { background-position: -220px 0; }
+                  56.7%, 100% { background-position: calc(100% + 220px) 0; }
+                }
+                @keyframes cs-flow-b {
+                  0%, 44.4% { background-position: 0 -220px; }
+                  66.9%, 100% { background-position: 0 calc(100% + 220px); }
+                }
+                @keyframes cs-flow-c {
+                  0%, 54.5% { background-position: calc(100% + 220px) 0; }
+                  100% { background-position: -220px 0; }
+                }
+                @media (prefers-reduced-motion: reduce) { .cs-flow { animation: none; } }
+              `}</style>
+              <div className="relative">
+                <div className="absolute left-[16.667%] right-[16.667%] top-9 h-[2px]" style={careerSupportDash('right')} aria-hidden="true" />
+                <div className="absolute left-[83.333%] top-9 w-[2px] h-[calc(100%+3rem)] -translate-x-1/2" style={careerSupportDash('bottom')} aria-hidden="true" />
+                <div className="cs-flow cs-flow-a absolute left-[16.667%] right-[16.667%] top-9 h-[2px]" aria-hidden="true" />
+                <div className="cs-flow cs-flow-b absolute left-[83.333%] top-9 w-[2px] h-[calc(100%+3rem)] -translate-x-1/2" aria-hidden="true" />
+                <div className="absolute -top-[52px] left-[calc(16.667%+14px)] flex items-start gap-2 text-left" aria-hidden="true">
+                  <svg width="46" height="40" viewBox="0 0 46 40" fill="none" stroke="#092744" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M44 6c-10-5-26-2-31 12-1.5 4.5-1.5 8 .5 12" />
+                    <path d="M7 24l6.5 7 6-8" />
+                  </svg>
+                  <span className="mt-1 font-[Manrope] text-[13px] font-semibold leading-[1.5] tracking-[.06em] text-[#092744]">
+                    <span className="text-[#b9a6ff]">6 MONTHS</span> JOB<br />ASSISTANCE
+                  </span>
+                </div>
+                <ol className="m-0 grid list-none grid-cols-6 p-0">
+                  {careerSupportSteps.slice(0, 3).map((step, index) => (
+                    <li className="col-span-2 list-none" key={step.label} style={{ gridColumnStart: index * 2 + 1 }}>
+                      <CareerSupportNode
+                        {...step}
+                        className={index === 2 ? 'relative flex flex-col items-center text-center' : 'flex flex-col items-center gap-4 text-center'}
+                        labelClassName={index === 2 ? 'absolute left-[calc(50%+52px)] top-9 w-[clamp(120px,14vw,180px)] -translate-y-1/2 text-left' : ''}
+                      />
+                    </li>
+                  ))}
+                </ol>
+              </div>
+
+              <div className="relative mt-12">
+                <div className="absolute left-[33.333%] right-[16.667%] top-9 h-[2px]" style={careerSupportDash('right')} aria-hidden="true" />
+                <div className="cs-flow cs-flow-c absolute left-[33.333%] right-[16.667%] top-9 h-[2px]" aria-hidden="true" />
+                <ol className="m-0 grid list-none grid-cols-6 p-0">
+                  {careerSupportSteps.slice(3).map((step, index) => (
+                    <li className="col-span-2 list-none" key={step.label} style={{ gridColumnStart: index * 2 + 2 }}>
+                      <CareerSupportNode {...step} className="flex flex-col items-center gap-4 text-center" />
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            </div>
+
+            {/* Mobile / tablet: vertical path */}
+            <div className="mt-10 hidden max-[900px]:block">
+              <p className="mb-6 font-[Manrope] text-[13px] font-semibold tracking-[.06em] text-[#092744]">
+                <span className="text-[#b9a6ff]">6 MONTHS</span> JOB ASSISTANCE
+              </p>
+              <div className="relative">
+                <div className="absolute bottom-9 left-[35px] top-9 w-[2px] -translate-x-1/2" style={careerSupportDash('bottom')} aria-hidden="true" />
+                <ol className="m-0 grid list-none gap-9 p-0">
+                  {careerSupportSteps.map((step) => (
+                    <li className="list-none" key={step.label}>
+                      <CareerSupportNode {...step} className="flex items-center gap-5 text-left" />
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            </div>
+          </div>
         </section>
 
         <section

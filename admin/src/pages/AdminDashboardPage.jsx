@@ -2584,7 +2584,7 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
               </section>
             </div>
 
-            <footer className="flex flex-wrap items-center justify-end gap-3 border-t border-slate-100 bg-slate-50/60 px-4 py-4 sm:px-6">
+            <footer className="flex flex-wrap items-center justify-start gap-3 border-t border-slate-100 bg-slate-50/60 px-4 py-4 sm:px-6">
               <button className={softButtonClass} onClick={closeCourseDrawer} type="button">Cancel</button>
               <button className={buttonClass} type="submit">{editingId ? <Pencil size={15} /> : <Plus size={16} />}{editingId ? 'Save changes' : 'Create course'}</button>
             </footer>
@@ -2994,6 +2994,7 @@ function CourseDetailsManager({ courses, onRefresh }) {
   const [addingLessonTo, setAddingLessonTo] = useState('');
   const [newLesson, setNewLesson] = useState({ title: '', description: '', videoUrl: '', durationMinutes: 0, preview: false });
   const [busy, setBusy] = useState(false);
+  const [imageUploading, setImageUploading] = useState(false);
   const [sectionsLoading, setSectionsLoading] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -3064,6 +3065,29 @@ function CourseDetailsManager({ courses, onRefresh }) {
 
   function removeListItem(field, index) {
     setForm((current) => ({ ...current, [field]: current[field].filter((_, itemIndex) => itemIndex !== index) }));
+  }
+
+  async function uploadUrlImage(event, category, applyUrl) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+      setError('Image must be a JPEG, PNG, or WebP file smaller than 5 MB.');
+      return;
+    }
+    setImageUploading(true);
+    setError('');
+    try {
+      const formData = new FormData();
+      formData.append('image', file);
+      formData.append('category', category);
+      const { url } = await apiRequest('/api/courses/image', { method: 'POST', body: formData });
+      applyUrl(url);
+    } catch (uploadError) {
+      setError(uploadError.message);
+    } finally {
+      setImageUploading(false);
+    }
   }
 
   async function perform(action, message) {

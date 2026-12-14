@@ -353,6 +353,9 @@ function CourseDetailsPage() {
   const upcoming = nextBatch(batches);
   const upcomingDate = upcoming ? dateParts(upcoming.startDate) : {};
   const isLive = course?.isLive === true || batches.length > 0 || ['live', 'live online', 'instructor-led', 'hybrid'].includes(text(course?.learningMode).toLowerCase());
+  const courseMode = String(course?.courseType || '').toLowerCase() === 'offline'
+    ? 'Offline'
+    : 'Online';
   const brochure = safeUrl(course?.brochureUrl);
   const related = catalog.filter(item => Number.isSafeInteger(Number(item.id)) && Number(item.id) > 0 && Number(item.id) !== courseId && text(course?.category) && text(item.category).toLowerCase() === text(course.category).toLowerCase()).slice(0, 3);
   const lessonTotal = Number(course?.lessons) > 0 ? Number(course.lessons) : sections.reduce((total, section) => total + section.lessons.length, 0);
@@ -411,8 +414,15 @@ function CourseDetailsPage() {
           <div className="-mt-[120px] border-b border-[#eee8eb] bg-[#faf7f8] pt-[120px]">
             <header className="mx-auto max-w-[1240px] px-5 pb-6 pt-7 sm:px-8 sm:pb-8 sm:pt-9">
               <div className="max-w-[880px]">
-                {isLive && <div className="mb-3 flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-[.1em] text-[#7A1F2B]"><span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full bg-[#7A1F2B]" /> Live training</span></div>}
-                <h1 className="m-0 break-words font-[Manrope] text-[clamp(1.75rem,3.5vw,2.75rem)] font-extrabold leading-[1.16] tracking-[-.04em] text-[#24212a]">{course.detailsPageHeading || course.title}</h1>
+                <div className="mb-3 flex flex-wrap items-center gap-2">
+                  {isLive && <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[.1em] text-[#7A1F2B]"><span className="size-2 rounded-full bg-[#7A1F2B]" /> Live training</span>}
+                </div>
+                <h1 className="m-0 flex flex-wrap items-center gap-3 break-words font-[Manrope] text-[clamp(1.75rem,3.5vw,2.75rem)] font-extrabold leading-[1.16] tracking-[-.04em] text-[#24212a]">
+                  <span>{course.detailsPageHeading || course.title}</span>
+                  <span className={`shrink-0 text-[clamp(1.75rem,3.5vw,2.75rem)] font-extrabold leading-[1.16] tracking-[-.04em] ${courseMode === 'Offline' ? 'text-[#2563eb]' : 'text-[#15803d]'}`}>
+                    {courseMode}
+                  </span>
+                </h1>
                 <p className="mb-0 mt-3 max-w-3xl whitespace-pre-line text-sm font-normal leading-6 text-[#66616c] sm:leading-7">{course.detailsPageSubheading || course.description || 'Explore the course content and enrollment options.'}</p>
                 <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-[#66616c]">{hasRating ? <button type="button" onClick={() => switchTab('Reviews', true)} className="inline-flex items-center gap-1.5 font-semibold text-[#8a5900] hover:underline"><Star size={16} fill="currentColor" /> {rating.toFixed(1)} / 5</button> : <span className="text-xs font-semibold text-[#7A1F2B]">New course</span>}{hasLearners && <span className="inline-flex items-center gap-1.5"><Users size={16} /> {learnerCount} learners</span>}{course.language && <span className="inline-flex items-center gap-1.5"><Globe size={16} /> {Array.isArray(course.language) ? course.language.join(', ') : course.language}</span>}{dateLabel(course.updatedAt) && <span>Updated {dateLabel(course.updatedAt)}</span>}</div>
                 <p className="mb-0 mt-3 text-sm text-[#66616c]">Created by <button type="button" onClick={() => switchTab('Instructor', true)} className="font-bold text-[#7A1F2B] hover:underline">{course.instructor || 'SCS Academy'}</button></p>
