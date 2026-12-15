@@ -180,7 +180,7 @@ function ClassEditor({ courses, initialClass, saving, error, onClose, onSave }) 
     setForm((current) => ({
       ...current,
       [name]: type === 'checkbox' ? checked : value,
-      ...(name === 'courseId' ? { teacher: courses.find((course) => String(course.id) === value)?.instructor || '' } : {}),
+      ...(name === 'courseId' ? { teacher: '' } : {}),
       ...(name === 'scheduledAt' ? { timeConfirmed: false } : {}),
     }));
   };
@@ -228,15 +228,15 @@ function ClassEditor({ courses, initialClass, saving, error, onClose, onSave }) 
               </span>
             </label>
             <label className={labelClass}>
-              Teacher
+              Teacher (optional)
               <span className="relative block">
-                <select className={`${fieldClass} appearance-none pr-10`} name="teacher" onChange={updateField} required value={form.teacher}>
-                  <option value="">Choose a course first</option>
+                <select className={`${fieldClass} appearance-none pr-10`} name="teacher" onChange={updateField} value={form.teacher}>
+                  <option value="">{selectedCourse ? 'No teacher assigned' : 'Choose a course first'}</option>
                   {selectedCourse?.instructor && <option value={selectedCourse.instructor}>{selectedCourse.instructor}</option>}
                 </select>
                 <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
               </span>
-              <span className="mt-1 block text-[11px] font-normal text-slate-400">Uses the instructor assigned to this course.</span>
+              <span className="mt-1 block text-[11px] font-normal text-slate-400">You can schedule a class without assigning a teacher.</span>
             </label>
             <div className={labelClass}>
               <span>Date and start time</span>
@@ -611,7 +611,7 @@ export default function AdminLiveClassManagement() {
           <div className="px-4 py-10 text-center sm:py-12">
             <h3 className="m-0 text-sm font-semibold text-slate-800">{classes.length ? 'No classes match this view' : 'No classes scheduled yet'}</h3>
             <p className="m-0 mt-1 text-sm text-slate-500">{classes.length ? 'Change the status filter or search for another class.' : 'Once you schedule a class, it will appear here.'}</p>
-            {!courses.length && <p className="m-0 mt-3 text-xs text-amber-700">Add a course with an instructor before scheduling a class.</p>}
+            {!courses.length && <p className="m-0 mt-3 text-xs text-amber-700">Add a course before scheduling a class.</p>}
           </div>
         )}
         {!loading && <footer className="border-t border-slate-200 px-4 py-2.5 text-xs text-slate-500">{visibleClasses.length} {visibleClasses.length === 1 ? 'class' : 'classes'}</footer>}

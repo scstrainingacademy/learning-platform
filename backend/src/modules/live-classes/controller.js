@@ -9,14 +9,10 @@ function sendError(response, status, message) {
   return response.status(status).json({ error: message });
 }
 
-async function findCourseAndTeacher(database, courseId, teacher) {
+async function findCourse(database, courseId) {
   const course = await database.collection('courses').findOne({ id: courseId });
   if (!course) return { error: 'The selected course was not found.' };
   if (course.status === 'archived') return { error: 'Archived courses cannot be assigned to a live class.' };
-  const instructor = String(course.instructor || '').trim();
-  if (!instructor || instructor.toLocaleLowerCase() !== teacher.toLocaleLowerCase()) {
-    return { error: 'Select the instructor assigned to the chosen course.' };
-  }
   return { course };
 }
 
@@ -24,13 +20,12 @@ export async function getLiveClassOptions(_request, response, next) {
   try {
     const database = await initializeCatalog();
     const courses = await database.collection('courses')
-      .find({ status: { $ne: 'archived' }, instructor: { $type: 'string', $ne: '' } }, { projection: { id: 1, title: 1, instructor: 1 } })
+      .find({ status: { $ne: 'archived' } }, { projection: { id: 1, title: 1, instructor: 1 } })
       .sort({ title: 1 })
       .toArray();
     response.json({
       courses: courses
         .map(({ id, title, instructor }) => ({ id, title, instructor: String(instructor || '').trim() }))
-        .filter((course) => course.instructor),
     });
   } catch (error) {
     next(error);
@@ -145,8 +140,8 @@ export async function createLiveClass(request, response, next) {
     if (normalized.error) return sendError(response, 400, normalized.error);
 
     const database = await initializeCatalog();
-    const { courseId, teacher } = normalized.value;
-    const assignment = await findCourseAndTeacher(database, courseId, teacher);
+    const { courseId } = normalized.value;
+    const assignment = await findCourse(database, courseId);
     if (assignment.error) return sendError(response, 400, assignment.error);
 
     const now = new Date();
@@ -181,8 +176,8 @@ export async function updateLiveClass(request, response, next) {
     if (existing.status === 'cancelled') return sendError(response, 409, 'Cancelled classes cannot be edited.');
     if (getLiveClassStatus(existing) === 'completed') return sendError(response, 409, 'Completed classes cannot be edited.');
 
-    const { courseId, teacher } = normalized.value;
-    const assignment = await findCourseAndTeacher(database, courseId, teacher);
+    const { courseId } = normalized.value;
+    const assignment = await findCourse(database, courseId);
     if (assignment.error) return sendError(response, 400, assignment.error);
     const updated = {
       ...existing,

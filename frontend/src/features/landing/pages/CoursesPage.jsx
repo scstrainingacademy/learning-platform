@@ -118,7 +118,6 @@ function CourseCard({ course, enrolled = false, isInCart = false, onAddToCart, o
           : <CourseDescription description={course.description} />)}
         {!enrolled && course.productType !== 'mock-interview' && (
           <div className="mt-3 space-y-1.5 border-t border-[#edf0f4] pt-3 text-[11px] font-semibold text-[#687789]">
-            {course.instructor && <p className="m-0 text-[#34495e]">Instructor: {course.instructor}</p>}
             {course.duration && <p className="m-0 flex items-center gap-1"><Clock3 size={13} /> Duration: {course.duration}</p>}
             {course.hours && <p className="m-0 flex items-center gap-1"><Clock3 size={13} /> Class hours: {course.hours}</p>}
             {(course.lectureDuration || course.assignmentDuration || course.projectDuration || course.practiceDuration) && (

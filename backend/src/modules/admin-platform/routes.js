@@ -8,12 +8,13 @@ import {
 import {
   createContent, createCoupon, createCourseSection, createPublicSupportTicket, createSupportTicket,
   createLesson, createManualEnrollment, createPromotion, deleteContent, deleteCourseSection,
-  createReview, deleteLesson, deletePromotion, deleteReview, exportReport, getAnalytics, importCourses,
+  createReview, deleteLesson, deletePromotion, deleteReview, deleteSupportTicket, exportReport, getAnalytics, importCourses,
   listContent, listCourseSections, listCoupons, listPromotions, listPublicContent,
   listReviews, listReviewsPublic, listSettings, listSupportTickets,
   revokeEnrollment, saveSettings,
   sendCampaign, transferEnrollment, updateContent, uploadBannerImage, validateCoupon,
-  updateCoupon, updateCourseSection, updateLesson, updateSupportTicket, listLearnerProfile, listCourseContent,
+  updateCoupon, updateCourseSection, updateLesson, updateSupportTicket, verifySupportTicketIdentity,
+  sendSupportLoginCode, listLearnerProfile, listCourseContent,
 } from './controller.js';
 
 const adminRouter = Router();
@@ -106,6 +107,9 @@ adminRouter.post('/campaigns/send', requireAdminRoles('owner', 'support'), sendC
 
 adminRouter.get('/support/tickets', requireAdminRoles('owner', 'support'), listSupportTickets);
 adminRouter.patch('/support/tickets/:id', requireAdminRoles('owner', 'support'), updateSupportTicket);
+adminRouter.delete('/support/tickets/:id', requireAdminRoles('owner', 'support'), deleteSupportTicket);
+adminRouter.post('/support/tickets/:id/verify-identity', requireAdminRoles('owner', 'support'), verifySupportTicketIdentity);
+adminRouter.post('/support/tickets/:id/login-code', requireAdminRoles('owner', 'support'), sendSupportLoginCode);
 adminRouter.get('/reviews', requireAdminRoles('owner', 'course_manager', 'support'), listReviews);
 
 publicRouter.get('/content', listPublicContent);

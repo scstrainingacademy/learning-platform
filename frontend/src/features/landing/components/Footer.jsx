@@ -31,11 +31,12 @@ function WhatsAppIcon({ size = 21, strokeWidth = 1.8, ...props }) {
   );
 }
 import { getJson } from '../../../services/api.js';
+import JoinApplication from './JoinApplication.jsx';
 
 const quickLinks = [
   { label: 'Home', href: '/' },
   { label: 'About Us', href: '/#how-it-works' },
-  { label: 'Contact Us', href: '/support' },
+  { label: 'Contact Us', href: '/support', action: 'contact' },
   { label: 'Learn BIM', href: '/bim' },
   { label: 'Refund Policy', href: '/refund-policy' },
   { label: 'Privacy Policy', href: '/privacy-policy' },
@@ -44,8 +45,8 @@ const quickLinks = [
 
 const officeLinks = [
   {
-    label: 'SCS Training Academy, Infocity / Master Canteen Tech Corridor, Bhubaneswar, Odisha 751024',
-    href: 'https://www.google.com/maps/search/?api=1&query=SCS+Training+Academy+Infocity+Master+Canteen+Tech+Corridor+Bhubaneswar+751024',
+    label: 'SCS Training Academy, 549/1653 Bomikhal (Near Saheed Nagar Railway Level Crossing), Bomikhal, Bhubaneswar-751010 (ODISHA).',
+    href: 'https://www.google.com/maps/search/?api=1&query=SCS+Training+Academy+549%2F1653+Bomikhal+Near+Saheed+Nagar+Railway+Level+Crossing+Bhubaneswar+751010+Odisha',
     icon: MapPin,
   },
   {
@@ -71,12 +72,25 @@ const socialLinks = [
 const linkClass =
   'group inline-flex w-full items-start gap-2 text-sm leading-[1.55] !text-[#686674] no-underline transition-colors duration-200 hover:!text-[#6048b7]';
 
-function FooterColumn({ title, links }) {
+function FooterColumn({ title, links, onContactUs }) {
   return (
     <nav className="grid content-start gap-3" aria-label={title}>
       <h2 className="m-0 mb-1 min-h-5 text-sm font-bold uppercase tracking-[.16em] text-[#24232d]">{title}</h2>
-      {links.map(({ label, href, courseMode, icon: Icon }) => {
+      {links.map(({ label, href, courseMode, icon: Icon, action }) => {
         const isExternal = /^https?:\/\//i.test(href);
+        if (action === 'contact') {
+          return (
+            <button
+              key={label}
+              type="button"
+              className={`${linkClass} cursor-pointer border-0 bg-transparent p-0 text-left`}
+              onClick={onContactUs}
+            >
+              <span className="h-px w-0 bg-[#7ae8d5] transition-all duration-200 group-hover:w-3" aria-hidden="true" />
+              <span>{label}</span>
+            </button>
+          );
+        }
 
         return (
           <a
@@ -108,6 +122,7 @@ function FooterColumn({ title, links }) {
 
 function Footer({ logoSrc = '/images/logo.png' }) {
   const [courseLinks, setCourseLinks] = useState([]);
+  const [contactOpen, setContactOpen] = useState(false);
   const scrollToTop = () => window.scrollTo({ top: 0, behavior: 'smooth' });
 
   useEffect(() => {
@@ -151,11 +166,11 @@ function Footer({ logoSrc = '/images/logo.png' }) {
           {/* Brand */}
           <div className="max-w-[330px]">
             <a
-              className="-translate-y-2 flex h-[68px] w-[176px] items-center overflow-hidden no-underline max-[480px]:h-[68px] max-[480px]:w-[160px]"
+              className="-translate-y-2 flex h-[100px] w-full max-w-[330px] items-center overflow-hidden no-underline max-[480px]:h-[88px]"
               href="/"
               aria-label="SCS Academy home"
             >
-              <img className="h-full w-full scale-[1.45] object-contain object-center" src={logoSrc} alt="SCS Academy" />
+              <img className="h-full w-full -translate-x-12 object-contain object-center" src={logoSrc} alt="SCS Academy" />
             </a>
 
             <p className="-mt-1 mb-0 max-w-[310px] text-left text-sm leading-[1.7] text-[#686674] max-[480px]:-mt-1 max-[480px]:text-xs max-[480px]:leading-[1.55]">
@@ -180,7 +195,7 @@ function Footer({ logoSrc = '/images/logo.png' }) {
 
           </div>
 
-          <FooterColumn title="Quick Links" links={quickLinks} />
+          <FooterColumn title="Quick Links" links={quickLinks} onContactUs={() => setContactOpen(true)} />
           <FooterColumn
             title="Our Courses"
             links={courseLinks}
@@ -205,6 +220,14 @@ function Footer({ logoSrc = '/images/logo.png' }) {
           <span aria-hidden="true" />
         </div>
       </div>
+      {contactOpen && (
+        <JoinApplication
+          onClose={() => setContactOpen(false)}
+          onComplete={(message) => {
+            window.dispatchEvent(new CustomEvent('scs-contact-complete', { detail: message }));
+          }}
+        />
+      )}
     </footer>
   );
 }

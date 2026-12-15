@@ -112,7 +112,7 @@ export async function createCourse(request, response, next) {
       return sendError(response, 400, 'status must be draft, published, or archived.');
     }
     const fields = courseFields(request.body);
-    const instructor = fields.instructor.trim();
+    const instructor = fields.instructor?.trim() || 'SCS Academy';
     const course = {
       id: await nextCatalogId('courses'),
       ...fields,
@@ -161,7 +161,7 @@ export async function updateCourse(request, response, next) {
     const updated = { ...course, ...changes };
     const validationError = validateCourse(updated);
     if (validationError) return sendError(response, 400, validationError);
-    const instructor = updated.instructor.trim();
+    const instructor = updated.instructor?.trim() || 'SCS Academy';
     const saved = {
       ...updated,
       title: updated.title.trim(),

@@ -147,7 +147,7 @@ function ClassCard({ item, onDetails }) {
           )}
         </div>
         <div className="mt-3 space-y-2 border-t border-[#edf0f4] pt-3 text-[15px] font-semibold text-[#687789]">
-          <p className="m-0 flex items-center gap-2"><UserRound size={15} /> Teacher: {item.teacher}</p>
+          {item.teacher && <p className="m-0 flex items-center gap-2"><UserRound size={15} /> Teacher: {item.teacher}</p>}
           <p className="m-0 flex items-center gap-2"><CalendarDays size={15} /> {formatDate(start)}</p>
           <p className="m-0 flex items-center gap-2"><Clock3 size={15} /> {formatTime(start)} · {item.durationMinutes} min</p>
         </div>

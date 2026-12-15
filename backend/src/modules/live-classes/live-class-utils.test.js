@@ -23,6 +23,20 @@ test('normalizes valid live-class fields and rejects invalid duration', () => {
   assert.match(normalizeLiveClassInput({ ...validInput, durationMinutes: 0 }).error, /Duration/);
 });
 
+test('allows scheduling a class without a teacher', () => {
+  const result = normalizeLiveClassInput({ ...validInput, teacher: '' });
+  assert.equal(result.error, undefined);
+  assert.equal(result.value.teacher, '');
+  assert.equal(isCompleteLiveClassRecord({
+    id: 4,
+    title: 'Design workshop',
+    courseId: 12,
+    teacher: '',
+    scheduledAt: new Date('2027-01-15T10:00:00.000Z'),
+    durationMinutes: 60,
+  }), true);
+});
+
 test('derives upcoming, live, completed, and cancelled statuses from the schedule', () => {
   const liveClass = { scheduledAt: '2027-01-15T10:00:00.000Z', durationMinutes: 60, status: 'scheduled' };
   assert.equal(getLiveClassStatus(liveClass, new Date('2027-01-15T09:59:59.000Z')), 'upcoming');

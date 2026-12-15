@@ -39,10 +39,6 @@ function CourseCard({ course, onAddToCart, onBuyNow, onContinue, isWishlisted = 
           <span>{course.level}</span>
         </div>
         <h3>{course.title}</h3>
-        <div className="course-instructor">
-          <div className="avatar avatar-small">{course.initials}</div>
-          <span>{course.instructor}</span>
-        </div>
         {durationFacts.length > 0 && (
           <div className="course-facts">
             {durationFacts.map(([label, value]) => (

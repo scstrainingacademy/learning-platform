@@ -6,7 +6,7 @@ function getFromAddress() {
   return process.env.RESEND_FROM || process.env.SMTP_FROM || process.env.SMTP_USER || 'SCS Academy <no-reply@scstrainingacademy.com>';
 }
 
-async function sendWithResend({ to, subject, text, html }) {
+async function sendWithResend({ to, replyTo, subject, text, html }) {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) throw new Error('RESEND_API_KEY is not configured.');
 
@@ -19,6 +19,7 @@ async function sendWithResend({ to, subject, text, html }) {
     body: JSON.stringify({
       from: getFromAddress(),
       to: Array.isArray(to) ? to : [to],
+      ...(replyTo ? { reply_to: replyTo } : {}),
       subject,
       text,
       ...(html ? { html } : {}),
@@ -31,7 +32,7 @@ async function sendWithResend({ to, subject, text, html }) {
   }
 }
 
-async function sendWithSmtp({ to, subject, text, html }) {
+async function sendWithSmtp({ to, replyTo, subject, text, html }) {
   if (!process.env.SMTP_USER || !process.env.SMTP_PASSWORD) {
     throw new Error('Email delivery is not configured. Set RESEND_API_KEY, or SMTP_USER and SMTP_PASSWORD.');
   }
@@ -54,6 +55,7 @@ async function sendWithSmtp({ to, subject, text, html }) {
   await transporter.sendMail({
     from: process.env.SMTP_FROM || process.env.SMTP_USER,
     to,
+    ...(replyTo ? { replyTo } : {}),
     subject,
     text,
     ...(html ? { html } : {}),
@@ -62,8 +64,13 @@ async function sendWithSmtp({ to, subject, text, html }) {
 
 export async function sendEmail(message) {
   if (process.env.RESEND_API_KEY) {
-    await sendWithResend(message);
-    return;
+    try {
+      await sendWithResend(message);
+      return;
+    } catch (error) {
+      if (!process.env.SMTP_USER || !process.env.SMTP_PASSWORD) throw error;
+      console.error('Resend delivery failed; attempting SMTP fallback:', error);
+    }
   }
   await sendWithSmtp(message);
 }

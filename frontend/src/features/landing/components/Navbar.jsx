@@ -67,7 +67,7 @@ function Navbar({ onAuth, logoSrc = '/images/logo.png', isHomePageOverride, disa
   const navigate = useNavigate();
   const isHomePage = isHomePageOverride ?? window.location.pathname === '/';
   const [menuOpen, setMenuOpen] = useState(false);
-  const [isCompactNav, setIsCompactNav] = useState(() => window.matchMedia('(max-width: 980px)').matches);
+  const [isCompactNav, setIsCompactNav] = useState(() => window.matchMedia('(max-width: 1239px)').matches);
   const [compactNavHeight, setCompactNavHeight] = useState(0);
   const navigationRef = useRef(null);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -200,7 +200,7 @@ function Navbar({ onAuth, logoSrc = '/images/logo.png', isHomePageOverride, disa
   }, []);
 
   useEffect(() => {
-    const updateCompactNav = () => setIsCompactNav(window.matchMedia('(max-width: 980px)').matches);
+    const updateCompactNav = () => setIsCompactNav(window.matchMedia('(max-width: 1239px)').matches);
     window.addEventListener('resize', updateCompactNav, { passive: true });
     return () => window.removeEventListener('resize', updateCompactNav);
   }, []);
@@ -209,7 +209,7 @@ function Navbar({ onAuth, logoSrc = '/images/logo.png', isHomePageOverride, disa
     if (isCompactNav && menuOpen) {
       setCompactNavHeight(navigationRef.current?.scrollHeight ?? 0);
     }
-  }, [isCompactNav, menuOpen, user]);
+  }, [isCompactNav, menuOpen, notificationsOpen, user]);
 
   useEffect(() => {
     if (!profileOpen) return undefined;
@@ -270,11 +270,15 @@ function Navbar({ onAuth, logoSrc = '/images/logo.png', isHomePageOverride, disa
     window.dispatchEvent(new CustomEvent('scs-auth', { detail: mode }));
   };
 
-  const closeMenu = () => setMenuOpen(false);
+  const closeMenu = () => {
+    setMenuOpen(false);
+    setNotificationsOpen(false);
+  };
   const toggleMenu = () => {
     if (!menuOpen && isCompactNav) {
       setCompactNavHeight(navigationRef.current?.scrollHeight ?? 0);
     }
+    if (menuOpen) setNotificationsOpen(false);
     setMenuOpen((isOpen) => !isOpen);
   };
 
@@ -370,8 +374,8 @@ function Navbar({ onAuth, logoSrc = '/images/logo.png', isHomePageOverride, disa
   };
 
   return (
-    <header className={`${isHomePage ? 'fixed' : 'sticky'} inset-x-0 top-0 z-50 h-[96px] px-4 pt-6 max-[980px]:h-[78px] max-[980px]:px-2 max-[980px]:pt-4`}>
-      <div className={`relative mx-auto flex h-[72px] w-full max-w-[1240px] items-center justify-between gap-[clamp(18px,3vw,40px)] border bg-white px-[clamp(18px,2.4vw,36px)] text-[#202330] transition-[translate,border-radius,box-shadow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none max-[980px]:h-[62px] max-[980px]:px-[18px] ${showScrolledStyle ? '-translate-y-6 max-[980px]:-translate-y-4 rounded-t-none rounded-b-[28px] border-transparent shadow-[0_8px_24px_#15162918]' : 'translate-y-0 rounded-2xl border-[#e7e9ef] shadow-[0_8px_30px_#15162920]'}`}>
+    <header className={`${isHomePage ? 'fixed' : 'sticky'} inset-x-0 top-0 z-50 h-[96px] px-4 pt-6 max-[1240px]:h-[78px] max-[1240px]:px-2 max-[1240px]:pt-4`}>
+      <div className={`relative mx-auto flex h-[72px] w-full max-w-[1240px] items-center justify-start gap-[clamp(12px,1.5vw,24px)] border bg-white px-[clamp(18px,2.4vw,36px)] text-[#202330] transition-[translate,border-radius,box-shadow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none max-[1240px]:h-[62px] max-[1240px]:justify-between max-[1240px]:px-[18px] ${showScrolledStyle ? '-translate-y-6 max-[1240px]:-translate-y-4 rounded-t-none rounded-b-[28px] border-transparent shadow-[0_8px_24px_#15162918]' : 'translate-y-0 rounded-2xl border-[#e7e9ef] shadow-[0_8px_30px_#15162920]'}`}>
       <div
         aria-hidden="true"
         className={`pointer-events-none absolute inset-0 rounded-[inherit] transition-opacity duration-500 motion-reduce:transition-none ${showScrolledStyle ? 'opacity-100' : 'opacity-0'}`}
@@ -379,12 +383,12 @@ function Navbar({ onAuth, logoSrc = '/images/logo.png', isHomePageOverride, disa
       >
         <div className="absolute inset-0 rounded-[inherit]" style={ringStyle} />
       </div>
-      <a className="relative z-10 inline-flex h-[68px] w-[148px] shrink-0 items-center overflow-hidden no-underline max-[980px]:h-[58px] max-[980px]:w-[132px] max-[380px]:w-[96px]" href="/" aria-label="SCS Academy home" onClick={closeMenu}>
-        <img className="h-full w-full scale-[1.45] object-contain object-center max-[980px]:scale-[1.35]" src={logoSrc} alt="SCS Academy" />
+      <a className="relative z-10 inline-flex h-[68px] w-[clamp(170px,18vw,210px)] shrink-0 items-center overflow-hidden no-underline max-[1240px]:h-[58px]" href="/" aria-label="SCS Academy home" onClick={closeMenu}>
+        <img className="h-full w-full object-contain object-left" src={logoSrc} alt="SCS Academy" />
       </a>
       <button
         type="button"
-        className="relative z-10 hidden size-[35px] place-items-center rounded-md border border-[#dfe3ea] bg-white text-[#24384d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#64748b] max-[980px]:order-3 max-[980px]:ml-1 max-[980px]:grid max-[380px]:size-8"
+        className="relative z-10 hidden size-[35px] place-items-center rounded-md border border-[#dfe3ea] bg-white text-[#24384d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#64748b] max-[1240px]:order-3 max-[1240px]:ml-1 max-[1240px]:grid max-[380px]:size-8"
         aria-label={menuOpen ? 'Close navigation' : 'Open navigation'}
         aria-expanded={menuOpen}
         aria-controls="marketing-navigation"
@@ -395,7 +399,7 @@ function Navbar({ onAuth, logoSrc = '/images/logo.png', isHomePageOverride, disa
       <nav
         ref={navigationRef}
         id="marketing-navigation"
-        className="relative z-10 flex flex-1 items-center gap-[clamp(16px,2vw,28px)] text-[#303545] transition-[height,opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none max-[980px]:absolute max-[980px]:top-[61px] max-[980px]:right-0 max-[980px]:left-0 max-[980px]:flex-col max-[980px]:items-stretch max-[980px]:gap-0 max-[980px]:min-h-0 max-[980px]:overflow-hidden max-[980px]:border max-[980px]:border-t-0 max-[980px]:border-[#e7e9ef] max-[980px]:bg-white max-[980px]:px-[17px] max-[980px]:pb-4 max-[980px]:pt-2 max-[980px]:shadow-[0_12px_20px_#15162918]"
+        className={`relative z-10 flex flex-1 items-center justify-start ${user ? 'gap-3' : 'gap-2'} max-[1280px]:gap-1 text-[#303545] transition-[height,opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none max-[1240px]:absolute max-[1240px]:top-[61px] max-[1240px]:right-0 max-[1240px]:left-0 max-[1240px]:flex-col max-[1240px]:items-stretch max-[1240px]:justify-start max-[1240px]:gap-0 max-[1240px]:min-h-0 max-[1240px]:overflow-hidden max-[1240px]:border max-[1240px]:border-t-0 max-[1240px]:border-[#e7e9ef] max-[1240px]:bg-white max-[1240px]:px-[17px] max-[1240px]:pb-4 max-[1240px]:pt-2 max-[1240px]:shadow-[0_12px_20px_#15162918]`}
         style={{
           height: isCompactNav ? `${menuOpen ? compactNavHeight : 0}px` : 'auto',
           opacity: isCompactNav && !menuOpen ? 0 : 1,
@@ -406,12 +410,12 @@ function Navbar({ onAuth, logoSrc = '/images/logo.png', isHomePageOverride, disa
         inert={isCompactNav && !menuOpen ? '' : undefined}
         aria-label="Main navigation"
       >
-        <a className="text-[15px] font-bold text-[#171923] no-underline transition-colors hover:text-[#6048b7] max-[980px]:border-b max-[980px]:border-[#edf0f4] max-[980px]:px-[3px] max-[980px]:py-3" href="/bim" onClick={closeMenu}>Learn BIM</a>
-        <a className="text-[15px] font-bold text-[#171923] no-underline transition-colors hover:text-[#6048b7] max-[980px]:border-b max-[980px]:border-[#edf0f4] max-[980px]:px-[3px] max-[980px]:py-3" href="/#courses" onClick={(event) => scrollToSection(event, 'courses')}>Explore courses</a>
-        <a className="text-[15px] font-bold text-[#171923] no-underline transition-colors hover:text-[#6048b7] max-[980px]:border-b max-[980px]:border-[#edf0f4] max-[980px]:px-[3px] max-[980px]:py-3" href="/#how-it-works" onClick={(event) => scrollToSection(event, 'how-it-works')}>About SAS Academy</a>
-        <a className="text-[15px] font-bold text-[#171923] no-underline transition-colors hover:text-[#6048b7] max-[980px]:border-b max-[980px]:border-[#edf0f4] max-[980px]:px-[3px] max-[980px]:py-3" href="/#stories" onClick={(event) => scrollToSection(event, 'stories')}>Our learners</a>
+        <a className="shrink-0 whitespace-nowrap text-[14px] font-bold text-[#171923] no-underline transition-colors hover:text-[#6048b7] max-[1240px]:px-[3px] max-[1240px]:py-3" href="/bim" onClick={closeMenu}>Learn BIM</a>
+        <a className="shrink-0 whitespace-nowrap text-[14px] font-bold text-[#171923] no-underline transition-colors hover:text-[#6048b7] max-[1240px]:px-[3px] max-[1240px]:py-3" href="/#courses" onClick={(event) => scrollToSection(event, 'courses')}>Explore courses</a>
+        <a className="shrink-0 whitespace-nowrap text-[14px] font-bold text-[#171923] no-underline transition-colors hover:text-[#6048b7] max-[1240px]:px-[3px] max-[1240px]:py-3" href="/#how-it-works" onClick={(event) => scrollToSection(event, 'how-it-works')}>About SAS Academy</a>
+        <a className="shrink-0 whitespace-nowrap text-[14px] font-bold text-[#171923] no-underline transition-colors hover:text-[#6048b7] max-[1240px]:px-[3px] max-[1240px]:py-3" href="/#stories" onClick={(event) => scrollToSection(event, 'stories')}>Our learners</a>
         <a
-          className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-2 text-[14px] font-bold text-emerald-600 no-underline transition-colors hover:text-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#64748b] max-[980px]:mt-1 max-[980px]:min-h-11 max-[980px]:justify-center max-[980px]:border-b max-[980px]:border-[#edf0f4] max-[980px]:px-[3px]"
+          className="inline-flex min-h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-2 text-[14px] font-bold text-emerald-600 no-underline transition-colors hover:text-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#64748b] max-[1240px]:mt-1 max-[1240px]:min-h-11 max-[1240px]:justify-center max-[1240px]:px-[3px]"
           style={{ color: '#059669' }}
           href="/live-classes"
           onClick={(event) => {
@@ -428,127 +432,140 @@ function Navbar({ onAuth, logoSrc = '/images/logo.png', isHomePageOverride, disa
           </span>
           Live Classes
         </a>
-        {!user && (
-          <div className="mt-3 flex items-center gap-2 min-[981px]:hidden">
-            <button className="min-h-10 cursor-pointer rounded-md border border-[#dfe3ea] bg-white px-4 font-['DM_Sans'] text-[14px] font-bold text-[#24384d] transition-colors hover:border-[#aeb8c6] hover:bg-[#f8fafc]" onClick={() => openAuth('login')}>Login</button>
-            <button className="inline-flex min-h-10 cursor-pointer items-center gap-[7px] rounded-full border border-[#dfe3ea] bg-white px-4 font-['DM_Sans'] text-[14px] font-bold text-[#202330] transition-colors hover:border-[#aeb8c6] hover:bg-[#f8fafc]" onClick={() => openAuth('join')}>
-              Join now <ArrowUpRight size={15} />
+        <div className="ml-auto flex shrink-0 items-center gap-1 max-[1240px]:order-first max-[1240px]:mb-3 max-[1240px]:ml-0 max-[1240px]:w-full max-[1240px]:flex-col max-[1240px]:items-stretch max-[1240px]:gap-0 max-[1240px]:border-b max-[1240px]:border-[#e7e9ef] max-[1240px]:pb-3">
+          <div ref={notificationWrapperRef} className="relative">
+            <button
+              type="button"
+              className="relative inline-flex size-10 shrink-0 items-center justify-center rounded-full text-[#7A1F2B] transition-colors hover:bg-[#fff3eb] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#64748b] max-[1240px]:h-11 max-[1240px]:w-full max-[1240px]:justify-start max-[1240px]:gap-3 max-[1240px]:rounded-none max-[1240px]:px-[3px]"
+              aria-label={unreadCount ? `Notifications, ${unreadCount} unread` : 'Notifications'}
+              title="Notifications"
+              aria-expanded={notificationsOpen}
+              aria-controls="notifications-panel"
+              onClick={() => {
+                if (!user) {
+                  openAuth('login');
+                  return;
+                }
+                setNotificationsOpen((open) => !open);
+              }}
+            >
+              <Bell size={21} strokeWidth={1.8} />
+              <span className="hidden max-[1240px]:inline">Notifications</span>
+              {unreadCount > 0 && (
+                <span className="absolute -right-0.5 -top-0.5 grid min-h-[18px] min-w-[18px] place-items-center rounded-full border-2 border-white bg-[#E97832] px-1 text-[9px] font-bold leading-none text-white">
+                  {unreadCount > 99 ? '99+' : unreadCount}
+                </span>
+              )}
             </button>
-          </div>
-        )}
-      </nav>
-      <div className="relative z-10 ml-auto flex shrink-0 items-center gap-[10px] max-[980px]:order-2 max-[980px]:gap-0">
-          <div className="flex shrink-0 items-center gap-1">
-            <div ref={notificationWrapperRef} className="relative">
-              <button
-                type="button"
-                className="relative inline-flex size-10 shrink-0 items-center justify-center rounded-full text-[#7A1F2B] transition-colors hover:bg-[#fff3eb] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#64748b] max-[980px]:size-8 max-[380px]:size-[30px]"
-                aria-label={unreadCount ? `Notifications, ${unreadCount} unread` : 'Notifications'}
-                title="Notifications"
-                aria-expanded={notificationsOpen}
-                aria-controls="notifications-panel"
-                onClick={() => {
-                  if (!user) {
-                    openAuth('login');
-                    return;
-                  }
-                  setNotificationsOpen((open) => !open);
-                }}
+            {notificationsOpen && (
+              <section
+                id="notifications-panel"
+                className="absolute right-0 top-[48px] z-[70] w-[360px] max-w-[calc(100vw-24px)] overflow-hidden rounded-none border border-[#e1e3ea] bg-white shadow-[0_18px_50px_#1718272e] max-[1240px]:static max-[1240px]:mt-1 max-[1240px]:w-full max-[1240px]:max-w-full"
+                role="dialog"
+                aria-label="Notifications"
               >
-                <Bell size={21} strokeWidth={1.8} />
-                {unreadCount > 0 && (
-                  <span className="absolute -right-0.5 -top-0.5 grid min-h-[18px] min-w-[18px] place-items-center rounded-full border-2 border-white bg-[#E97832] px-1 text-[9px] font-bold leading-none text-white">
-                    {unreadCount > 99 ? '99+' : unreadCount}
-                  </span>
-                )}
-              </button>
-              {notificationsOpen && (
-                <section
-                  id="notifications-panel"
-                  className="absolute right-0 top-[48px] z-[70] w-[360px] max-w-[calc(100vw-24px)] overflow-hidden rounded-none border border-[#e1e3ea] bg-white shadow-[0_18px_50px_#1718272e] max-[380px]:w-[320px]"
-                  role="dialog"
-                  aria-label="Notifications"
-                >
-                  <div className="flex min-h-[52px] items-center justify-between border-b border-[#eceef3] px-4">
-                    <div>
-                      <h2 className="m-0 text-sm font-bold text-[#252735]">Notifications</h2>
-                      {unreadCount > 0 && <p className="m-0 mt-0.5 text-[11px] text-[#85899a]">{unreadCount} unread</p>}
-                    </div>
-                    <div className="flex items-center gap-3">
-                      {unreadCount > 0 && (
-                        <button type="button" className="text-[12px] font-bold text-[#7A1F2B] hover:underline" onClick={markAllNotificationsRead}>Mark all read</button>
-                      )}
-                      {notifications.length > 0 && (
-                        <button
-                          type="button"
-                          className="inline-flex items-center gap-1 text-[12px] font-bold text-[#7A1F2B] hover:underline disabled:cursor-wait disabled:opacity-60"
-                          disabled={clearingNotifications}
-                          onClick={clearAllNotifications}
-                        >
-                          <Trash2 size={13} />{clearingNotifications ? 'Clearing…' : 'Clear all'}
-                        </button>
-                      )}
-                    </div>
+                <div className="flex min-h-[52px] items-center justify-between border-b border-[#eceef3] px-4">
+                  <div>
+                    <h2 className="m-0 text-sm font-bold text-[#252735]">Notifications</h2>
+                    {unreadCount > 0 && <p className="m-0 mt-0.5 text-[11px] text-[#85899a]">{unreadCount} unread</p>}
                   </div>
-                  <div className="max-h-[420px] overflow-y-auto">
-                    {notificationsLoading && notifications.length === 0 ? (
-                      <p className="m-0 px-4 py-8 text-center text-sm text-[#777582]">Loading notifications…</p>
-                    ) : notificationsError ? (
-                      <p className="m-0 px-4 py-5 text-center text-sm text-red-700" role="alert">{notificationsError}</p>
-                    ) : notifications.length === 0 ? (
-                      <div className="px-6 py-8 text-center">
-                        <Bell className="mx-auto text-[#b8bcc8]" size={26} />
-                        <p className="mb-0 mt-2 text-sm font-semibold text-[#555b6d]">You're all caught up</p>
-                        <p className="mb-0 mt-1 text-xs text-[#85899a]">New payment, course, and support updates will appear here.</p>
-                      </div>
-                    ) : notifications.map((notification) => (
+                  <div className="flex items-center gap-3">
+                    {unreadCount > 0 && (
+                      <button type="button" className="text-[12px] font-bold text-[#7A1F2B] hover:underline" onClick={markAllNotificationsRead}>Mark all read</button>
+                    )}
+                    {notifications.length > 0 && (
                       <button
                         type="button"
-                        key={notification.id}
-                        className="flex w-full items-start gap-3 border-b border-[#f0f1f4] bg-white px-4 py-3 text-left transition-colors last:border-b-0"
-                        onClick={() => markNotificationRead(notification)}
+                        className="inline-flex items-center gap-1 text-[12px] font-bold text-[#7A1F2B] hover:underline disabled:cursor-wait disabled:opacity-60"
+                        disabled={clearingNotifications}
+                        onClick={clearAllNotifications}
                       >
-                        <span className={`mt-1.5 size-2 shrink-0 rounded-full ${notification.read ? 'bg-[#cfd3dc]' : 'bg-[#E97832]'}`} aria-hidden="true" />
-                        <span className="min-w-0 flex-1">
-                          <strong className="block text-[13px] leading-5 text-[#2f3040]">{notification.title}</strong>
-                          <span className="mt-0.5 block text-[12px] leading-5 text-[#74798a]">{notification.body}</span>
-                        </span>
-                        {notification.createdAt && formatNotificationAge(notification.createdAt) && (
-                          <time className="shrink-0 pt-0.5 text-right text-[10px] font-medium text-[#9a9dab]" dateTime={notification.createdAt}>
-                            {formatNotificationAge(notification.createdAt)}
-                          </time>
-                        )}
+                        <Trash2 size={13} />{clearingNotifications ? 'Clearing…' : 'Clear all'}
                       </button>
-                    ))}
+                    )}
                   </div>
-                </section>
-              )}
-            </div>
-            <a
-              href="/wishlist"
-              className="relative inline-flex size-10 shrink-0 items-center justify-center rounded-full text-[#7A1F2B] transition-colors hover:bg-[#fff3eb] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#64748b] max-[980px]:size-8 max-[380px]:size-[30px]"
-              aria-label="Wishlist"
-            >
-              <Heart size={21} strokeWidth={1.8} />
-            </a>
+                </div>
+                <div className="max-h-[420px] overflow-y-auto">
+                  {notificationsLoading && notifications.length === 0 ? (
+                    <p className="m-0 px-4 py-8 text-center text-sm text-[#777582]">Loading notifications…</p>
+                  ) : notificationsError ? (
+                    <p className="m-0 px-4 py-5 text-center text-sm text-red-700" role="alert">{notificationsError}</p>
+                  ) : notifications.length === 0 ? (
+                    <div className="px-6 py-8 text-center">
+                      <Bell className="mx-auto text-[#b8bcc8]" size={26} />
+                      <p className="mb-0 mt-2 text-sm font-semibold text-[#555b6d]">You're all caught up</p>
+                      <p className="mb-0 mt-1 text-xs text-[#85899a]">New payment, course, and support updates will appear here.</p>
+                    </div>
+                  ) : notifications.map((notification) => (
+                    <button
+                      type="button"
+                      key={notification.id}
+                      className="flex w-full items-start gap-3 border-b border-[#f0f1f4] bg-white px-4 py-3 text-left transition-colors last:border-b-0"
+                      onClick={() => markNotificationRead(notification)}
+                    >
+                      <span className={`mt-1.5 size-2 shrink-0 rounded-full ${notification.read ? 'bg-[#cfd3dc]' : 'bg-[#E97832]'}`} aria-hidden="true" />
+                      <span className="min-w-0 flex-1">
+                        <strong className="block text-[13px] leading-5 text-[#2f3040]">{notification.title}</strong>
+                        <span className="mt-0.5 block text-[12px] leading-5 text-[#74798a]">{notification.body}</span>
+                      </span>
+                      {notification.createdAt && formatNotificationAge(notification.createdAt) && (
+                        <time className="shrink-0 pt-0.5 text-right text-[10px] font-medium text-[#9a9dab]" dateTime={notification.createdAt}>
+                          {formatNotificationAge(notification.createdAt)}
+                        </time>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
           </div>
           <a
+            href="/wishlist"
+            className="relative inline-flex size-10 shrink-0 items-center justify-center rounded-full text-[#7A1F2B] transition-colors hover:bg-[#fff3eb] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#64748b] max-[1240px]:h-11 max-[1240px]:w-full max-[1240px]:justify-start max-[1240px]:gap-3 max-[1240px]:rounded-none max-[1240px]:px-[3px]"
+            aria-label="Wishlist"
+            onClick={closeMenu}
+          >
+            <Heart size={21} strokeWidth={1.8} />
+            <span className="hidden max-[1240px]:inline">Wishlist</span>
+          </a>
+          <a
             href="/cart"
-            className="relative inline-flex size-10 shrink-0 items-center justify-center rounded-full text-[#7A1F2B] transition-colors hover:bg-[#fff3eb] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#64748b] max-[980px]:size-8 max-[380px]:size-[30px]"
+            className="relative inline-flex size-10 shrink-0 items-center justify-center rounded-full text-[#7A1F2B] transition-colors hover:bg-[#fff3eb] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#64748b] max-[1240px]:h-11 max-[1240px]:w-full max-[1240px]:justify-start max-[1240px]:gap-3 max-[1240px]:rounded-none max-[1240px]:px-[3px]"
             aria-label={`Shopping cart${cartCount ? `, ${cartCount} ${cartCount === 1 ? 'course' : 'courses'}` : ''}`}
+            onClick={closeMenu}
           >
             <ShoppingCartPlus />
+            <span className="hidden max-[1240px]:inline">Cart</span>
             {cartCount > 0 && (
               <span className="absolute -right-0.5 -top-0.5 grid min-h-[18px] min-w-[18px] place-items-center rounded-full bg-[#E97832] px-1 text-[10px] font-bold leading-none text-white">
                 {cartCount}
               </span>
             )}
           </a>
+        </div>
+        {!user && (
+          <div className="mt-3 flex items-center gap-2 min-[1240px]:hidden max-[1240px]:order-last max-[1240px]:mt-3 max-[1240px]:w-full max-[1240px]:flex-col max-[1240px]:items-stretch max-[1240px]:border-t max-[1240px]:border-[#e7e9ef] max-[1240px]:pt-3">
+            <button className="min-h-10 cursor-pointer rounded-md border border-[#7A1F2B] bg-white px-4 font-['DM_Sans'] text-[14px] font-bold text-[#7A1F2B] transition-colors hover:border-[#641a25] hover:bg-[#fdf3f4] max-[1240px]:w-full max-[1240px]:justify-center" onClick={() => openAuth('login')}>Login</button>
+            <button className="inline-flex min-h-10 cursor-pointer items-center gap-[7px] rounded-full border border-[#7A1F2B] bg-[#7A1F2B] px-4 font-['DM_Sans'] text-[14px] font-bold text-white transition-colors hover:border-[#641a25] hover:bg-[#641a25] max-[1240px]:w-full max-[1240px]:justify-center" onClick={() => openAuth('join')}>
+              Join now <ArrowUpRight size={15} />
+            </button>
+          </div>
+        )}
+        {!user && (
+            <div className="hidden shrink-0 items-center gap-2 min-[1240px]:flex">
+              <button className="min-h-10 cursor-pointer rounded-md border border-[#dfe3ea] bg-white px-4 font-['DM_Sans'] text-[14px] font-bold text-[#24384d] transition-colors hover:border-[#aeb8c6] hover:bg-[#f8fafc]" onClick={() => openAuth('login')}>Login</button>
+              <button className="inline-flex min-h-10 cursor-pointer items-center gap-[7px] rounded-full border border-[#dfe3ea] bg-white px-4 font-['DM_Sans'] text-[14px] font-bold text-[#202330] transition-colors hover:border-[#aeb8c6] hover:bg-[#f8fafc]" onClick={() => openAuth('join')}>
+                Join now <ArrowUpRight size={15} />
+              </button>
+            </div>
+          )}
+      </nav>
+      <div className="relative z-10 ml-auto flex shrink-0 items-center gap-[10px] max-[1240px]:order-2 max-[1240px]:gap-0">
           {user && (
             <button
               ref={mobileProfileButtonRef}
               type="button"
-              className="hidden size-10 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-[#e1e5ec] bg-white shadow-sm transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#64748b] max-[980px]:inline-flex max-[980px]:size-8 max-[380px]:size-[30px]"
+              className="hidden size-10 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-[#e1e5ec] bg-white shadow-sm transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#64748b] max-[1240px]:inline-flex max-[1240px]:size-8 max-[380px]:size-[30px]"
               aria-label={`Open ${user.name || 'your'} account menu`}
               aria-expanded={profileOpen}
               aria-controls="profile-menu"
@@ -565,7 +582,7 @@ function Navbar({ onAuth, logoSrc = '/images/logo.png', isHomePageOverride, disa
           {user ? (
             <>
               <div
-                className="relative size-10 shrink-0 max-[980px]:hidden"
+                className="relative size-10 shrink-0 max-[1240px]:hidden"
                 onMouseEnter={() => {
                   if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) setProfileOpen(true);
                 }}
@@ -670,14 +687,7 @@ function Navbar({ onAuth, logoSrc = '/images/logo.png', isHomePageOverride, disa
                 document.body,
               )}
             </>
-          ) : (
-            <>
-              <button className="min-h-10 cursor-pointer rounded-md border border-[#dfe3ea] bg-white px-4 font-['DM_Sans'] text-[14px] font-bold text-[#24384d] transition-colors hover:border-[#aeb8c6] hover:bg-[#f8fafc] max-[980px]:hidden" onClick={() => openAuth('login')}>Login</button>
-              <button className="inline-flex min-h-10 cursor-pointer items-center gap-[7px] rounded-full border border-[#dfe3ea] bg-white px-4 font-['DM_Sans'] text-[14px] font-bold text-[#202330] transition-colors hover:border-[#aeb8c6] hover:bg-[#f8fafc] max-[980px]:hidden" onClick={() => openAuth('join')}>
-                Join now <ArrowUpRight size={15} />
-              </button>
-            </>
-          )}
+          ) : null}
       </div>
       </div>
     </header>

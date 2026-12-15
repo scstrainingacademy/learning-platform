@@ -3,7 +3,8 @@ import { ObjectId } from 'mongodb';
 import { initializeCatalog, nextCatalogId, recordAdminAction } from '../../data/persistent-store.js';
 import { uploadImage, validateImageFile } from '../../utils/cloudinary.js';
 import { buildPublicImageUrl, uploadPrivateFile } from '../../utils/cpanel-ftps-storage.js';
-import { getAuthenticatedUser, isCpanelFileStorageEnabled } from '../auth/service.js';
+import { sendEmail } from '../../utils/mail.js';
+import { getAuthenticatedUser, isCpanelFileStorageEnabled, requestOtp } from '../auth/service.js';
 import { createAnnouncementNotification, createNotification, createNotificationForEnrolledUsers } from '../notifications/service.js';
 
 const COURSE_FIELDS = ['title', 'category', 'level', 'instructor', 'duration', 'lessons', 'price', 'oldPrice', 'image', 'color', 'status'];
@@ -850,76 +851,123 @@ export async function createPublicSupportTicket(request, response, next) {
   try {
     const name = String(request.body?.name || '').trim();
     const email = String(request.body?.email || '').trim();
-    const body = String(request.body?.body || '').trim();
+    const phone = String(request.body?.phone || '').trim();
+    const requestType = request.body?.requestType || 'general';
+    const accountIdentifierInput = requestType === 'account_recovery'
+      ? String(request.body?.accountIdentifier || '').trim()
+      : '';
+    const accountIdentifier = accountIdentifierInput.includes('@')
+      ? accountIdentifierInput.toLowerCase()
+      : accountIdentifierInput;
+    const profile = String(request.body?.profile || '').trim();
+    const specialization = String(request.body?.specialization || '').trim();
+    const source = request.body?.source || 'contact_form';
+    const isFooterContact = source === 'footer_contact_form';
+    const body = String(
+      request.body?.body
+      || (isFooterContact && requestType === 'general' ? 'Course and career guidance enquiry submitted through the footer contact form.' : ''),
+    ).trim();
+    const consentToContact = request.body?.consentToContact === true;
     if (!name || name.length > 120 || /[\r\n]/.test(name)) return sendError(response, 400, 'Enter a valid name of up to 120 characters.');
     if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || /[\r\n]/.test(email)) {
       return sendError(response, 400, 'Enter a valid email address.');
+    }
+    if (!/^\d{10}$/.test(phone)) return sendError(response, 400, 'Enter a valid 10-digit phone number.');
+    if (!['general', 'account_recovery'].includes(requestType)) return sendError(response, 400, 'Select a valid support request type.');
+    if (accountIdentifier.length > 254 || /[\r\n]/.test(accountIdentifier)) return sendError(response, 400, 'Enter a valid account email or phone number.');
+    if (accountIdentifier && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(accountIdentifier) && !/^\+[1-9]\d{7,14}$/.test(accountIdentifier)) {
+      return sendError(response, 400, 'Enter the account phone with its country code, or leave it blank if you do not remember it.');
+    }
+    if (profile && !['Student', 'Graduate', 'Professional'].includes(profile)) return sendError(response, 400, 'Select a valid profile.');
+    if (!['contact_form', 'footer_contact_form'].includes(source)) return sendError(response, 400, 'Invalid contact request source.');
+    if (isFooterContact && !consentToContact) return sendError(response, 400, 'Consent to be contacted is required.');
+    if (requestType === 'account_recovery'
+      ? specialization && !['Architecture', 'Civil Engineering', 'Mechanical Engineering', 'Electrical Engineering'].includes(specialization)
+      : !['Architecture', 'Civil Engineering', 'Mechanical Engineering', 'Electrical Engineering'].includes(specialization)) {
+      return sendError(response, 400, 'Select a valid specialisation.');
     }
     if (!body || body.length > 10000) return sendError(response, 400, 'Describe your problem in up to 10,000 characters.');
 
     const database = await initializeCatalog();
     const platformSettings = await database.collection('platform_settings').findOne({ _id: 'main' });
-    const recipient = String(
-      platformSettings?.values?.supportEmail
-      || process.env.SUPPORT_EMAIL
-      || process.env.ADMIN_EMAIL
-      || process.env.SMTP_USER
-      || '',
-    ).trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) {
-      return sendError(response, 503, 'Support email is not configured. Please try again later.');
-    }
-    const mailer = makeMailer();
+    const recipient = String(platformSettings?.values?.supportEmail || '').trim();
+    const validRecipient = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient);
+    const createdAt = new Date();
     const ticket = {
       userId: null,
       userName: name,
       userEmail: email,
-      subject: 'Website contact request',
+      phone,
+      profile,
+      specialization,
+      subject: requestType === 'account_recovery'
+        ? 'Login & account recovery request'
+        : isFooterContact ? 'Course and career guidance enquiry' : 'Website contact request',
+      requestType,
+      ...(requestType === 'account_recovery' && accountIdentifier ? { accountIdentifier } : {}),
       body,
-      source: 'contact_form',
+      source,
+      ...(isFooterContact ? { consentToContact: { accepted: true, recordedAt: createdAt } } : {}),
       status: 'open',
       priority: 'normal',
       notes: [],
-      createdAt: new Date(),
-      updatedAt: new Date(),
+      createdAt,
+      updatedAt: createdAt,
       emailStatus: 'pending',
     };
-    const matchingUser = await database.collection('users').findOne({ identifier: email.toLowerCase() });
+    const userLookupIdentifier = requestType === 'account_recovery' ? accountIdentifier : email.toLowerCase();
+    const matchingUser = userLookupIdentifier
+      ? await database.collection('users').findOne({ identifier: userLookupIdentifier })
+      : null;
     if (matchingUser) ticket.userId = matchingUser._id;
     const result = await database.collection('support_tickets').insertOne(ticket);
 
-    try {
-      await mailer.sendMail({
-        from: process.env.SMTP_FROM || process.env.SMTP_USER,
-        to: recipient,
-        replyTo: email,
-        subject: 'New SCS Academy support request',
-        text: `Name: ${name}\nEmail: ${email}\nTicket ID: ${result.insertedId}\n\nProblem:\n${body}`,
-      });
-    } catch (error) {
-      console.error('Support contact email delivery failed:', error);
-      await database.collection('support_tickets').updateOne(
-        { _id: result.insertedId },
-        { $set: { emailStatus: 'failed', updatedAt: new Date() } },
-      );
-      return sendError(response, 503, 'Your request was saved, but we could not email the support team. Please try again later.');
+    let emailStatus = 'failed';
+    if (validRecipient) {
+      try {
+        await sendEmail({
+          to: recipient,
+          replyTo: email,
+          subject: `New SCS Academy ${ticket.subject.toLowerCase()}`,
+          text: `Name: ${name}\nEmail: ${email}\nPhone: ${phone}\n${profile ? `Profile: ${profile}\n` : ''}${specialization ? `Specialisation: ${specialization}\n` : ''}${requestType === 'account_recovery' ? `Request type: Login & account recovery\nAccount email or phone: ${accountIdentifier || 'Not remembered'}\n` : ''}${isFooterContact ? 'Consent to contact: Yes\n' : ''}Ticket ID: ${result.insertedId}\n\nDetails:\n${body}`,
+        });
+        emailStatus = 'sent';
+      } catch (error) {
+        console.error('Support contact email delivery failed:', error);
+      }
+    } else {
+      console.error('Support contact email delivery failed: configure the recipient in Platform settings > Support email.');
     }
 
     await database.collection('support_tickets').updateOne(
       { _id: result.insertedId },
-      { $set: { emailStatus: 'sent', updatedAt: new Date() } },
+      { $set: { emailStatus, updatedAt: new Date() } },
     );
     if (ticket.userId) {
-      await createNotification({
-        userId: ticket.userId,
-        type: 'support',
-        title: 'Support request received',
-        body: 'We received your support request. Our team will follow up by email.',
-        link: '/support',
-        eventKey: `support-received:${result.insertedId}`,
-      });
+      try {
+        await createNotification({
+          userId: ticket.userId,
+          type: 'support',
+          title: 'Support request received',
+          body: 'We received your support request. Our team will follow up.',
+          link: '/support',
+          eventKey: `support-received:${result.insertedId}`,
+        });
+      } catch (error) {
+        console.error('Support request notification failed:', error);
+      }
     }
-    response.status(201).json({ id: String(result.insertedId), message: 'Your message has been sent to support.' });
+    response.status(201).json({
+      id: String(result.insertedId),
+      subject: ticket.subject,
+      status: ticket.status,
+      emailStatus,
+      message: emailStatus === 'sent'
+        ? 'Thank you. Your details have been sent to our team.'
+        : validRecipient
+          ? 'Your details have been saved. Our team notification email could not be delivered, but your request is in our support queue.'
+          : 'Your details have been saved, but the Support Email setting is missing or invalid. Please contact the team another way.',
+    });
   } catch (error) {
     next(error);
   }
@@ -936,7 +984,8 @@ export async function updateSupportTicket(request, response, next) {
     const collection = database.collection('support_tickets');
     const ticket = await collection.findOne({ _id });
     if (!ticket) return sendError(response, 404, 'Support ticket not found.');
-    const updates = { updatedAt: new Date() };
+    const reviewedAt = new Date();
+    const updates = { updatedAt: reviewedAt, reviewedAt };
     if (status) updates.status = status;
     if (priority) updates.priority = priority;
     const note = String(request.body?.note || '').trim();
@@ -963,7 +1012,91 @@ export async function updateSupportTicket(request, response, next) {
         });
       }
     }
-    response.json({ id: String(_id), status: status || ticket.status, priority: priority || ticket.priority });
+    response.json({ id: String(_id), status: status || ticket.status, priority: priority || ticket.priority, reviewedAt });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function deleteSupportTicket(request, response, next) {
+  try {
+    const _id = safeId(request.params.id, 'Ticket ID');
+    const database = await initializeCatalog();
+    const result = await database.collection('support_tickets').deleteOne({ _id });
+    if (!result.deletedCount) return sendError(response, 404, 'Support ticket not found.');
+    await recordAdminAction(request, 'support_ticket.deleted', 'support_ticket', _id);
+    response.json({ id: String(_id), deleted: true });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function verifySupportTicketIdentity(request, response, next) {
+  try {
+    const _id = safeId(request.params.id, 'Ticket ID');
+    const database = await initializeCatalog();
+    const collection = database.collection('support_tickets');
+    const ticket = await collection.findOne({ _id });
+    if (!ticket) return sendError(response, 404, 'Support ticket not found.');
+    if (ticket.requestType !== 'account_recovery') return sendError(response, 400, 'This is not an account recovery request.');
+    if (ticket.reviewedAt) return sendError(response, 409, 'This support request has already been resolved.');
+    if (ticket.identityVerifiedAt) return response.json({ id: String(_id), identityVerifiedAt: ticket.identityVerifiedAt });
+
+    const verifiedAt = new Date();
+    const result = await collection.updateOne(
+      { _id, requestType: 'account_recovery', reviewedAt: { $exists: false }, identityVerifiedAt: { $exists: false } },
+      { $set: { identityVerifiedAt: verifiedAt, identityVerifiedBy: request.admin.email, updatedAt: verifiedAt } },
+    );
+    if (!result.matchedCount) {
+      const current = await collection.findOne({ _id });
+      if (current?.identityVerifiedAt) return response.json({ id: String(_id), identityVerifiedAt: current.identityVerifiedAt });
+      return sendError(response, 409, 'This support request is no longer available for identity verification.');
+    }
+    await recordAdminAction(request, 'support_ticket.identity_verified', 'support_ticket', _id);
+    response.json({ id: String(_id), identityVerifiedAt: verifiedAt });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function sendSupportLoginCode(request, response, next) {
+  try {
+    const _id = safeId(request.params.id, 'Ticket ID');
+    const database = await initializeCatalog();
+    const collection = database.collection('support_tickets');
+    const ticket = await collection.findOne({ _id });
+    if (!ticket) return sendError(response, 404, 'Support ticket not found.');
+    if (ticket.requestType !== 'account_recovery') return sendError(response, 400, 'This is not an account recovery request.');
+    if (ticket.reviewedAt) return sendError(response, 409, 'This support request has already been resolved.');
+    if (!ticket.identityVerifiedAt) return sendError(response, 403, 'Verify the requester’s identity before sending a login code.');
+
+    const storedIdentifier = String(ticket.accountIdentifier || ticket.recoveryIdentifier || '').trim();
+    const rawIdentifier = String(request.body?.identifier || storedIdentifier).trim();
+    const identifier = rawIdentifier.includes('@') ? rawIdentifier.toLowerCase() : rawIdentifier;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier) && !/^\+[1-9]\d{7,14}$/.test(identifier)) {
+      return sendError(response, 400, 'Enter the registered account email or phone number with country code.');
+    }
+    const normalizedStoredIdentifier = storedIdentifier.includes('@') ? storedIdentifier.toLowerCase() : storedIdentifier;
+    if (normalizedStoredIdentifier && identifier !== normalizedStoredIdentifier) {
+      return sendError(response, 400, 'The login identifier must match the one verified for this request.');
+    }
+
+    const identifierType = identifier.includes('@') ? 'email' : 'phone';
+    await requestOtp({ identifier, purpose: 'login' });
+    const sentAt = new Date();
+    const ticketUpdates = {
+      loginCodeSentAt: sentAt,
+      loginCodeSentBy: request.admin.email,
+      loginCodeSentChannel: identifierType,
+      updatedAt: sentAt,
+    };
+    if (!storedIdentifier) ticketUpdates.recoveryIdentifier = identifier;
+    await collection.updateOne(
+      { _id, requestType: 'account_recovery', identityVerifiedAt: { $exists: true }, reviewedAt: { $exists: false } },
+      { $set: ticketUpdates },
+    );
+    await recordAdminAction(request, 'support_ticket.login_code_sent', 'support_ticket', _id, { channel: identifierType });
+    response.json({ message: `A login code was sent to the registered ${identifierType}.`, sentAt });
   } catch (error) {
     next(error);
   }
@@ -1021,7 +1154,20 @@ export async function deleteReview(request, response, next) {
 export async function listReviews(_request, response, next) {
   try {
     const database = await initializeCatalog();
-    const reviews = await database.collection('course_reviews').find().sort({ createdAt: -1 }).limit(250).toArray();
+    const reviews = await database.collection('course_reviews').aggregate([
+      { $sort: { createdAt: -1 } },
+      { $limit: 250 },
+      { $lookup: { from: 'users', localField: 'userId', foreignField: '_id', as: 'learner' } },
+      { $lookup: { from: 'courses', localField: 'courseId', foreignField: 'id', as: 'course' } },
+      {
+        $set: {
+          userName: { $ifNull: [{ $arrayElemAt: ['$learner.name', 0] }, '$userName'] },
+          userEmail: { $ifNull: [{ $arrayElemAt: ['$learner.identifier', 0] }, ''] },
+          courseName: { $ifNull: [{ $arrayElemAt: ['$course.title', 0] }, 'Course no longer available'] },
+        },
+      },
+      { $project: { learner: 0, course: 0 } },
+    ]).toArray();
     response.json({ reviews: reviews.map(({ _id, ...review }) => ({ id: String(_id), ...review })) });
   } catch (error) {
     next(error);

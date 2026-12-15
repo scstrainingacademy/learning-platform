@@ -16,7 +16,7 @@ const AdminLiveClassManagement = lazy(() => import('../features/live-classes/Adm
 /* ------------------------------------------------------------------ */
 
 const emptyCourse = {
-  title: '', cardDescription: '', category: 'Design', level: '', instructor: '',
+  title: '', cardDescription: '', category: 'Design', level: '',
   courseType: 'online', duration: '', hours: '', lessons: 0,
   lectureDuration: '', assignmentDuration: '', projectDuration: '', practiceDuration: '',
   price: '', oldPrice: '',
@@ -41,6 +41,7 @@ const panels = [
 ];
 
 const LEARNER_PAGE_SIZE = 10;
+const SUPPORT_TABLE_PAGE_SIZE = 5;
 const PROFILE_PHOTO_MAX_SIZE = 2 * 1024 * 1024;
 const COURSE_COVER_ASPECT_RATIO = 16 / 9;
 
@@ -262,6 +263,25 @@ function statusTone(status) {
   return 'slate';
 }
 
+function supportTicketStatusTone(status) {
+  const tones = {
+    open: 'amber',
+    in_progress: 'blue',
+    resolved: 'green',
+    closed: 'rose',
+  };
+  return tones[String(status || '').toLowerCase()] || 'slate';
+}
+
+function maskSupportIdentifier(identifier) {
+  const value = String(identifier || '').trim();
+  if (value.includes('@')) {
+    const [localPart, domain] = value.split('@');
+    return `${localPart.slice(0, 1)}***@${domain}`;
+  }
+  return `${'*'.repeat(Math.max(0, value.length - 4))}${value.slice(-4)}`;
+}
+
 function formatDateInput(date) {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -342,12 +362,17 @@ function formatAdminCurrency(value, currency = 'INR') {
     : 'Not recorded';
 }
 
+function formatSupportIssuePreview(issue) {
+  const words = String(issue || '').trim().split(/\s+/).filter(Boolean);
+  return words.length > 5 ? `${words.slice(0, 4).join(' ')}...` : words.join(' ');
+}
+
 /* ------------------------------------------------------------------ */
 /*  Shared UI building blocks                                          */
 /* ------------------------------------------------------------------ */
 
-function Badge({ tone = 'slate', children }) {
-  return <span className={`inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium capitalize ring-1 ring-inset ${badgeTones[tone] || badgeTones.slate}`}>{children}</span>;
+function Badge({ tone = 'slate', children, sharpCorners = false }) {
+  return <span className={`inline-flex items-center whitespace-nowrap ${sharpCorners ? 'rounded-none' : 'rounded-full'} px-2.5 py-0.5 text-xs font-medium capitalize ring-1 ring-inset ${badgeTones[tone] || badgeTones.slate}`}>{children}</span>;
 }
 
 function Banner({ tone = 'error', children, onDismiss, sharpCorners = false }) {
@@ -1194,7 +1219,6 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
       cardDescription: course.cardDescription || '',
       category: course.category,
       level: course.level,
-      instructor: course.instructor,
       courseType: course.courseType || 'online',
       duration: course.duration,
       hours: course.hours || '20 hours',
@@ -1542,7 +1566,7 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
           {sidebarCollapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
         </button>
 
-        <nav aria-label="Admin navigation" className="flex-1 overflow-hidden px-3 py-5">
+        <nav aria-label="Admin navigation" className="admin-nav-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-3 py-5">
           <NavGroup collapsed={sidebarCollapsed} label="Workspace">
             <NavItem active={view === 'overview'} collapsed={sidebarCollapsed} icon={LayoutDashboard} label="Dashboard" onClick={() => goTo('overview')} />
             {showCatalog && <NavItem active={view === 'courses' || view === 'homepage-courses'} collapsed={sidebarCollapsed} count={courses.length} icon={BookOpen} label="Courses" onClick={() => goTo('courses')} />}
@@ -1630,7 +1654,7 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
 
         <div aria-hidden="true" className="h-[96px] shrink-0 max-[720px]:h-[78px]" />
 
-        <MainContainer aria-busy={loading && !pageContent} className={`w-full min-w-0 px-3 sm:px-6 lg:px-8 ${view === 'overview' ? 'space-y-4 py-4 lg:py-5' : view === 'courses' ? 'space-y-3 py-3 lg:py-4' : 'space-y-6 py-6 lg:py-8'}`}>
+        <MainContainer aria-busy={loading && !pageContent} className={`w-full min-w-0 px-3 sm:px-6 lg:px-8 ${view === 'overview' ? 'space-y-4 py-4 lg:py-5' : view === 'courses' ? 'space-y-3 py-3 lg:py-4' : view === 'tools:support' ? 'space-y-6 py-3 lg:py-4' : 'space-y-6 py-6 lg:py-8'}`}>
           {pageContent || (
             <>
           {error && <Banner onDismiss={() => setError('')} tone="error">{error}</Banner>}
@@ -1785,10 +1809,6 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
                           </div>
                           <dl className="m-0 grid gap-1.5 text-sm">
                             <div className="flex min-w-0 items-start justify-between gap-2">
-                              <dt className="shrink-0 text-xs font-medium text-slate-500">Instructor</dt>
-                              <dd className="m-0 min-w-0 truncate text-right text-xs font-semibold text-slate-800" title={course.instructor}>{course.instructor}</dd>
-                            </div>
-                            <div className="flex items-center justify-between gap-2">
                               <dt className="text-xs font-medium text-slate-500">Level</dt>
                               <dd className="m-0 text-right text-xs font-semibold text-slate-800">{course.level}</dd>
                             </div>
@@ -2541,9 +2561,8 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
               )}
 
               <section>
-                <h3 className="m-0 mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">Instructor &amp; content</h3>
+                <h3 className="m-0 mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">Course content</h3>
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <label className={`${labelClass} sm:col-span-2`}>Instructor<input className={inputClass} name="instructor" onChange={updateCourseField} placeholder="Instructor name" required value={courseForm.instructor} /></label>
                   <label className={labelClass}>Duration<input className={inputClass} name="duration" onChange={updateCourseField} placeholder="e.g. 8 weeks" required value={courseForm.duration} /></label>
                   <label className={labelClass}>Total Hours<input className={inputClass} name="hours" onChange={updateCourseField} placeholder="e.g. 20 hours" required value={courseForm.hours} /></label>
                   <label className={labelClass}>Lecture duration<input className={inputClass} name="lectureDuration" onChange={updateCourseField} placeholder="e.g. 10 hours" value={courseForm.lectureDuration} /></label>
@@ -3526,8 +3545,11 @@ function AdminOperationsPage({ courses, learners, onRefresh, panel, onPanelChang
   const [bannerImageCropRequest, setBannerImageCropRequest] = useState(null);
   const [campaign, setCampaign] = useState({ subject: '', body: '' });
   const [tickets, setTickets] = useState([]);
+  const [reviewedTicketPage, setReviewedTicketPage] = useState(1);
   const [reviews, setReviews] = useState([]);
+  const [reviewPage, setReviewPage] = useState(1);
   const [settings, setSettings] = useState({ supportEmail: '', integrations: {} });
+  const [editingSupportEmail, setEditingSupportEmail] = useState(false);
   const [settingsCategory, setSettingsCategory] = useState('');
   const [admins, setAdmins] = useState([]);
   const [adminForm, setAdminForm] = useState({ email: '', password: '', name: '', role: 'course_manager' });
@@ -3538,6 +3560,21 @@ function AdminOperationsPage({ courses, learners, onRefresh, panel, onPanelChang
   const [emailOtpRequested, setEmailOtpRequested] = useState(false);
 
   const visibleLearners = useMemo(() => learnerResults || learners, [learnerResults, learners]);
+  const reviewedTickets = tickets.filter((ticket) => ticket.reviewedAt);
+  const pendingSupportTickets = tickets.filter((ticket) => !ticket.reviewedAt && ticket.requestType !== 'account_recovery');
+  const accountRecoveryTickets = tickets.filter((ticket) => !ticket.reviewedAt && ticket.requestType === 'account_recovery');
+  const reviewedTicketPageCount = Math.ceil(reviewedTickets.length / SUPPORT_TABLE_PAGE_SIZE);
+  const currentReviewedTicketPage = Math.min(reviewedTicketPage, Math.max(1, reviewedTicketPageCount));
+  const visibleReviewedTickets = reviewedTickets.slice(
+    (currentReviewedTicketPage - 1) * SUPPORT_TABLE_PAGE_SIZE,
+    currentReviewedTicketPage * SUPPORT_TABLE_PAGE_SIZE,
+  );
+  const reviewPageCount = Math.ceil(reviews.length / SUPPORT_TABLE_PAGE_SIZE);
+  const currentReviewPage = Math.min(reviewPage, Math.max(1, reviewPageCount));
+  const visibleReviews = reviews.slice(
+    (currentReviewPage - 1) * SUPPORT_TABLE_PAGE_SIZE,
+    currentReviewPage * SUPPORT_TABLE_PAGE_SIZE,
+  );
   const visiblePanels = rolePanels[role] || [];
   useEffect(() => {
     apiRequest('/api/admin-auth/me')
@@ -3695,7 +3732,9 @@ function AdminOperationsPage({ courses, learners, onRefresh, panel, onPanelChang
   async function loadSettings() {
     try {
       const data = await apiRequest('/api/admin/platform/settings');
-      setSettings({ supportEmail: data.settings?.supportEmail || '', integrations: data.integrations || {} });
+      const supportEmail = data.settings?.supportEmail || '';
+      setSettings({ supportEmail, integrations: data.integrations || {} });
+      setEditingSupportEmail(!supportEmail);
     } catch (requestError) { if (requestError.status !== 403) setError(requestError.message); }
   }
   async function loadAdmins() {
@@ -3893,10 +3932,11 @@ function AdminOperationsPage({ courses, learners, onRefresh, panel, onPanelChang
 
   async function saveSettings(event) {
     event.preventDefault();
-    await perform(() => apiRequest('/api/admin/platform/settings', {
+    const result = await perform(() => apiRequest('/api/admin/platform/settings', {
       method: 'PUT', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ settings: { supportEmail: settings.supportEmail } }),
     }), 'Platform settings saved.', loadSettings);
+    if (result) setEditingSupportEmail(false);
   }
 
   async function requestEmailOtp(event) {
@@ -3992,6 +4032,63 @@ function AdminOperationsPage({ courses, learners, onRefresh, panel, onPanelChang
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     }), message, reload);
+  }
+
+  async function updateSupportTicket(ticketId, body) {
+    const result = await perform(() => apiRequest(`/api/admin/platform/support/tickets/${ticketId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }), 'Ticket updated.', loadTickets);
+    if (result) setReviewedTicketPage(1);
+  }
+
+  async function deleteSupportTicket(ticket) {
+    const requester = ticket.userName || ticket.userEmail || 'this user';
+    if (!window.confirm(`Permanently delete the support ticket from ${requester}?`)) return;
+    const result = await perform(
+      () => apiRequest(`/api/admin/platform/support/tickets/${ticket.id}`, { method: 'DELETE' }),
+      'Support ticket deleted.',
+      loadTickets,
+    );
+    if (result) setReviewedTicketPage(1);
+  }
+
+  async function verifySupportTicketIdentity(ticket) {
+    const requester = ticket.userName || ticket.userEmail || 'the requester';
+    if (!window.confirm(`Have you independently verified ${requester}'s identity? Only continue after checking details that are not public or supplied in this ticket.`)) return;
+    await perform(
+      () => apiRequest(`/api/admin/platform/support/tickets/${ticket.id}/verify-identity`, { method: 'POST' }),
+      'Requester identity marked as verified.',
+      loadTickets,
+    );
+  }
+
+  async function sendSupportLoginCode(ticket) {
+    if (!ticket.identityVerifiedAt) {
+      setError('Verify the requester’s identity before sending a login code.');
+      return;
+    }
+    let identifier = ticket.accountIdentifier || ticket.recoveryIdentifier;
+    if (!identifier) {
+      identifier = window.prompt('Enter the registered account email or phone number (include the country code for a phone).');
+      if (identifier === null) return;
+    }
+    identifier = identifier.trim();
+    if (!identifier) {
+      setError('A registered account email or phone number is required.');
+      return;
+    }
+    if (!window.confirm(`Send a one-time login code to ${maskSupportIdentifier(identifier)}? The code will be delivered directly to that registered account contact.`)) return;
+    await perform(
+      () => apiRequest(`/api/admin/platform/support/tickets/${ticket.id}/login-code`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier }),
+      }),
+      'One-time login code sent to the registered account contact.',
+      loadTickets,
+    );
   }
 
   const selectedCourse = courses.find((course) => String(course.id) === String(selectedCourseId));
@@ -4583,52 +4680,262 @@ function AdminOperationsPage({ courses, learners, onRefresh, panel, onPanelChang
 
       {/* ------------------------------- Support & reviews ------------------------------- */}
       {panel === 'support' && (
-        <div className="grid items-start gap-6 xl:grid-cols-2">
+        <div className="space-y-8">
           {['owner', 'support'].includes(role) && (
-            <div className="space-y-4">
-              <h2 className="m-0 flex items-center gap-2 font-[Manrope,sans-serif] text-base font-bold text-slate-900"><Ticket size={18} className="text-violet-600" />Learner support requests</h2>
-              {tickets.map((ticket) => (
-                <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" key={ticket.id}>
+            <section aria-labelledby="support-section-title" className="space-y-8">
+              <h2 className="m-0 flex items-center gap-2 font-[Manrope,sans-serif] text-xl font-bold text-slate-900" id="support-section-title"><Ticket size={20} className="text-violet-600" />Support</h2>
+              {accountRecoveryTickets.length > 0 && (
+                <section aria-labelledby="account-recovery-title" className="space-y-3">
+                  <div>
+                    <h3 className="m-0 text-base font-bold text-slate-900" id="account-recovery-title">Login &amp; account recovery</h3>
+                    <p className="m-0 mt-1 text-xs leading-5 text-slate-500">Verify identity using independent records before sending a code. If the account identifier is forgotten, find the verified account first. Never ask for or record a password or one-time code.</p>
+                  </div>
+                  <div className="overflow-x-auto border border-slate-200 bg-white shadow-sm">
+                    <table className="w-full min-w-[900px] table-fixed border-collapse text-left text-xs sm:text-sm">
+                      <thead className="bg-slate-50 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                        <tr>
+                          <th className="w-[15%] px-3 py-3">Name</th>
+                          <th className="w-[21%] px-3 py-3">Contact</th>
+                          <th className="w-[20%] px-3 py-3">Account identifier</th>
+                          <th className="w-[16%] px-3 py-3">Issue</th>
+                          <th className="w-[12%] px-3 py-3">Verification</th>
+                          <th className="w-[16%] px-3 py-3">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {accountRecoveryTickets.map((ticket) => (
+                          <tr key={ticket.id}>
+                            <td className="break-words px-3 py-3 font-medium text-slate-800">{ticket.userName || 'Not provided'}</td>
+                            <td className="break-all px-3 py-3 text-slate-600">
+                              <div>{ticket.userEmail || 'No email'}</div>
+                              <div className="mt-1">{ticket.phone || 'No phone'}</div>
+                            </td>
+                            <td className="break-all px-3 py-3 text-slate-600">{ticket.accountIdentifier || ticket.recoveryIdentifier || 'Forgotten / not provided'}</td>
+                            <td className="break-words px-3 py-3 text-slate-600" title={ticket.body}>{formatSupportIssuePreview(ticket.body)}</td>
+                            <td className="px-3 py-3">
+                              <Badge sharpCorners tone={ticket.identityVerifiedAt ? 'green' : 'amber'}>
+                                {ticket.identityVerifiedAt ? 'Verified' : 'Required'}
+                              </Badge>
+                              {ticket.loginCodeSentAt && <p className="m-0 mt-2 text-[10px] leading-4 text-slate-500">Code sent {new Date(ticket.loginCodeSentAt).toLocaleString()}</p>}
+                            </td>
+                            <td className="px-3 py-3">
+                              <div className="flex flex-col items-start gap-2">
+                                {!ticket.identityVerifiedAt && (
+                                  <button className={`${softButtonClass} !rounded-none !px-2 !py-1 text-[11px]`} disabled={busy} onClick={() => verifySupportTicketIdentity(ticket)} type="button">Verify identity</button>
+                                )}
+                                <button className={`${buttonClass} !rounded-none !px-2 !py-1 text-[11px]`} disabled={busy || !ticket.identityVerifiedAt} onClick={() => sendSupportLoginCode(ticket)} type="button">Send login code</button>
+                                <button className={`${linkClass} !px-0`} disabled={busy} onClick={() => updateSupportTicket(ticket.id, { status: 'resolved' })} type="button">Mark resolved</button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              )}
+              {accountRecoveryTickets.length > 0 && pendingSupportTickets.length > 0 && (
+                <h3 className="m-0 text-base font-bold text-slate-900">Other support requests</h3>
+              )}
+              {pendingSupportTickets.map((ticket) => (
+                <article className="rounded-none border border-slate-200 bg-white p-5 shadow-sm" key={ticket.id}>
                   <div className="flex flex-wrap items-start justify-between gap-2">
-                    <strong className="text-sm text-slate-900">{ticket.subject}</strong>
-                    <div className="flex items-center gap-1.5"><Badge tone={statusTone(ticket.status)}>{String(ticket.status).replaceAll('_', ' ')}</Badge><Badge tone={statusTone(ticket.priority)}>{ticket.priority}</Badge></div>
+                    <h3 className="m-0 text-base font-bold text-slate-900">{ticket.subject}</h3>
+                    <div className="flex items-center gap-1.5"><Badge sharpCorners tone={statusTone(ticket.status)}>{String(ticket.status).replaceAll('_', ' ')}</Badge><Badge sharpCorners tone={statusTone(ticket.priority)}>{ticket.priority}</Badge></div>
                   </div>
-                  <p className="m-0 mt-2 text-sm leading-6 text-slate-600">{ticket.body}</p>
-                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                    <p className="m-0 text-xs text-slate-400">{ticket.userName} · {ticket.userEmail}</p>
-                    {ticket.userId && (
-                      <button
-                        className="text-xs font-semibold text-violet-700 transition hover:text-violet-900 hover:underline"
-                        onClick={() => perform(() => apiRequest(`/api/admin/learners/${ticket.userId}/request-login-code`, { method: 'POST' }), 'Login code sent through the configured channel.')}
-                        type="button"
-                      >
-                        Send login code
-                      </button>
+                  <dl className="mt-4 grid gap-3 bg-white p-4 text-sm sm:grid-cols-2">
+                    <div className="min-w-0">
+                      <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Name</dt>
+                      <dd className="mt-1 break-words font-medium text-slate-800">{ticket.userName || 'Not provided'}</dd>
+                    </div>
+                    <div className="min-w-0">
+                      <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Email</dt>
+                      <dd className="mt-1 break-all font-medium text-slate-800">{ticket.userEmail || 'Not provided'}</dd>
+                    </div>
+                    <div className="min-w-0">
+                      <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Phone</dt>
+                      <dd className="mt-1 font-medium text-slate-800">{ticket.phone || 'Not provided'}</dd>
+                    </div>
+                    {ticket.profile && (
+                      <div className="min-w-0">
+                        <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Profile</dt>
+                        <dd className="mt-1 font-medium text-slate-800">{ticket.profile}</dd>
+                      </div>
                     )}
-                  </div>
-                  <form className="mt-4 grid gap-2 border-t border-slate-100 pt-4 sm:grid-cols-[1fr_1fr_auto]" onSubmit={(event) => { event.preventDefault(); const form = new FormData(event.currentTarget); action(`/api/admin/platform/support/tickets/${ticket.id}`, { status: form.get('status'), priority: form.get('priority'), note: form.get('note') }, 'Ticket updated.', loadTickets); }}>
-                    <select aria-label="Ticket status" className={inputClass} defaultValue={ticket.status} name="status"><option>open</option><option>in_progress</option><option>resolved</option><option>closed</option></select>
-                    <select aria-label="Ticket priority" className={inputClass} defaultValue={ticket.priority} name="priority"><option>low</option><option>normal</option><option>high</option><option>urgent</option></select>
-                    <input aria-label="Internal note" className={`${inputClass} sm:col-span-2`} name="note" placeholder="Add internal note" />
-                    <button className={softButtonClass}>Update</button>
+                    {ticket.specialization && (
+                      <div className="min-w-0">
+                        <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Specialisation</dt>
+                        <dd className="mt-1 break-words font-medium text-slate-800">{ticket.specialization}</dd>
+                      </div>
+                    )}
+                    {ticket.consentToContact && (
+                      <div className="min-w-0">
+                        <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Contact consent</dt>
+                        <dd className="mt-1 font-medium text-slate-800">{ticket.consentToContact.accepted ? 'Yes' : 'No'}</dd>
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Issue</dt>
+                      <dd className="mt-1 break-words font-medium text-slate-800">{formatSupportIssuePreview(ticket.body)}</dd>
+                    </div>
+                    <div className="min-w-0">
+                      <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Submitted</dt>
+                      <dd className="mt-1 font-medium text-slate-800">{ticket.createdAt ? new Date(ticket.createdAt).toLocaleString() : 'Not available'}</dd>
+                    </div>
+                  </dl>
+                  <form className="mt-4 grid max-w-xl gap-3 border-t border-slate-100 pt-4 sm:grid-cols-2" onSubmit={(event) => { event.preventDefault(); const form = new FormData(event.currentTarget); updateSupportTicket(ticket.id, { status: form.get('status'), priority: form.get('priority'), note: form.get('note') }); }}>
+                    <label className={labelClass}>
+                      Ticket status
+                      <select className={`${inputClass} !rounded-none`} defaultValue={ticket.status} name="status">
+                        <option value="open">Open</option>
+                        <option value="in_progress">In progress</option>
+                        <option value="resolved">Resolved</option>
+                        <option value="closed">Closed</option>
+                      </select>
+                    </label>
+                    <label className={labelClass}>
+                      Priority
+                      <select className={`${inputClass} !rounded-none`} defaultValue={ticket.priority} name="priority">
+                        <option value="low">Low</option>
+                        <option value="normal">Normal</option>
+                        <option value="high">High</option>
+                        <option value="urgent">Urgent</option>
+                      </select>
+                    </label>
+                    <label className={`${labelClass} sm:col-span-2`}>
+                      Internal note
+                      <input className={`${inputClass} !rounded-none`} name="note" placeholder="Add an internal note (optional)" />
+                    </label>
+                    <div className="sm:col-span-2 sm:flex sm:justify-end">
+                      <button className={`${softButtonClass} !rounded-none w-full sm:w-auto`} type="submit">Update request</button>
+                    </div>
                   </form>
-                  {ticket.notes?.map((note, index) => <p className="mb-0 mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900" key={index}><strong>{note.author}:</strong> {note.body}</p>)}
+                  {ticket.notes?.map((note, index) => <p className="mb-0 mt-2 border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900" key={index}><strong>{note.author}:</strong> {note.body}</p>)}
                 </article>
               ))}
-              {!tickets.length && <div className="rounded-2xl border border-dashed border-slate-300 bg-white"><EmptyState icon={Ticket} title="No support tickets." /></div>}
-            </div>
+              {!tickets.some((ticket) => !ticket.reviewedAt) && <div className="rounded-2xl border border-dashed border-slate-300 bg-white"><EmptyState icon={Ticket} title="No new support requests." /></div>}
+
+              <section className="overflow-hidden border border-slate-200 bg-white shadow-sm">
+                <div className="border-b border-slate-100 px-4 py-3">
+                  <h3 className="m-0 text-sm font-bold text-slate-900">Updated support tickets</h3>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full table-fixed border-collapse text-left text-xs sm:text-sm">
+                    <thead className="bg-slate-50 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                      <tr>
+                        <th className="w-[20%] px-2 py-3 sm:px-4">User name</th>
+                        <th className="w-[31%] px-2 py-3 sm:px-4">Email</th>
+                        <th className="w-[18%] px-2 py-3 sm:px-4">Phone</th>
+                        <th className="w-[19%] px-2 py-3 sm:px-4">Status</th>
+                        <th className="w-[12%] px-2 py-3 sm:px-4">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {visibleReviewedTickets.map((ticket) => (
+                        <tr key={ticket.id}>
+                          <td className="break-words px-2 py-3 font-medium text-slate-800 sm:px-4">{ticket.userName || 'Not provided'}</td>
+                          <td className="break-all px-2 py-3 text-slate-600 sm:px-4">{ticket.userEmail || 'Not provided'}</td>
+                          <td className="break-words px-2 py-3 text-slate-600 sm:px-4">{ticket.phone || 'Not provided'}</td>
+                          <td className="px-2 py-3 sm:px-4"><Badge sharpCorners tone={supportTicketStatusTone(ticket.status)}>{String(ticket.status).replaceAll('_', ' ')}</Badge></td>
+                          <td className="px-2 py-3 sm:px-4">
+                            <button
+                              aria-label={`Delete support ticket from ${ticket.userName || ticket.userEmail || 'this user'}`}
+                              className="grid h-8 w-8 place-items-center rounded-lg border border-rose-200 bg-white text-rose-600 transition hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-rose-400/20 disabled:cursor-not-allowed disabled:opacity-50"
+                              disabled={busy}
+                              onClick={() => deleteSupportTicket(ticket)}
+                              title="Delete support ticket"
+                              type="button"
+                            >
+                              <Trash2 size={15} />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                      {!reviewedTickets.length && (
+                        <tr><td className="px-4 py-6 text-center text-sm text-slate-500" colSpan="5">Updated support tickets will appear here.</td></tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+                {reviewedTicketPageCount > 1 && (
+                  <nav aria-label="Updated support ticket pages" className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-3 py-3 sm:px-4">
+                    <button
+                      className={`${softButtonClass} !px-2.5 !py-1.5`}
+                      disabled={currentReviewedTicketPage <= 1}
+                      onClick={() => setReviewedTicketPage((page) => Math.max(1, page - 1))}
+                      type="button"
+                    >
+                      <ChevronLeft size={15} /> Previous
+                    </button>
+                    <button
+                      className={`${softButtonClass} !px-2.5 !py-1.5`}
+                      disabled={currentReviewedTicketPage >= reviewedTicketPageCount}
+                      onClick={() => setReviewedTicketPage((page) => Math.min(reviewedTicketPageCount, page + 1))}
+                      type="button"
+                    >
+                      Next <ChevronRight size={15} />
+                    </button>
+                  </nav>
+                )}
+              </section>
+            </section>
           )}
 
-          <div className="space-y-4">
-            <h2 className="m-0 flex items-center gap-2 font-[Manrope,sans-serif] text-base font-bold text-slate-900"><GraduationCap size={18} className="text-violet-600" />Course reviews &amp; feedback</h2>
-            {reviews.map((review) => (
-              <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" key={review.id}>
-                <div className="flex items-center justify-between gap-2"><strong className="text-sm text-slate-900">{review.userName} · {review.rating}/5</strong><Badge tone={statusTone(review.status)}>{review.status}</Badge></div>
-                <p className="m-0 mt-2 text-sm leading-6 text-slate-600">{review.body}</p>
-              </article>
-            ))}
-            {!reviews.length && <div className="rounded-2xl border border-dashed border-slate-300 bg-white"><EmptyState icon={MessageSquare} title="No reviews reported or submitted." /></div>}
-          </div>
+          <section aria-labelledby="reviews-section-title" className="space-y-4">
+            <h2 className="m-0 flex items-center gap-2 font-[Manrope,sans-serif] text-xl font-bold text-slate-900" id="reviews-section-title"><GraduationCap size={20} className="text-violet-600" />Reviews &amp; feedback</h2>
+            <div className="overflow-hidden border border-slate-200 bg-white shadow-sm">
+              <div className="overflow-x-auto">
+                <table className="w-full table-fixed border-collapse text-left text-xs sm:text-sm">
+                  <thead className="bg-slate-50 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                    <tr>
+                      <th className="w-[18%] px-2 py-3 sm:px-4">Name</th>
+                      <th className="w-[22%] px-2 py-3 sm:px-4">Email</th>
+                      <th className="w-[22%] px-2 py-3 sm:px-4">Course name</th>
+                      <th className="w-[28%] px-2 py-3 sm:px-4">Review</th>
+                      <th className="w-[10%] px-2 py-3 sm:px-4">Rating</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {visibleReviews.map((review) => (
+                      <tr key={review.id}>
+                        <td className="break-words px-2 py-3 font-medium text-slate-800 sm:px-4">{review.userName || 'Not provided'}</td>
+                        <td className="break-all px-2 py-3 text-slate-600 sm:px-4">{review.userEmail?.includes('@') ? review.userEmail : ''}</td>
+                        <td className="break-words px-2 py-3 text-slate-700 sm:px-4">{review.courseName || 'Course no longer available'}</td>
+                        <td className="break-words px-2 py-3 text-slate-600 sm:px-4">{review.body || ''}</td>
+                        <td className="whitespace-nowrap px-2 py-3 font-medium text-slate-800 sm:px-4">{review.rating ? `${review.rating}/5` : ''}</td>
+                      </tr>
+                    ))}
+                    {!reviews.length && (
+                      <tr><td className="px-4 py-6 text-center text-sm text-slate-500" colSpan="5">No reviews reported or submitted.</td></tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+              {reviewPageCount > 1 && (
+                <nav aria-label="Review pages" className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-3 py-3 sm:px-4">
+                  <button
+                    className={`${softButtonClass} !px-2.5 !py-1.5`}
+                    disabled={currentReviewPage <= 1}
+                    onClick={() => setReviewPage((page) => Math.max(1, page - 1))}
+                    type="button"
+                  >
+                    <ChevronLeft size={15} /> Previous
+                  </button>
+                  <span className="order-first w-full text-center text-xs font-medium text-slate-500 sm:order-none sm:w-auto">
+                    Showing {((currentReviewPage - 1) * SUPPORT_TABLE_PAGE_SIZE) + 1}–{Math.min(currentReviewPage * SUPPORT_TABLE_PAGE_SIZE, reviews.length)} of {reviews.length} reviews · Page {currentReviewPage} of {reviewPageCount}
+                  </span>
+                  <button
+                    className={`${softButtonClass} !px-2.5 !py-1.5`}
+                    disabled={currentReviewPage >= reviewPageCount}
+                    onClick={() => setReviewPage((page) => Math.min(reviewPageCount, page + 1))}
+                    type="button"
+                  >
+                    Next <ChevronRight size={15} />
+                  </button>
+                </nav>
+              )}
+            </div>
+          </section>
         </div>
       )}
 
@@ -4637,15 +4944,36 @@ function AdminOperationsPage({ courses, learners, onRefresh, panel, onPanelChang
         <div className="admin-settings-access grid items-stretch gap-4 xl:grid-cols-2">
           {role === 'owner' && (
             <Card description="General configuration and integration status" icon={Shield} title="Platform settings &amp; integrations">
-              <form className="space-y-4" onSubmit={saveSettings}>
-                <Field label="Support email" onChange={(supportEmail) => setSettings({ ...settings, supportEmail })} type="email" value={settings.supportEmail || ''} />
-                <button className={buttonClass}>Save settings</button>
+              <div className="space-y-4">
+                {editingSupportEmail ? (
+                  <form className="space-y-4" onSubmit={saveSettings}>
+                    <Field label="Support email" onChange={(supportEmail) => setSettings({ ...settings, supportEmail })} type="email" value={settings.supportEmail || ''} />
+                    <button className={buttonClass} disabled={busy}>{busy ? 'Saving…' : 'Save settings'}</button>
+                  </form>
+                ) : (
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="m-0 text-xs font-medium text-slate-600">Support email</p>
+                      <p className="m-0 mt-1 break-all text-sm font-semibold text-slate-900">{settings.supportEmail}</p>
+                    </div>
+                    <button
+                      aria-label="Edit support email"
+                      className={iconButtonClass}
+                      disabled={busy}
+                      onClick={() => setEditingSupportEmail(true)}
+                      title="Edit support email"
+                      type="button"
+                    >
+                      <Pencil size={15} />
+                    </button>
+                  </div>
+                )}
                 <div className="border-t border-slate-100 pt-4">
                   <strong className="text-sm text-slate-900">Integration readiness</strong>
                   <p className="m-0 mb-3 mt-1 text-xs text-slate-500">Credentials are environment-only and never displayed here.</p>
                   <div className="flex flex-wrap gap-2">{Object.entries(settings.integrations || {}).map(([name, enabled]) => <Badge key={name} tone={enabled ? 'green' : 'amber'}>{name}: {enabled ? 'configured' : 'not configured'}</Badge>)}</div>
                 </div>
-              </form>
+              </div>
             </Card>
           )}
 
@@ -4707,15 +5035,18 @@ function AdminOperationsPage({ courses, learners, onRefresh, panel, onPanelChang
           {role === 'owner' && (
             <Card className="xl:col-span-2" description="Create admins and control what they can access" icon={Users} title="Admin accounts &amp; roles">
               <div className="space-y-4">
-                <OperationsForm onSubmit={createAdmin}>
-                  <Field label="Admin email" onChange={(email) => setAdminForm({ ...adminForm, email })} required type="email" value={adminForm.email} />
-                  <Field label="Initial password (12+ characters)" minLength="12" onChange={(password) => setAdminForm({ ...adminForm, password })} required type="password" value={adminForm.password} />
-                  {adminForm.role === 'teacher' && (
-                    <Field label="Teacher name" maxLength="120" onChange={(name) => setAdminForm({ ...adminForm, name })} placeholder="Enter teacher's full name" required value={adminForm.name} />
-                  )}
-                  <label className={labelClass}>Role<select className={inputClass} onChange={(event) => setAdminForm({ ...adminForm, role: event.target.value, name: event.target.value === 'teacher' ? adminForm.name : '' })} value={adminForm.role}><option value="course_manager">Course manager</option><option value="support">Support</option><option value="finance">Finance</option><option value="teacher">Teacher</option></select></label>
-                  <div className="self-end"><button className={buttonClass}><Plus size={15} />Add {roleLabels[adminForm.role] || 'admin'}</button></div>
-                </OperationsForm>
+                <div className="max-w-3xl">
+                  <p className="m-0 mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">New {roleLabels[adminForm.role] || 'admin'} account</p>
+                  <OperationsForm onSubmit={createAdmin}>
+                    <label className={`${labelClass} ${adminForm.role === 'teacher' ? '' : 'sm:col-span-2'}`}>Role<select className={inputClass} onChange={(event) => setAdminForm({ ...adminForm, role: event.target.value, name: event.target.value === 'teacher' ? adminForm.name : '' })} value={adminForm.role}><option value="course_manager">Course manager</option><option value="support">Support</option><option value="finance">Finance</option><option value="teacher">Teacher</option></select></label>
+                    {adminForm.role === 'teacher' && (
+                      <Field label="Teacher name" maxLength="120" onChange={(name) => setAdminForm({ ...adminForm, name })} placeholder="Enter teacher's full name" required value={adminForm.name} />
+                    )}
+                    <Field label={`${roleLabels[adminForm.role] || 'Admin'} email`} onChange={(email) => setAdminForm({ ...adminForm, email })} required type="email" value={adminForm.email} />
+                    <Field label={`Initial password for ${roleLabels[adminForm.role] || 'admin'} (12+ characters)`} minLength="12" onChange={(password) => setAdminForm({ ...adminForm, password })} required type="password" value={adminForm.password} />
+                    <div className="self-end"><button className={buttonClass}><Plus size={15} />Add {roleLabels[adminForm.role] || 'admin'}</button></div>
+                  </OperationsForm>
+                </div>
                 <DataTable headers={['Email', 'Role', 'Status', 'Actions']}>
                   {admins.map((admin) => (
                     <tr key={admin.id || admin.email}>

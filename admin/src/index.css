@@ -1,6 +1,15 @@
 @import "tailwindcss";
 @source "../../frontend/src";
 
+.admin-nav-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.admin-nav-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 .admin-content-campaigns .rounded-md,
 .admin-content-campaigns .rounded-lg,
 .admin-content-campaigns .rounded-xl,

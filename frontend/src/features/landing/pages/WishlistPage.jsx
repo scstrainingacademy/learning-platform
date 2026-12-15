@@ -77,7 +77,6 @@ function WishlistPage() {
                   <h2 className="mb-0 mt-3 font-[Manrope] text-base font-bold leading-snug text-[#112e49]">
                     <Link className="text-inherit no-underline hover:text-[#7A1F2B]" to={`/courses/${String(course.id).replace(/^catalog-/, '')}`}>{course.title}</Link>
                   </h2>
-                  <p className="mb-0 mt-1.5 text-xs text-[#687789]">By {course.instructor || 'SCS Academy'}</p>
                   {course.description && <p className="mb-0 mt-2 line-clamp-2 text-xs leading-5 text-[#687789]">{course.description}</p>}
                   <div className="mt-3 flex flex-wrap gap-4 border-t border-[#edf0f4] pt-3 text-[11px] font-semibold text-[#687789]">
                     {course.duration && <span className="flex items-center gap-1"><Clock3 size={13} /> {course.duration}</span>}

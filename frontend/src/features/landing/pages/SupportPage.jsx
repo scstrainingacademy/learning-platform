@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ChevronDown, HelpCircle, Send } from 'lucide-react';
+import { ChevronDown, HelpCircle, Mail, Phone, Send, UserRound } from 'lucide-react';
 import Navbar from '../components/Navbar.jsx';
 import Footer from '../components/Footer.jsx';
 import { getJson, postJson } from '../../../services/api.js';
@@ -50,7 +50,15 @@ const projectFaqs = [
 function SupportPage() {
   const [content, setContent] = useState({ announcements: [], faqs: [] });
   const [openFaq, setOpenFaq] = useState(null);
-  const [form, setForm] = useState({ name: '', email: '', body: '' });
+  const [form, setForm] = useState({
+    name: '',
+    email: '',
+    phone: '',
+    requestType: 'general',
+    accountIdentifier: '',
+    specialization: '',
+    body: '',
+  });
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
@@ -67,9 +75,9 @@ function SupportPage() {
     setNotice('');
     setBusy(true);
     try {
-      await postJson('/api/support/contact', form);
-      setForm({ name: '', email: '', body: '' });
-      setNotice('Your message has been sent to our support team. We will follow up by email.');
+      const result = await postJson('/api/support/contact', form);
+      setForm({ name: '', email: '', phone: '', requestType: 'general', accountIdentifier: '', specialization: '', body: '' });
+      setNotice(result.message || 'Your message has been sent to our support team. We will follow up by email.');
     } catch (requestError) {
       setError(requestError.message);
     } finally {
@@ -116,11 +124,118 @@ function SupportPage() {
               </div>
             </section>
           </section>
-          <form className="h-fit space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm" onSubmit={submit}>
-            <label className="block text-sm font-semibold text-slate-700">Name<input autoComplete="name" className="mt-1.5 w-full rounded-lg border border-slate-200 px-3.5 py-2.5 text-base font-normal text-slate-900 outline-none focus:border-[#7A1F2B]" required maxLength="120" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label>
-            <label className="block text-sm font-semibold text-slate-700">Email<input autoComplete="email" className="mt-1.5 w-full rounded-lg border border-slate-200 px-3.5 py-2.5 text-base font-normal text-slate-900 outline-none focus:border-[#7A1F2B]" required type="email" maxLength="254" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} /></label>
-            <label className="block text-sm font-semibold text-slate-700">How can we help?<textarea className="mt-1.5 w-full rounded-lg border border-slate-200 px-3.5 py-2.5 text-base font-normal text-slate-900 outline-none focus:border-[#7A1F2B]" required rows="6" maxLength="10000" value={form.body} onChange={(event) => setForm({ ...form, body: event.target.value })} /></label>
-            <button className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[#7A1F2B] px-5 text-base font-bold text-white disabled:opacity-50" disabled={busy}><Send size={17} />{busy ? 'Sending…' : 'Send message'}</button>
+          <form className="h-fit rounded-2xl border border-[#dfe3ea] bg-white p-5 shadow-[0_14px_35px_rgba(9,39,68,0.08)]" onSubmit={submit}>
+            <h2 className="mb-4 font-[Manrope] text-xl font-bold tracking-[-0.02em] text-[#092744]">Talk to our support team</h2>
+            <label className="block text-sm font-bold text-[#092744]">
+              Name
+              <span className="relative mt-2 block">
+                <UserRound aria-hidden="true" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#7A1F2B]" size={18} />
+                <input
+                  autoComplete="name"
+                  className="h-12 w-full rounded-xl border border-[#dfe3ea] bg-white pl-11 pr-4 text-sm font-normal text-[#092744] outline-none placeholder:text-[#8e899b] focus:border-[#7A1F2B] focus:ring-2 focus:ring-[#7A1F2B]/10"
+                  required
+                  maxLength="120"
+                  value={form.name}
+                  onChange={(event) => setForm({ ...form, name: event.target.value })}
+                  placeholder="Full name"
+                />
+              </span>
+            </label>
+            <label className="mt-4 block text-sm font-bold text-[#092744]">
+              Email
+              <span className="relative mt-2 block">
+                <Mail aria-hidden="true" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#7A1F2B]" size={18} />
+                <input
+                  autoComplete="email"
+                  className="h-12 w-full rounded-xl border border-[#dfe3ea] bg-white pl-11 pr-4 text-sm font-normal text-[#092744] outline-none placeholder:text-[#8e899b] focus:border-[#7A1F2B] focus:ring-2 focus:ring-[#7A1F2B]/10"
+                  required
+                  type="email"
+                  maxLength="254"
+                  value={form.email}
+                  onChange={(event) => setForm({ ...form, email: event.target.value })}
+                  placeholder="Email address"
+                />
+              </span>
+            </label>
+            <label className="mt-4 block text-sm font-bold text-[#092744]">
+              Phone number
+              <span className="relative mt-2 block">
+                <Phone aria-hidden="true" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#7A1F2B]" size={18} />
+                <input
+                  autoComplete="tel"
+                  className="h-12 w-full rounded-xl border border-[#dfe3ea] bg-white pl-11 pr-4 text-sm font-normal text-[#092744] outline-none placeholder:text-[#8e899b] focus:border-[#7A1F2B] focus:ring-2 focus:ring-[#7A1F2B]/10"
+                  required
+                  type="tel"
+                  inputMode="numeric"
+                  pattern="[0-9]{10}"
+                  maxLength="10"
+                  value={form.phone}
+                  onChange={(event) => setForm({ ...form, phone: event.target.value.replace(/\D/g, '').slice(0, 10) })}
+                  placeholder="10-digit mobile number"
+                />
+              </span>
+            </label>
+            <label className="mt-4 block text-sm font-bold text-[#092744]">
+              What do you need help with?
+              <select
+                className="mt-2 h-12 w-full rounded-xl border border-[#dfe3ea] bg-white px-4 text-sm font-normal text-[#092744] outline-none focus:border-[#7A1F2B] focus:ring-2 focus:ring-[#7A1F2B]/10"
+                value={form.requestType}
+                onChange={(event) => setForm({
+                  ...form,
+                  requestType: event.target.value,
+                  accountIdentifier: event.target.value === 'account_recovery' ? form.accountIdentifier : '',
+                })}
+              >
+                <option value="general">General support</option>
+                <option value="account_recovery">Login &amp; account recovery</option>
+              </select>
+            </label>
+            {form.requestType === 'account_recovery' && (
+              <>
+                <label className="mt-4 block text-sm font-bold text-[#092744]">
+                  Account email or phone (if remembered)
+                  <input
+                    autoComplete="username"
+                    className="mt-2 h-12 w-full rounded-xl border border-[#dfe3ea] bg-white px-4 text-sm font-normal text-[#092744] outline-none placeholder:text-[#8e899b] focus:border-[#7A1F2B] focus:ring-2 focus:ring-[#7A1F2B]/10"
+                    maxLength="254"
+                    value={form.accountIdentifier}
+                    onChange={(event) => setForm({ ...form, accountIdentifier: event.target.value })}
+                    placeholder="Email or phone with country code"
+                  />
+                </label>
+                <p className="m-0 mt-2 text-xs leading-5 text-slate-500">The email and phone above are for contacting you. Never include a password or one-time code here.</p>
+              </>
+            )}
+            <label className="mt-4 block text-sm font-bold text-[#092744]">
+              Specialisation
+              <select
+                className="mt-2 h-12 w-full rounded-xl border border-[#dfe3ea] bg-white px-4 text-sm font-normal text-[#092744] outline-none focus:border-[#7A1F2B] focus:ring-2 focus:ring-[#7A1F2B]/10"
+                required
+                value={form.specialization}
+                onChange={(event) => setForm({ ...form, specialization: event.target.value })}
+              >
+                <option value="">Select specialisation</option>
+                {['Architecture', 'Civil Engineering', 'Mechanical Engineering', 'Electrical Engineering'].map((specialization) => (
+                  <option key={specialization} value={specialization}>{specialization}</option>
+                ))}
+              </select>
+            </label>
+            <label className="mt-4 block text-sm font-bold text-[#092744]">
+              How can we help?
+              <textarea
+                className="mt-2 min-h-32 w-full resize-y rounded-xl border border-[#dfe3ea] bg-white px-4 py-3 text-sm font-normal leading-6 text-[#092744] outline-none placeholder:text-[#8e899b] focus:border-[#7A1F2B] focus:ring-2 focus:ring-[#7A1F2B]/10"
+                required
+                rows="6"
+                maxLength="10000"
+                value={form.body}
+                onChange={(event) => setForm({ ...form, body: event.target.value })}
+                placeholder="Tell us how we can help"
+              />
+            </label>
+            <button className="mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#7A1F2B] px-5 text-sm font-bold text-white transition-all hover:-translate-y-0.5 hover:bg-[#641a25] hover:shadow-[0_10px_24px_rgba(122,31,43,0.24)] disabled:cursor-not-allowed disabled:opacity-50" disabled={busy}>
+              <Send size={17} />
+              {busy ? 'Sending…' : 'Send message'}
+            </button>
           </form>
         </div>
       </main>

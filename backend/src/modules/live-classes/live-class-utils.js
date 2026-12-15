@@ -10,7 +10,7 @@ export function normalizeLiveClassInput(input = {}) {
 
   if (!title || title.length > 140) return { error: 'Class title is required and must be at most 140 characters.' };
   if (!Number.isSafeInteger(courseId) || courseId < 1) return { error: 'Select a valid course.' };
-  if (!teacher || teacher.length > 120) return { error: 'Select a valid teacher.' };
+  if (teacher.length > 120) return { error: 'Teacher name must be at most 120 characters.' };
   if (!input.scheduledAt || Number.isNaN(scheduledAt.getTime())) return { error: 'Enter a valid class date and time.' };
   if (!Number.isInteger(durationMinutes) || durationMinutes < 1 || durationMinutes > 600) {
     return { error: 'Duration must be between 1 and 600 minutes.' };
@@ -54,7 +54,7 @@ export function isCompleteLiveClassRecord(liveClass) {
     && Number.isSafeInteger(liveClass.courseId)
     && liveClass.courseId > 0
     && typeof liveClass.teacher === 'string'
-    && Boolean(liveClass.teacher.trim())
+    && liveClass.teacher.length <= 120
     && !Number.isNaN(scheduledAt.getTime())
     && Number.isInteger(liveClass.durationMinutes)
     && liveClass.durationMinutes >= 1

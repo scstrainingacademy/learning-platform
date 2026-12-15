@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { AnimatePresence, motion, useInView, useReducedMotion } from 'framer-motion';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowRight, ArrowUpRight, BadgeCheck, Briefcase, Building2, Check, ChevronDown, CircleCheck, CircleX,
   Code2, GraduationCap, Handshake, Heart, MessageCircle, Monitor, PhoneCall, Presentation, Rocket, ShoppingCart, Star,
-  TriangleAlert, UserRound, Users, Video, X,
+  TrendingUp, TriangleAlert, UserRound, Users, Video, Wallet, X,
 } from 'lucide-react';
 import Navbar from '../components/Navbar.jsx';
 import Footer from '../components/Footer.jsx';
@@ -167,7 +167,301 @@ function CareerSupportNode({ icon: Icon, label, className = '', labelClassName =
       >
         <Icon size={28} strokeWidth={1.8} aria-hidden="true" />
       </span>
-      <span className={`block max-w-[210px] font-[Manrope] text-[15px] font-semibold leading-[1.45] text-[#092744] ${labelClassName}`}>{label}</span>
+      <span className={`block max-w-[210px] font-[Manrope] text-[15px] font-semibold leading-[1.45] text-[#092744] ${labelClassName || 'px-3'}`}>{label}</span>
+    </div>
+  );
+}
+
+const careerGraphTabs = [
+  { id: 'salary', label: 'Salary Growth', icon: Wallet },
+  { id: 'elevation', label: 'Career Elevation', icon: TrendingUp },
+];
+
+const salaryGrowthStages = [
+  { name: 'Jr. Archi./ Engg.', years: '0 -2 yrs', withBim: 2.1, withoutBim: 2.1, withLabel: '₹3-5 LPA', withoutLabel: '' },
+  { name: 'BIM Archi./Engg.', years: '2 - 4 yrs', withBim: 7.3, withoutBim: 3.9, withLabel: '₹5-8 LPA', withoutLabel: '₹4-6 LPA' },
+  { name: 'BIM Coordinator', years: '4 - 6 yrs', withBim: 10.8, withoutBim: 6.1, withLabel: '₹8-12 LPA', withoutLabel: '₹5-7 LPA' },
+  { name: 'BIM Lead', years: '6 -8 yrs', withBim: 17.3, withoutBim: 8.6, withLabel: '₹12-18 LPA', withoutLabel: '₹6-9 LPA' },
+  { name: 'BIM Manager', years: '8+ yrs', withBim: 23.2, withoutBim: 10, withLabel: '₹18-25 LPA+', withoutLabel: '₹7-10 LPA' },
+];
+
+const careerElevationYears = ['0 -2 yrs', '2 - 4 yrs', '4 - 6 yrs', '6 -8 yrs', '8+ yrs'];
+
+const careerElevationTracks = [
+  {
+    id: 'architecture', name: ['Architecture'], color: '#9B7BFF', rgb: '155,123,255',
+    stages: [['Architect/', 'Jr. Architect'], ['BIM Architect'], ['BIM Coordinator'], ['BIM Lead'], ['BIM Manager']],
+  },
+  {
+    id: 'civil', name: ['Civil', 'Engineering'], color: '#22D3EE', rgb: '34,211,238',
+    stages: [['Civil Eng. /', 'Jr. BIM Eng.'], ['BIM Engineer'], ['BIM Specialist'], ['BIM Lead'], ['BIM Manager']],
+  },
+  {
+    id: 'mep', name: ['MEP', 'Engineering'], color: '#FF6BB5', rgb: '255,107,181',
+    stages: [['MEP Eng. / Jr.', 'BIM MEP Eng.'], ['MEP BIM Engineer'], ['BIM Coordinator'], ['MEP BIM Lead'], ['BIM Manager']],
+  },
+];
+
+const CG_W = 600;
+const CG_H = 352;
+const CG_GRID = 'rgba(255,255,255,0.16)';
+const CG_FONT = 'Manrope, system-ui, sans-serif';
+
+// Salary Growth geometry
+const sgLeft = 84;
+const sgStep = 117;
+const sgBottom = 300;
+const sgPerLpa = 10.4;
+const sgX = (i) => sgLeft + i * sgStep;
+const sgY = (v) => sgBottom - v * sgPerLpa;
+const sgPath = (pts) => pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ');
+const sgArea = (pts) => `${sgPath(pts)} L${pts[pts.length - 1][0]} ${sgBottom} L${pts[0][0]} ${sgBottom} Z`;
+
+// Career Elevation geometry
+const ceLeft = 100;
+const ceRight = 560;
+const ceTop = 48;
+const ceRowH = 84;
+const ceBase = [132, 216, 300];
+const ceCurve = (t) => (Math.exp(2.2 * t) - 1) / (Math.exp(2.2) - 1);
+const ceX = (t) => ceLeft + (ceRight - ceLeft) * t;
+const ceTAt = (x) => Math.min(1, Math.max(0, (x - ceLeft) / (ceRight - ceLeft)));
+const ceY = (row, t) => ceBase[row] - 3 - (ceRowH - 8) * ceCurve(t);
+const ceCurvePoints = (row) => Array.from({ length: 49 }, (_, k) => [ceX(k / 48), ceY(row, k / 48)]);
+
+function cePlaceStage(row, index, lines) {
+  const lineH = 12;
+  const textW = Math.max(...lines.map((line) => line.length)) * 5.8;
+  const badgeW = 16;
+  const badgeH = 11;
+  if (index <= 1) {
+    const x = ceX(index / 4) + 3;
+    const lastBase = ceY(row, ceTAt(x + textW)) - 6;
+    const firstBase = lastBase - lineH * (lines.length - 1);
+    return { x, badgeY: firstBase - 9 - 3 - badgeH, bases: lines.map((_, k) => firstBase + k * lineH), badgeW, badgeH };
+  }
+  const x = (index === 4 ? ceX(1) - 44 : ceX(index / 4)) + 3;
+  const curveTop = Math.min(ceY(row, ceTAt(x)), ceY(row, ceTAt(x + badgeW)));
+  return { x, badgeY: curveTop - 4 - badgeH, bases: [ceY(row, ceTAt(x)) + 12], badgeW, badgeH };
+}
+
+function SalaryGrowthChart({ play, instant }) {
+  const duration = instant ? 0 : 1.7;
+  const withPts = salaryGrowthStages.map((s, i) => [sgX(i), sgY(s.withBim)]);
+  const withoutPts = salaryGrowthStages.map((s, i) => [sgX(i), sgY(s.withoutBim)]);
+  const labelFade = (i) => ({
+    initial: { opacity: instant ? 1 : 0 },
+    animate: { opacity: play ? 1 : 0 },
+    transition: { duration: instant ? 0 : 0.4, delay: instant ? 0 : 0.2 + (i / 4) * duration * 0.8 },
+  });
+
+  return (
+    <svg viewBox={`0 0 ${CG_W} ${CG_H}`} className="block h-auto w-full" role="img" aria-label="Salary growth with BIM compared with without BIM, from 3-5 LPA at 0-2 years to 18-25 LPA plus at 8 plus years, against 7-10 LPA without BIM.">
+      <defs>
+        <linearGradient id="cg-with-area" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#9B7BFF" stopOpacity="0.62" />
+          <stop offset="100%" stopColor="#9B7BFF" stopOpacity="0.05" />
+        </linearGradient>
+        <linearGradient id="cg-without-area" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#B9BFE3" stopOpacity="0.42" />
+          <stop offset="100%" stopColor="#B9BFE3" stopOpacity="0" />
+        </linearGradient>
+        <clipPath id="cg-salary-clip">
+          <motion.rect x="60" y="0" height={CG_H} initial={{ width: instant ? 540 : 0 }} animate={{ width: play ? 540 : 0 }} transition={{ duration, ease: [0.4, 0, 0.2, 1] }} />
+        </clipPath>
+      </defs>
+
+      {[0, 5, 10, 15, 20, 25].map((v) => (
+        <g key={v}>
+          <line x1={sgLeft} x2={sgLeft + 4 * sgStep + 28} y1={sgY(v)} y2={sgY(v)} stroke={CG_GRID} strokeDasharray="3 4" />
+          <text x="56" y={sgY(v) + 4} textAnchor="end" fill="#d6d0ce" fontSize="11" fontWeight="700" fontFamily={CG_FONT}>{v} LPA</text>
+        </g>
+      ))}
+      <line x1={sgLeft} x2={sgLeft} y1={sgY(25)} y2={sgBottom} stroke={CG_GRID} strokeDasharray="3 4" />
+      <line x1={sgLeft + 4 * sgStep + 28} x2={sgLeft + 4 * sgStep + 28} y1={sgY(25)} y2={sgBottom} stroke={CG_GRID} strokeDasharray="3 4" />
+
+      {salaryGrowthStages.map((s, i) => (
+        <g key={s.name} fontFamily={CG_FONT} textAnchor="middle">
+          <text x={sgX(i)} y="326" fill="#f1ecea" fontSize="12" fontWeight="700">{s.name}</text>
+          <text x={sgX(i)} y="344" fill="#a9a6c4" fontSize="11" fontWeight="600">{s.years}</text>
+        </g>
+      ))}
+
+      <g clipPath="url(#cg-salary-clip)">
+        <path d={sgArea(withPts)} fill="url(#cg-with-area)" />
+        <path d={sgArea(withoutPts)} fill="url(#cg-without-area)" />
+        <path d={sgPath(withPts)} fill="none" stroke="#9B7BFF" strokeWidth="2.6" strokeLinejoin="round" strokeLinecap="round" />
+        <path d={sgPath(withoutPts)} fill="none" stroke="#B9BFE3" strokeWidth="2.6" strokeLinejoin="round" strokeLinecap="round" />
+        {withoutPts.slice(1).map(([x, y], i) => (
+          <circle key={`wo-${i}`} cx={x} cy={y} r="7" fill="#C9CDE6" stroke="#ffffff" strokeWidth="2" />
+        ))}
+        {withPts.map(([x, y], i) => (
+          <g key={`w-${i}`}>
+            <circle cx={x} cy={y} r="13.5" fill="rgba(155,123,255,0.24)" />
+            <circle cx={x} cy={y} r="7" fill="#9B7BFF" stroke="#ffffff" strokeWidth="2" />
+          </g>
+        ))}
+      </g>
+
+      <g fontFamily={CG_FONT} fontSize="11.5" fontWeight="800" textAnchor="middle">
+        {salaryGrowthStages.map((s, i) => (
+          <motion.text key={`wl-${i}`} x={i === 0 ? sgX(0) + 34 : sgX(i)} y={i === 0 ? sgY(s.withBim) - 32 : sgY(s.withBim) - 25} fill="#C4B3FF" {...labelFade(i)}>{s.withLabel}</motion.text>
+        ))}
+        {salaryGrowthStages.map((s, i) => (s.withoutLabel ? (
+          <motion.text key={`wol-${i}`} x={sgX(i)} y={sgY(s.withoutBim) + 28} fill="#ECE6E4" fontWeight="700" {...labelFade(i)}>{s.withoutLabel}</motion.text>
+        ) : null))}
+      </g>
+    </svg>
+  );
+}
+
+function CareerElevationChart({ play, instant }) {
+  const duration = instant ? 0 : 1.5;
+  const rowGap = instant ? 0 : 0.28;
+  return (
+    <svg viewBox={`0 0 ${CG_W} ${CG_H}`} className="block h-auto w-full" role="img" aria-label="Career path for Architecture, Civil Engineering and MEP Engineering professionals, moving from junior roles at 0-2 years to BIM Manager at 8 plus years.">
+      <defs>
+        {careerElevationTracks.map((track, row) => (
+          <g key={track.id}>
+            <linearGradient id={`cg-area-${track.id}`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={track.color} stopOpacity="0.5" />
+              <stop offset="100%" stopColor={track.color} stopOpacity="0.02" />
+            </linearGradient>
+            <clipPath id={`cg-clip-${track.id}`}>
+              <motion.rect x={ceLeft - 4} y="0" height={CG_H} initial={{ width: instant ? 480 : 0 }} animate={{ width: play ? 480 : 0 }} transition={{ duration, delay: row * rowGap, ease: [0.4, 0, 0.2, 1] }} />
+            </clipPath>
+          </g>
+        ))}
+      </defs>
+
+      {[0, 1, 2, 3, 4].map((i) => (
+        <g key={i}>
+          <line x1={ceX(i / 4)} x2={ceX(i / 4)} y1={ceTop} y2={ceBase[2]} stroke={CG_GRID} strokeDasharray="3 4" />
+          <text x={ceX(i / 4)} y="326" textAnchor="middle" fill="#ECE6E4" fontSize="11.5" fontWeight="700" fontFamily={CG_FONT}>{careerElevationYears[i]}</text>
+        </g>
+      ))}
+      {ceBase.map((y) => (
+        <line key={y} x1={ceLeft} x2={ceRight} y1={y} y2={y} stroke={CG_GRID} strokeDasharray="3 4" />
+      ))}
+
+      {careerElevationTracks.map((track, row) => {
+        const pts = ceCurvePoints(row);
+        const line = sgPath(pts);
+        const mid = ceBase[row] - ceRowH / 2;
+        return (
+          <g key={track.id}>
+            <text fill="#E3DDDB" fontSize="12" fontWeight="800" fontFamily={CG_FONT}>
+              {track.name.map((part, k) => (
+                <tspan key={part} x="0" y={track.name.length === 1 ? mid + 4 : mid - 2 + k * 14}>{part}</tspan>
+              ))}
+            </text>
+            <g clipPath={`url(#cg-clip-${track.id})`}>
+              <path d={`${line} L${ceRight} ${ceBase[row]} L${ceLeft} ${ceBase[row]} Z`} fill={`url(#cg-area-${track.id})`} />
+              <path d={line} fill="none" stroke={track.color} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+            </g>
+            {track.stages.map((lines, i) => {
+              const place = cePlaceStage(row, i, lines);
+              const delay = instant ? 0 : row * rowGap + 0.3 + (i / 4) * duration * 0.8;
+              return (
+                <motion.g key={lines.join(' ')} initial={{ opacity: instant ? 1 : 0 }} animate={{ opacity: play ? 1 : 0 }} transition={{ duration: instant ? 0 : 0.4, delay }}>
+                  <rect x={place.x} y={place.badgeY} width={place.badgeW} height={place.badgeH} rx="3" fill={`rgba(${track.rgb},0.18)`} stroke={`rgba(${track.rgb},0.85)`} strokeWidth="0.8" />
+                  <text x={place.x + place.badgeW / 2} y={place.badgeY + 7.9} textAnchor="middle" fill={track.color} fontSize="7.5" fontWeight="800" fontFamily={CG_FONT}>{`0${i + 1}`}</text>
+                  <text fill="#F6F2F0" fontSize="10.5" fontWeight="700" fontFamily={CG_FONT}>
+                    {lines.map((part, k) => (
+                      <tspan key={part} x={place.x} y={place.bases[k]}>{part}</tspan>
+                    ))}
+                  </text>
+                </motion.g>
+              );
+            })}
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+function CareerGraphCard() {
+  const [tab, setTab] = useState('salary');
+  const panelRef = useRef(null);
+  const inView = useInView(panelRef, { once: true, amount: 0.35 });
+  const reduceMotion = useReducedMotion();
+  const play = inView || reduceMotion;
+  const isSalary = tab === 'salary';
+  const HeaderIcon = isSalary ? Wallet : TrendingUp;
+
+  const onTabKeyDown = (event) => {
+    if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+    event.preventDefault();
+    const next = tab === 'salary' ? 'elevation' : 'salary';
+    setTab(next);
+    document.getElementById(`career-graph-tab-${next}`)?.focus();
+  };
+
+  return (
+    <div className="mx-auto w-full min-w-0 max-w-[720px]" ref={panelRef}>
+      <div className="mb-5 flex justify-center">
+        <div role="tablist" aria-label="Career graph view" className="inline-flex items-center gap-1 rounded-2xl border border-[#e7e1f7] bg-white p-1.5 shadow-[0_1px_2px_rgba(20,10,5,0.04)]" onKeyDown={onTabKeyDown}>
+          {careerGraphTabs.map(({ id, label, icon: Icon }) => {
+            const active = tab === id;
+            return (
+              <button
+                key={id}
+                id={`career-graph-tab-${id}`}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                aria-controls="career-graph-panel"
+                tabIndex={active ? 0 : -1}
+                className={`inline-flex min-h-11 items-center gap-2.5 rounded-xl px-[18px] font-[Manrope] text-[14px] font-semibold transition-colors max-[480px]:px-3 max-[480px]:text-[13px] ${active ? 'bg-[#9B7BFF] !text-white shadow-[0_6px_16px_rgba(155,123,255,0.28)]' : 'bg-transparent !text-[#3b3431] hover:bg-[#f3efff]'}`}
+                onClick={() => setTab(id)}
+              >
+                <Icon size={18} strokeWidth={2} className={active ? '!text-white' : '!text-[#9B7BFF]'} aria-hidden="true" />
+                {label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div
+        id="career-graph-panel"
+        role="tabpanel"
+        aria-labelledby={`career-graph-tab-${tab}`}
+        className="rounded-[28px] border border-white/5 bg-[#0a0817] p-6 !text-white shadow-[0_24px_60px_rgba(9,39,68,0.18)] max-[480px]:rounded-[22px] max-[480px]:p-4"
+      >
+        <div className="flex min-h-[64px] flex-wrap items-start justify-between gap-x-6 gap-y-3">
+          <div className="flex min-w-0 flex-1 basis-[260px] items-start gap-3.5">
+            <span className="grid size-9 shrink-0 place-items-center rounded-[10px] border border-[#9B7BFF]/45 text-[#9B7BFF]" style={{ background: 'linear-gradient(145deg, rgba(155,123,255,0.28) 0%, rgba(155,123,255,0.06) 100%)' }}>
+              <HeaderIcon size={18} strokeWidth={2} aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <h3 className="m-0 font-[Manrope] text-[18px] font-bold leading-[1.3] !text-white">{isSalary ? 'BIM Salary Growth' : 'Your BIM Career Path'}</h3>
+              <p className="m-0 mt-1 max-w-[340px] font-[Manrope] text-[11.5px] font-medium leading-[1.5] !text-[#a9a6c4]">
+                {isSalary ? 'Note: Figures are representative estimates based on market research. Figures may vary.' : 'A unified path for Architecture, Civil and MEP professionals'}
+              </p>
+            </div>
+          </div>
+          {isSalary && (
+            <ul className="m-0 flex list-none flex-col gap-2.5 p-0 font-[Manrope] text-[11.5px] font-bold !text-[#f1ecea]">
+              <li className="flex items-center gap-2.5"><span className="size-3.5 rounded-full bg-[#9B7BFF]" aria-hidden="true" />With BIM</li>
+              <li className="flex items-center gap-2.5"><span className="size-3.5 rounded-full bg-[#C9CDE6]" aria-hidden="true" />Without BIM</li>
+            </ul>
+          )}
+        </div>
+
+        <div className="mt-3 overflow-x-auto">
+          <motion.div
+            key={tab}
+            className="min-w-[520px]"
+            initial={reduceMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.25 }}
+          >
+            {isSalary ? <SalaryGrowthChart play={play} instant={!!reduceMotion} /> : <CareerElevationChart play={play} instant={!!reduceMotion} />}
+          </motion.div>
+        </div>
+      </div>
     </div>
   );
 }
@@ -788,7 +1082,6 @@ function HomePage() {
                     </span>
                   </h3>
                   <p className="m-0 min-h-10 text-sm leading-5 text-[#686674]">{cardDescription}</p>
-                  <p className="mb-0 mt-4 text-sm font-semibold text-[#353342]">{cartCourse.instructor}</p>
                   <p className="mb-0 mt-2 text-sm text-[#686674]">{cartCourse.level}</p>
                   <div className="mt-2 grid grid-cols-2 gap-3">
                     {[
@@ -857,102 +1150,6 @@ function HomePage() {
         </section>
 
         <section
-          className="landing-section !bg-white !px-[clamp(20px,7vw,100px)] !py-[48px] !text-[#092744] max-[720px]:!px-[20px] max-[720px]:!py-[36px]"
-          id="career-support"
-          aria-labelledby="career-support-heading"
-        >
-          <div className="mx-auto max-w-[1184px] -translate-x-[clamp(0px,5.2vw,100px)] max-[900px]:translate-x-0">
-            <h2
-              className="mx-auto mb-0 mt-0 max-w-[1184px] whitespace-nowrap text-center font-[Manrope] text-[clamp(1.8rem,3.6vw,2.5rem)] font-bold leading-[1.2] tracking-[-.045em] text-[#092744] max-[900px]:whitespace-normal"
-              id="career-support-heading"
-            >
-              <em className="mr-3 font-bold text-[#b9a6ff]">Career support</em>
-              <span>for your journey to top global firms</span>
-            </h2>
-
-            {/* Desktop: connected path */}
-            <div className="mt-20 max-[900px]:hidden">
-              <style>{`
-                .cs-flow { pointer-events: none; background-repeat: no-repeat; animation-duration: 7s; animation-timing-function: linear; animation-iteration-count: infinite; filter: drop-shadow(0 0 3px rgba(122, 31, 43, 0.95)) drop-shadow(0 0 9px rgba(122, 31, 43, 0.55)); }
-                .cs-flow-a, .cs-flow-c { background-size: 220px 100%; }
-                .cs-flow-b { background-size: 100% 220px; }
-                .cs-flow-a { background-image: linear-gradient(to right, rgba(122, 31, 43, 0) 0%, rgba(122, 31, 43, 0.55) 45%, #b8334a 90%, #f2a3b0 100%); animation-name: cs-flow-a; }
-                .cs-flow-b { background-image: linear-gradient(to bottom, rgba(122, 31, 43, 0) 0%, rgba(122, 31, 43, 0.55) 45%, #b8334a 90%, #f2a3b0 100%); animation-name: cs-flow-b; }
-                .cs-flow-c { background-image: linear-gradient(to left, rgba(122, 31, 43, 0) 0%, rgba(122, 31, 43, 0.55) 45%, #b8334a 90%, #f2a3b0 100%); animation-name: cs-flow-c; }
-                @keyframes cs-flow-a {
-                  0% { background-position: -220px 0; }
-                  56.7%, 100% { background-position: calc(100% + 220px) 0; }
-                }
-                @keyframes cs-flow-b {
-                  0%, 44.4% { background-position: 0 -220px; }
-                  66.9%, 100% { background-position: 0 calc(100% + 220px); }
-                }
-                @keyframes cs-flow-c {
-                  0%, 54.5% { background-position: calc(100% + 220px) 0; }
-                  100% { background-position: -220px 0; }
-                }
-                @media (prefers-reduced-motion: reduce) { .cs-flow { animation: none; } }
-              `}</style>
-              <div className="relative">
-                <div className="absolute left-[16.667%] right-[16.667%] top-9 h-[2px]" style={careerSupportDash('right')} aria-hidden="true" />
-                <div className="absolute left-[83.333%] top-9 w-[2px] h-[calc(100%+3rem)] -translate-x-1/2" style={careerSupportDash('bottom')} aria-hidden="true" />
-                <div className="cs-flow cs-flow-a absolute left-[16.667%] right-[16.667%] top-9 h-[2px]" aria-hidden="true" />
-                <div className="cs-flow cs-flow-b absolute left-[83.333%] top-9 w-[2px] h-[calc(100%+3rem)] -translate-x-1/2" aria-hidden="true" />
-                <div className="absolute -top-[52px] left-[calc(16.667%+14px)] flex items-start gap-2 text-left" aria-hidden="true">
-                  <svg width="46" height="40" viewBox="0 0 46 40" fill="none" stroke="#092744" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M44 6c-10-5-26-2-31 12-1.5 4.5-1.5 8 .5 12" />
-                    <path d="M7 24l6.5 7 6-8" />
-                  </svg>
-                  <span className="mt-1 font-[Manrope] text-[13px] font-semibold leading-[1.5] tracking-[.06em] text-[#092744]">
-                    <span className="text-[#b9a6ff]">6 MONTHS</span> JOB<br />ASSISTANCE
-                  </span>
-                </div>
-                <ol className="m-0 grid list-none grid-cols-6 p-0">
-                  {careerSupportSteps.slice(0, 3).map((step, index) => (
-                    <li className="col-span-2 list-none" key={step.label} style={{ gridColumnStart: index * 2 + 1 }}>
-                      <CareerSupportNode
-                        {...step}
-                        className={index === 2 ? 'relative flex flex-col items-center text-center' : 'flex flex-col items-center gap-4 text-center'}
-                        labelClassName={index === 2 ? 'absolute left-[calc(50%+52px)] top-9 w-[clamp(120px,14vw,180px)] -translate-y-1/2 text-left' : ''}
-                      />
-                    </li>
-                  ))}
-                </ol>
-              </div>
-
-              <div className="relative mt-12">
-                <div className="absolute left-[33.333%] right-[16.667%] top-9 h-[2px]" style={careerSupportDash('right')} aria-hidden="true" />
-                <div className="cs-flow cs-flow-c absolute left-[33.333%] right-[16.667%] top-9 h-[2px]" aria-hidden="true" />
-                <ol className="m-0 grid list-none grid-cols-6 p-0">
-                  {careerSupportSteps.slice(3).map((step, index) => (
-                    <li className="col-span-2 list-none" key={step.label} style={{ gridColumnStart: index * 2 + 2 }}>
-                      <CareerSupportNode {...step} className="flex flex-col items-center gap-4 text-center" />
-                    </li>
-                  ))}
-                </ol>
-              </div>
-            </div>
-
-            {/* Mobile / tablet: vertical path */}
-            <div className="mt-10 hidden max-[900px]:block">
-              <p className="mb-6 font-[Manrope] text-[13px] font-semibold tracking-[.06em] text-[#092744]">
-                <span className="text-[#b9a6ff]">6 MONTHS</span> JOB ASSISTANCE
-              </p>
-              <div className="relative">
-                <div className="absolute bottom-9 left-[35px] top-9 w-[2px] -translate-x-1/2" style={careerSupportDash('bottom')} aria-hidden="true" />
-                <ol className="m-0 grid list-none gap-9 p-0">
-                  {careerSupportSteps.map((step) => (
-                    <li className="list-none" key={step.label}>
-                      <CareerSupportNode {...step} className="flex items-center gap-5 text-left" />
-                    </li>
-                  ))}
-                </ol>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section
           className="landing-section border-b border-[#e7e5df] !bg-[#faf9f6] !px-[clamp(20px,7vw,100px)] !py-[72px] !text-[#092744] max-[720px]:!px-[20px] max-[720px]:!py-[52px]"
           id="learning-path"
         >
@@ -1012,6 +1209,112 @@ function HomePage() {
                   </article>
                 );
               })}
+            </div>
+          </div>
+        </section>
+
+        <section
+          className="landing-section border-b border-[#e7e5df] !bg-white !px-[clamp(20px,7vw,100px)] !py-[48px] !text-[#092744] max-[720px]:!px-[20px] max-[720px]:!py-[36px]"
+          id="career-support"
+          aria-labelledby="career-support-heading"
+        >
+          <div className="relative mx-auto grid max-w-[1184px] items-center gap-12 min-[1200px]:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+            <div
+              aria-hidden="true"
+              className="absolute bottom-4 left-[47.3%] top-4 hidden w-px bg-[#092744]/35 min-[1200px]:block"
+            />
+            <div className="min-w-0">
+              <h2
+                className="mb-0 mt-0 text-left font-[Manrope] text-[clamp(1.8rem,3.6vw,2.5rem)] font-bold leading-[1.2] tracking-[-.045em] text-[#092744]"
+                id="career-support-heading"
+              >
+                <em className="mr-3 font-bold text-[#b9a6ff]">Career support</em>
+                <span>for your journey to top global firms</span>
+              </h2>
+
+              <div className="mt-20 pr-[clamp(100px,10vw,140px)] max-[900px]:hidden">
+                <style>{`
+                  .cs-flow { pointer-events: none; background-repeat: no-repeat; animation-duration: 7s; animation-timing-function: linear; animation-iteration-count: infinite; filter: drop-shadow(0 0 3px rgba(122, 31, 43, 0.95)) drop-shadow(0 0 9px rgba(122, 31, 43, 0.55)); }
+                  .cs-flow-a, .cs-flow-c { background-size: 220px 100%; }
+                  .cs-flow-b { background-size: 100% 220px; }
+                  .cs-flow-a { background-image: linear-gradient(to right, rgba(122, 31, 43, 0) 0%, rgba(122, 31, 43, 0.55) 45%, #b8334a 90%, #f2a3b0 100%); animation-name: cs-flow-a; }
+                  .cs-flow-b { background-image: linear-gradient(to bottom, rgba(122, 31, 43, 0) 0%, rgba(122, 31, 43, 0.55) 45%, #b8334a 90%, #f2a3b0 100%); animation-name: cs-flow-b; }
+                  .cs-flow-c { background-image: linear-gradient(to left, rgba(122, 31, 43, 0) 0%, rgba(122, 31, 43, 0.55) 45%, #b8334a 90%, #f2a3b0 100%); animation-name: cs-flow-c; }
+                  @keyframes cs-flow-a {
+                    0% { background-position: -220px 0; }
+                    56.7%, 100% { background-position: calc(100% + 220px) 0; }
+                  }
+                  @keyframes cs-flow-b {
+                    0%, 44.4% { background-position: 0 -220px; }
+                    66.9%, 100% { background-position: 0 calc(100% + 220px); }
+                  }
+                  @keyframes cs-flow-c {
+                    0%, 54.5% { background-position: calc(100% + 220px) 0; }
+                    100% { background-position: -220px 0; }
+                  }
+                  @media (prefers-reduced-motion: reduce) { .cs-flow { animation: none; } }
+                `}</style>
+                <div className="relative">
+                  <div className="absolute left-[16.667%] right-[16.667%] top-9 h-[2px]" style={careerSupportDash('right')} aria-hidden="true" />
+                  <div className="absolute left-[83.333%] top-9 w-[2px] h-[calc(100%+3rem)] -translate-x-1/2" style={careerSupportDash('bottom')} aria-hidden="true" />
+                  <div className="cs-flow cs-flow-a absolute left-[16.667%] right-[16.667%] top-9 h-[2px]" aria-hidden="true" />
+                  <div className="cs-flow cs-flow-b absolute left-[83.333%] top-9 w-[2px] h-[calc(100%+3rem)] -translate-x-1/2" aria-hidden="true" />
+                  <div className="absolute -top-[52px] left-[calc(16.667%+14px)] flex items-start gap-2 text-left" aria-hidden="true">
+                    <svg width="46" height="40" viewBox="0 0 46 40" fill="none" stroke="#092744" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M44 6c-10-5-26-2-31 12-1.5 4.5-1.5 8 .5 12" />
+                      <path d="M7 24l6.5 7 6-8" />
+                    </svg>
+                    <span className="mt-1 font-[Manrope] text-[13px] font-semibold leading-[1.5] tracking-[.06em] text-[#092744]">
+                      <span className="text-[#b9a6ff]">6 MONTHS</span> JOB<br />ASSISTANCE
+                    </span>
+                  </div>
+                  <ol className="m-0 grid list-none grid-cols-6 p-0">
+                    {careerSupportSteps.slice(0, 3).map((step, index) => (
+                      <li className="col-span-2 list-none" key={step.label} style={{ gridColumnStart: index * 2 + 1 }}>
+                        <CareerSupportNode
+                          {...step}
+                          className={index === 2 ? 'relative flex flex-col items-center text-center' : 'flex flex-col items-center gap-4 text-center'}
+                          labelClassName={index === 2 ? 'absolute left-[calc(50%+52px)] top-9 w-[clamp(110px,11vw,150px)] -translate-y-1/2 text-left' : ''}
+                        />
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+
+                <div className="relative mt-12">
+                  <div className="absolute left-[33.333%] right-[16.667%] top-9 h-[2px]" style={careerSupportDash('right')} aria-hidden="true" />
+                  <div className="cs-flow cs-flow-c absolute left-[33.333%] right-[16.667%] top-9 h-[2px]" aria-hidden="true" />
+                  <ol className="m-0 grid list-none grid-cols-6 p-0">
+                    {careerSupportSteps.slice(3).map((step, index) => (
+                      <li className="col-span-2 list-none" key={step.label} style={{ gridColumnStart: index * 2 + 2 }}>
+                        <CareerSupportNode {...step} className="flex flex-col items-center gap-4 text-center" />
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              </div>
+
+              <div className="mt-10 hidden max-[900px]:block">
+                <p className="mb-6 font-[Manrope] text-[13px] font-semibold tracking-[.06em] text-[#092744]">
+                  <span className="text-[#b9a6ff]">6 MONTHS</span> JOB ASSISTANCE
+                </p>
+                <div className="relative">
+                  <div className="absolute bottom-9 left-[35px] top-9 w-[2px] -translate-x-1/2" style={careerSupportDash('bottom')} aria-hidden="true" />
+                  <ol className="m-0 grid list-none gap-9 p-0">
+                    {careerSupportSteps.map((step) => (
+                      <li className="list-none" key={step.label}>
+                        <CareerSupportNode {...step} className="flex items-center gap-5 text-left" />
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              </div>
+            </div>
+            <div className="min-w-0">
+              <h2 className="mb-5 text-center font-[Manrope] text-[clamp(1.35rem,2.2vw,1.75rem)] font-bold leading-[1.25] tracking-[-.035em] text-[#092744]">
+                Master skills that <em className="font-bold text-[#b9a6ff]">shape your future</em>
+              </h2>
+              <CareerGraphCard />
             </div>
           </div>
         </section>
