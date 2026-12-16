@@ -66,6 +66,9 @@ test('builds a branded acknowledgement with submitted enquiry details and a text
   assert.match(message.html, /Dear Aarav Mehta,/);
   assert.match(message.html, /Course and career guidance enquiry/);
   assert.match(message.html, /https:\/\/scstrainingacademy\.com/);
+  assert.match(message.html, /background:#ffffff/);
+  assert.doesNotMatch(message.html, /border-radius:10px|background:#f4f5f7/);
+  assert.ok(message.html.indexOf('Warm Regards,') < message.html.indexOf('<img src="https://scstrainingacademy.com/images/logo.png"'));
   assert.match(message.text, /Name: Aarav Mehta/);
   assert.match(message.text, /Please share course details\./);
   assert.match(message.text, /Please do not reply directly/);

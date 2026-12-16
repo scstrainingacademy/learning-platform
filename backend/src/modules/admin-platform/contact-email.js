@@ -139,35 +139,30 @@ export function buildContactAcknowledgementEmail({ name, email, subject: enquiry
   const html = `<!doctype html>
 <html lang="en">
   <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
-  <body style="margin:0;padding:24px 12px;background:#f4f5f7;font-family:Arial,Helvetica,sans-serif;color:#202124;">
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:640px;margin:0 auto;background:#ffffff;border:1px solid #e2e4e8;border-radius:10px;overflow:hidden;">
+  <body style="margin:0;padding:0;background:#ffffff;font-family:Arial,Helvetica,sans-serif;color:#202124;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#ffffff;">
       <tr>
-        <td style="padding:24px 28px;border-bottom:1px solid #eceef1;">
-          <img src="${LOGO_URL}" alt="${BRAND_NAME}" width="190" style="display:block;width:190px;max-width:100%;height:auto;border:0;">
-        </td>
-      </tr>
-      <tr>
-        <td style="padding:28px;color:#303134;font-size:14px;line-height:1.7;">
-          <h1 style="margin:0 0 20px;color:#8b1e2d;font-size:22px;line-height:1.35;">Enquiry received</h1>
-          <p style="margin:0 0 16px;">Dear ${escapeHtml(name)},</p>
-          <p style="margin:0 0 16px;">Thank you for reaching out to <strong>SCS Academy</strong>!</p>
-          <p style="margin:0 0 22px;">We have successfully received your enquiry and appreciate your interest in our academy. Our team will review your message and get back to you as soon as possible.</p>
-          <h2 style="margin:0 0 10px;color:#202124;font-size:16px;">Your Enquiry Details</h2>
-          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 22px;border:1px solid #e8e8ec;border-collapse:collapse;">
-            <tr><th align="left" style="padding:11px 13px;border-bottom:1px solid #e8e8ec;color:#5f6368;font-size:13px;text-align:left;">Name</th><td style="padding:11px 13px;border-bottom:1px solid #e8e8ec;">${escapeHtml(name)}</td></tr>
-            <tr><th align="left" style="padding:11px 13px;border-bottom:1px solid #e8e8ec;color:#5f6368;font-size:13px;text-align:left;">Email</th><td style="padding:11px 13px;border-bottom:1px solid #e8e8ec;overflow-wrap:anywhere;">${escapeHtml(email)}</td></tr>
-            <tr><th align="left" style="padding:11px 13px;border-bottom:1px solid #e8e8ec;color:#5f6368;font-size:13px;text-align:left;">Subject</th><td style="padding:11px 13px;border-bottom:1px solid #e8e8ec;">${escapeHtml(enquirySubject)}</td></tr>
-            <tr><th align="left" style="padding:11px 13px;color:#5f6368;font-size:13px;text-align:left;vertical-align:top;">Message</th><td style="padding:11px 13px;line-height:1.6;">${escapeHtml(body).replace(/\r\n|\r|\n/g, '<br>')}</td></tr>
+        <td align="left" style="padding:24px 28px;">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:680px;">
+            <tr><td style="font-size:15px;line-height:1.6;">
+              <p style="margin:0 0 18px;">Dear ${escapeHtml(name)},</p>
+              <p style="margin:0 0 18px;">Thank you for reaching out to <strong>SCS Academy</strong>!</p>
+              <p style="margin:0 0 18px;">We have successfully received your enquiry and appreciate your interest in our academy. Our team will review your message and get back to you as soon as possible.</p>
+              <p style="margin:0 0 8px;"><strong>Your Enquiry Details:</strong></p>
+              <ul style="margin:0 0 18px;padding-left:22px;">
+                <li style="margin:0 0 4px;"><strong>Name:</strong> ${escapeHtml(name)}</li>
+                <li style="margin:0 0 4px;"><strong>Email:</strong> ${escapeHtml(email)}</li>
+                <li style="margin:0 0 4px;"><strong>Subject:</strong> ${escapeHtml(enquirySubject)}</li>
+                <li><strong>Message:</strong><br>${escapeHtml(body).replace(/\r\n|\r|\n/g, '<br>')}</li>
+              </ul>
+              <p style="margin:0 0 18px;">Whether you're looking to enhance your professional skills, explore our training programs, or seek assistance, we're here to help you take the next step in your learning journey.</p>
+              <p style="margin:0 0 18px;">In the meantime, feel free to explore our courses and training programs at <a href="https://scstrainingacademy.com" style="color:#1155cc;">scstrainingacademy.com</a>.</p>
+              <p style="margin:0 0 18px;">Thank you for choosing SCS Academy. We look forward to connecting with you!</p>
+              <p style="margin:0;">Warm Regards,<br><strong>Team SCS Academy</strong><br><em>Empowering Skills. Building Careers.</em></p>
+              <p style="margin:18px 0 0;"><img src="${LOGO_URL}" alt="SCS Training Academy" width="250" style="display:block;width:250px;max-width:100%;height:auto;border:0;"></p>
+              <p style="margin:22px 0 0;color:#6b7078;font-size:12px;">This is an automated acknowledgement email. Please do not reply directly to this email.</p>
+            </td></tr>
           </table>
-          <p style="margin:0 0 16px;">Whether you're looking to enhance your professional skills, explore our training programs, or seek assistance, we're here to help you take the next step in your learning journey.</p>
-          <p style="margin:0 0 16px;">In the meantime, feel free to explore our courses and training programs at <a href="https://scstrainingacademy.com" style="color:#8b1e2d;text-decoration:underline;">scstrainingacademy.com</a>.</p>
-          <p style="margin:0 0 20px;">Thank you for choosing SCS Academy. We look forward to connecting with you!</p>
-          <p style="margin:0;">Warm Regards,<br><strong>Team SCS Academy</strong><br><span style="color:#6b7078;font-style:italic;">Empowering Skills. Building Careers.</span></p>
-        </td>
-      </tr>
-      <tr>
-        <td style="padding:16px 28px;background:#f8f8fa;border-top:1px solid #eceef1;color:#6b7078;font-size:12px;line-height:1.6;">
-          This is an automated acknowledgement email. Please do not reply directly to this email.
         </td>
       </tr>
     </table>
