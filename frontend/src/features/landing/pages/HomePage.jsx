@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import Navbar from '../components/Navbar.jsx';
 import Footer from '../components/Footer.jsx';
+import JoinApplication from '../components/JoinApplication.jsx';
 import { addToCart, getCart, subscribeToCart } from '../../../services/cart.js';
 import { getWishlist, subscribeToWishlist, toggleWishlist } from '../../../services/wishlist.js';
 import { getJson } from '../../../services/api.js';
@@ -153,7 +154,7 @@ const careerSupportSteps = [
 ];
 
 const careerSupportDash = (direction) => ({
-  backgroundImage: `linear-gradient(to ${direction}, rgba(9, 39, 68, 0.55) 60%, transparent 0)`,
+  backgroundImage: `linear-gradient(to ${direction}, rgba(96, 53, 31, 0.45) 60%, transparent 0)`,
   backgroundSize: direction === 'right' ? '14px 2px' : '2px 14px',
   backgroundRepeat: direction === 'right' ? 'repeat-x' : 'repeat-y',
 });
@@ -167,7 +168,7 @@ function CareerSupportNode({ icon: Icon, label, className = '', labelClassName =
       >
         <Icon size={28} strokeWidth={1.8} aria-hidden="true" />
       </span>
-      <span className={`block max-w-[210px] font-[Manrope] text-[15px] font-semibold leading-[1.45] text-[#092744] ${labelClassName || 'px-3'}`}>{label}</span>
+      <span className={`block max-w-[210px] font-[Manrope] text-[15px] font-semibold leading-[1.45] text-[#60351f] ${labelClassName || 'px-3'}`}>{label}</span>
     </div>
   );
 }
@@ -189,22 +190,22 @@ const careerElevationYears = ['0 -2 yrs', '2 - 4 yrs', '4 - 6 yrs', '6 -8 yrs', 
 
 const careerElevationTracks = [
   {
-    id: 'architecture', name: ['Architecture'], color: '#9B7BFF', rgb: '155,123,255',
+    id: 'architecture', name: ['Architecture'], color: '#A90B2E', rgb: '169,11,46',
     stages: [['Architect/', 'Jr. Architect'], ['BIM Architect'], ['BIM Coordinator'], ['BIM Lead'], ['BIM Manager']],
   },
   {
-    id: 'civil', name: ['Civil', 'Engineering'], color: '#22D3EE', rgb: '34,211,238',
+    id: 'civil', name: ['Civil', 'Engineering'], color: '#C46B43', rgb: '196,107,67',
     stages: [['Civil Eng. /', 'Jr. BIM Eng.'], ['BIM Engineer'], ['BIM Specialist'], ['BIM Lead'], ['BIM Manager']],
   },
   {
-    id: 'mep', name: ['MEP', 'Engineering'], color: '#FF6BB5', rgb: '255,107,181',
+    id: 'mep', name: ['MEP', 'Engineering'], color: '#74513A', rgb: '116,81,58',
     stages: [['MEP Eng. / Jr.', 'BIM MEP Eng.'], ['MEP BIM Engineer'], ['BIM Coordinator'], ['MEP BIM Lead'], ['BIM Manager']],
   },
 ];
 
 const CG_W = 600;
 const CG_H = 352;
-const CG_GRID = 'rgba(255,255,255,0.16)';
+const CG_GRID = 'rgba(96,53,31,0.16)';
 const CG_FONT = 'Manrope, system-ui, sans-serif';
 
 // Salary Growth geometry
@@ -259,12 +260,12 @@ function SalaryGrowthChart({ play, instant }) {
     <svg viewBox={`0 0 ${CG_W} ${CG_H}`} className="block h-auto w-full" role="img" aria-label="Salary growth with BIM compared with without BIM, from 3-5 LPA at 0-2 years to 18-25 LPA plus at 8 plus years, against 7-10 LPA without BIM.">
       <defs>
         <linearGradient id="cg-with-area" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#9B7BFF" stopOpacity="0.62" />
-          <stop offset="100%" stopColor="#9B7BFF" stopOpacity="0.05" />
+          <stop offset="0%" stopColor="#A90B2E" stopOpacity="0.28" />
+          <stop offset="100%" stopColor="#A90B2E" stopOpacity="0.02" />
         </linearGradient>
         <linearGradient id="cg-without-area" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#B9BFE3" stopOpacity="0.42" />
-          <stop offset="100%" stopColor="#B9BFE3" stopOpacity="0" />
+          <stop offset="0%" stopColor="#C9A88D" stopOpacity="0.3" />
+          <stop offset="100%" stopColor="#C9A88D" stopOpacity="0" />
         </linearGradient>
         <clipPath id="cg-salary-clip">
           <motion.rect x="60" y="0" height={CG_H} initial={{ width: instant ? 540 : 0 }} animate={{ width: play ? 540 : 0 }} transition={{ duration, ease: [0.4, 0, 0.2, 1] }} />
@@ -274,7 +275,7 @@ function SalaryGrowthChart({ play, instant }) {
       {[0, 5, 10, 15, 20, 25].map((v) => (
         <g key={v}>
           <line x1={sgLeft} x2={sgLeft + 4 * sgStep + 28} y1={sgY(v)} y2={sgY(v)} stroke={CG_GRID} strokeDasharray="3 4" />
-          <text x="56" y={sgY(v) + 4} textAnchor="end" fill="#d6d0ce" fontSize="11" fontWeight="700" fontFamily={CG_FONT}>{v} LPA</text>
+          <text x="56" y={sgY(v) + 4} textAnchor="end" fill="#74513A" fontSize="11" fontWeight="700" fontFamily={CG_FONT}>{v} LPA</text>
         </g>
       ))}
       <line x1={sgLeft} x2={sgLeft} y1={sgY(25)} y2={sgBottom} stroke={CG_GRID} strokeDasharray="3 4" />
@@ -282,33 +283,33 @@ function SalaryGrowthChart({ play, instant }) {
 
       {salaryGrowthStages.map((s, i) => (
         <g key={s.name} fontFamily={CG_FONT} textAnchor="middle">
-          <text x={sgX(i)} y="326" fill="#f1ecea" fontSize="12" fontWeight="700">{s.name}</text>
-          <text x={sgX(i)} y="344" fill="#a9a6c4" fontSize="11" fontWeight="600">{s.years}</text>
+          <text x={sgX(i)} y="326" fill="#60351f" fontSize="12" fontWeight="700">{s.name}</text>
+          <text x={sgX(i)} y="344" fill="#806651" fontSize="11" fontWeight="600">{s.years}</text>
         </g>
       ))}
 
       <g clipPath="url(#cg-salary-clip)">
         <path d={sgArea(withPts)} fill="url(#cg-with-area)" />
         <path d={sgArea(withoutPts)} fill="url(#cg-without-area)" />
-        <path d={sgPath(withPts)} fill="none" stroke="#9B7BFF" strokeWidth="2.6" strokeLinejoin="round" strokeLinecap="round" />
-        <path d={sgPath(withoutPts)} fill="none" stroke="#B9BFE3" strokeWidth="2.6" strokeLinejoin="round" strokeLinecap="round" />
+        <path d={sgPath(withPts)} fill="none" stroke="#A90B2E" strokeWidth="2.8" strokeLinejoin="round" strokeLinecap="round" />
+        <path d={sgPath(withoutPts)} fill="none" stroke="#C9A88D" strokeWidth="2.6" strokeLinejoin="round" strokeLinecap="round" />
         {withoutPts.slice(1).map(([x, y], i) => (
-          <circle key={`wo-${i}`} cx={x} cy={y} r="7" fill="#C9CDE6" stroke="#ffffff" strokeWidth="2" />
+          <circle key={`wo-${i}`} cx={x} cy={y} r="7" fill="#C9A88D" stroke="#fffaf5" strokeWidth="2" />
         ))}
         {withPts.map(([x, y], i) => (
           <g key={`w-${i}`}>
-            <circle cx={x} cy={y} r="13.5" fill="rgba(155,123,255,0.24)" />
-            <circle cx={x} cy={y} r="7" fill="#9B7BFF" stroke="#ffffff" strokeWidth="2" />
+            <circle cx={x} cy={y} r="13.5" fill="rgba(169,11,46,0.16)" />
+            <circle cx={x} cy={y} r="7" fill="#A90B2E" stroke="#fffaf5" strokeWidth="2" />
           </g>
         ))}
       </g>
 
       <g fontFamily={CG_FONT} fontSize="11.5" fontWeight="800" textAnchor="middle">
         {salaryGrowthStages.map((s, i) => (
-          <motion.text key={`wl-${i}`} x={i === 0 ? sgX(0) + 34 : sgX(i)} y={i === 0 ? sgY(s.withBim) - 32 : sgY(s.withBim) - 25} fill="#C4B3FF" {...labelFade(i)}>{s.withLabel}</motion.text>
+          <motion.text key={`wl-${i}`} x={i === 0 ? sgX(0) + 34 : sgX(i)} y={i === 0 ? sgY(s.withBim) - 32 : sgY(s.withBim) - 25} fill="#A90B2E" {...labelFade(i)}>{s.withLabel}</motion.text>
         ))}
         {salaryGrowthStages.map((s, i) => (s.withoutLabel ? (
-          <motion.text key={`wol-${i}`} x={sgX(i)} y={sgY(s.withoutBim) + 28} fill="#ECE6E4" fontWeight="700" {...labelFade(i)}>{s.withoutLabel}</motion.text>
+          <motion.text key={`wol-${i}`} x={sgX(i)} y={sgY(s.withoutBim) + 28} fill="#74513A" fontWeight="700" {...labelFade(i)}>{s.withoutLabel}</motion.text>
         ) : null))}
       </g>
     </svg>
@@ -337,7 +338,7 @@ function CareerElevationChart({ play, instant }) {
       {[0, 1, 2, 3, 4].map((i) => (
         <g key={i}>
           <line x1={ceX(i / 4)} x2={ceX(i / 4)} y1={ceTop} y2={ceBase[2]} stroke={CG_GRID} strokeDasharray="3 4" />
-          <text x={ceX(i / 4)} y="326" textAnchor="middle" fill="#ECE6E4" fontSize="11.5" fontWeight="700" fontFamily={CG_FONT}>{careerElevationYears[i]}</text>
+          <text x={ceX(i / 4)} y="326" textAnchor="middle" fill="#806651" fontSize="11.5" fontWeight="700" fontFamily={CG_FONT}>{careerElevationYears[i]}</text>
         </g>
       ))}
       {ceBase.map((y) => (
@@ -350,7 +351,7 @@ function CareerElevationChart({ play, instant }) {
         const mid = ceBase[row] - ceRowH / 2;
         return (
           <g key={track.id}>
-            <text fill="#E3DDDB" fontSize="12" fontWeight="800" fontFamily={CG_FONT}>
+            <text fill="#60351f" fontSize="12" fontWeight="800" fontFamily={CG_FONT}>
               {track.name.map((part, k) => (
                 <tspan key={part} x="0" y={track.name.length === 1 ? mid + 4 : mid - 2 + k * 14}>{part}</tspan>
               ))}
@@ -366,7 +367,7 @@ function CareerElevationChart({ play, instant }) {
                 <motion.g key={lines.join(' ')} initial={{ opacity: instant ? 1 : 0 }} animate={{ opacity: play ? 1 : 0 }} transition={{ duration: instant ? 0 : 0.4, delay }}>
                   <rect x={place.x} y={place.badgeY} width={place.badgeW} height={place.badgeH} rx="3" fill={`rgba(${track.rgb},0.18)`} stroke={`rgba(${track.rgb},0.85)`} strokeWidth="0.8" />
                   <text x={place.x + place.badgeW / 2} y={place.badgeY + 7.9} textAnchor="middle" fill={track.color} fontSize="7.5" fontWeight="800" fontFamily={CG_FONT}>{`0${i + 1}`}</text>
-                  <text fill="#F6F2F0" fontSize="10.5" fontWeight="700" fontFamily={CG_FONT}>
+                  <text fill="#60351f" fontSize="10.5" fontWeight="700" fontFamily={CG_FONT}>
                     {lines.map((part, k) => (
                       <tspan key={part} x={place.x} y={place.bases[k]}>{part}</tspan>
                     ))}
@@ -401,7 +402,7 @@ function CareerGraphCard() {
   return (
     <div className="mx-auto w-full min-w-0 max-w-[720px]" ref={panelRef}>
       <div className="mb-5 flex justify-center">
-        <div role="tablist" aria-label="Career graph view" className="inline-flex items-center gap-1 rounded-2xl border border-[#e7e1f7] bg-white p-1.5 shadow-[0_1px_2px_rgba(20,10,5,0.04)]" onKeyDown={onTabKeyDown}>
+        <div role="tablist" aria-label="Career graph view" className="inline-flex items-center gap-1 rounded-2xl border border-[#ead8c7] bg-[#fffaf5] p-1.5 shadow-[0_1px_2px_rgba(96,53,31,0.06)]" onKeyDown={onTabKeyDown}>
           {careerGraphTabs.map(({ id, label, icon: Icon }) => {
             const active = tab === id;
             return (
@@ -413,10 +414,10 @@ function CareerGraphCard() {
                 aria-selected={active}
                 aria-controls="career-graph-panel"
                 tabIndex={active ? 0 : -1}
-                className={`inline-flex min-h-11 items-center gap-2.5 rounded-xl px-[18px] font-[Manrope] text-[14px] font-semibold transition-colors max-[480px]:px-3 max-[480px]:text-[13px] ${active ? 'bg-[#9B7BFF] !text-white shadow-[0_6px_16px_rgba(155,123,255,0.28)]' : 'bg-transparent !text-[#3b3431] hover:bg-[#f3efff]'}`}
+                className={`inline-flex min-h-11 items-center gap-2.5 rounded-xl px-[18px] font-[Manrope] text-[14px] font-semibold transition-colors max-[480px]:px-3 max-[480px]:text-[13px] ${active ? 'bg-[#A90B2E] !text-white shadow-[0_6px_16px_rgba(169,11,46,0.22)]' : 'bg-transparent !text-[#60351f] hover:bg-[#f4e8dd]'}`}
                 onClick={() => setTab(id)}
               >
-                <Icon size={18} strokeWidth={2} className={active ? '!text-white' : '!text-[#9B7BFF]'} aria-hidden="true" />
+                <Icon size={18} strokeWidth={2} className={active ? '!text-white' : '!text-[#A90B2E]'} aria-hidden="true" />
                 {label}
               </button>
             );
@@ -428,24 +429,24 @@ function CareerGraphCard() {
         id="career-graph-panel"
         role="tabpanel"
         aria-labelledby={`career-graph-tab-${tab}`}
-        className="rounded-[28px] border border-white/5 bg-[#0a0817] p-6 !text-white shadow-[0_24px_60px_rgba(9,39,68,0.18)] max-[480px]:rounded-[22px] max-[480px]:p-4"
+        className="rounded-[28px] border border-[#ead8c7] bg-[#fff7ef] p-6 !text-[#60351f] shadow-[0_24px_60px_rgba(96,53,31,0.12)] max-[480px]:rounded-[22px] max-[480px]:p-4"
       >
         <div className="flex min-h-[64px] flex-wrap items-start justify-between gap-x-6 gap-y-3">
           <div className="flex min-w-0 flex-1 basis-[260px] items-start gap-3.5">
-            <span className="grid size-9 shrink-0 place-items-center rounded-[10px] border border-[#9B7BFF]/45 text-[#9B7BFF]" style={{ background: 'linear-gradient(145deg, rgba(155,123,255,0.28) 0%, rgba(155,123,255,0.06) 100%)' }}>
+            <span className="grid size-9 shrink-0 place-items-center rounded-[10px] border border-[#a90b2e]/25 text-[#a90b2e]" style={{ background: 'linear-gradient(145deg, rgba(169,11,46,0.12) 0%, rgba(169,11,46,0.03) 100%)' }}>
               <HeaderIcon size={18} strokeWidth={2} aria-hidden="true" />
             </span>
             <div className="min-w-0">
-              <h3 className="m-0 font-[Manrope] text-[18px] font-bold leading-[1.3] !text-white">{isSalary ? 'BIM Salary Growth' : 'Your BIM Career Path'}</h3>
-              <p className="m-0 mt-1 max-w-[340px] font-[Manrope] text-[11.5px] font-medium leading-[1.5] !text-[#a9a6c4]">
+              <h3 className="m-0 font-[Manrope] text-[18px] font-bold leading-[1.3] !text-[#60351f]">{isSalary ? 'BIM Salary Growth' : 'Your BIM Career Path'}</h3>
+              <p className="m-0 mt-1 max-w-[340px] font-[Manrope] text-[11.5px] font-medium leading-[1.5] !text-[#806651]">
                 {isSalary ? 'Note: Figures are representative estimates based on market research. Figures may vary.' : 'A unified path for Architecture, Civil and MEP professionals'}
               </p>
             </div>
           </div>
           {isSalary && (
-            <ul className="m-0 flex list-none flex-col gap-2.5 p-0 font-[Manrope] text-[11.5px] font-bold !text-[#f1ecea]">
-              <li className="flex items-center gap-2.5"><span className="size-3.5 rounded-full bg-[#9B7BFF]" aria-hidden="true" />With BIM</li>
-              <li className="flex items-center gap-2.5"><span className="size-3.5 rounded-full bg-[#C9CDE6]" aria-hidden="true" />Without BIM</li>
+            <ul className="m-0 flex list-none flex-col gap-2.5 p-0 font-[Manrope] text-[11.5px] font-bold !text-[#60351f]">
+              <li className="flex items-center gap-2.5"><span className="size-3.5 rounded-full bg-[#A90B2E]" aria-hidden="true" />With BIM</li>
+              <li className="flex items-center gap-2.5"><span className="size-3.5 rounded-full bg-[#C9A88D]" aria-hidden="true" />Without BIM</li>
             </ul>
           )}
         </div>
@@ -499,32 +500,32 @@ const homeTailwindStyles = `
   [&]:[--font-size-heading:2rem] [&]:[--font-size-display:clamp(3rem,_6vw,_4.75rem)] [&]:[--line-height-body:1.65] [&]:[--line-height-heading:1.2] [&]:[font-size:var(--font-size-body)]
   [&]:[line-height:var(--line-height-body)] [&]:[min-height:100vh] [&]:[overflow:clip] [&]:[color:#f9f8ff] [&]:[background:#10101b]
   [&]:[font-family:'DM_Sans',_sans-serif] [&_a]:[color:inherit] [&_a]:[text-decoration:none] [&_button]:[font:inherit]
-  [&_.hero-primary:hover]:[background:rgba(255,255,255,.16)] [&_.hero-primary:hover]:[border-color:white] [&_.hero-primary:hover]:[transform:translateY(-2px)] [&_.hero-primary:hover]:[box-shadow:0_8px_24px_#0003] [&_.hero-secondary:hover]:![color:white] [&_.hero-secondary:hover]:[transform:translateY(-2px)] [&_.hero-secondary:hover_>_span]:[background:rgba(255,255,255,.12)] [&_.hero-secondary:hover_>_span]:[border-color:#ffffff70] [&_.closing-cta_>_button:hover]:[background:white] [&_.closing-cta_>_button:hover]:[border-color:white] [&_.landing-hero]:[position:relative]
-  [&_.landing-hero]:[box-sizing:border-box] [&_.landing-hero]:[height:auto] [&_.landing-hero]:[min-height:100svh] [&_.landing-hero]:[display:grid] [&_.landing-hero]:[grid-template-columns:repeat(3,_minmax(0,_1fr))] [&_.landing-hero]:[align-items:center]
-  [&_.landing-hero]:[padding:clamp(120px,_16vh,_148px)_clamp(25px,_9.2vw,_145px)_76px] [&_.landing-hero]:[overflow:hidden] [&_.landing-hero]:[background:#10101b] [&_.landing-hero::before]:[content:''] [&_.landing-hero::before]:[position:absolute]
-  [&_.landing-hero::before]:[z-index:1] [&_.landing-hero::before]:[inset:0] [&_.landing-hero::before]:[pointer-events:none] [&_.landing-hero::before]:[background:linear-gradient(90deg,_#10101bed_0%,_#10101bbd_48%,_#10101b70_100%),_linear-gradient(0deg,_#10101b9c,_transparent_40%,_#10101b50)] [&_.hero-background-video]:[position:absolute]
-  [&_.hero-background-video]:[z-index:0] [&_.hero-background-video]:[inset:0] [&_.hero-background-video]:[width:100%] [&_.hero-background-video]:[height:100%] [&_.hero-background-video]:[object-fit:cover]
-  [&_.hero-background-video]:[object-position:center] [&_.hero-glow]:[position:absolute] [&_.hero-glow]:[pointer-events:none] [&_.hero-glow]:[border-radius:50%] [&_.hero-glow]:[filter:blur(1px)]
-  [&_.hero-glow-one]:[width:300px] [&_.hero-glow-one]:[height:300px] [&_.hero-glow-one]:[top:-165px] [&_.hero-glow-one]:[left:22%] [&_.hero-glow-one]:[border:1px_solid_#ffffff0a]
-  [&_.hero-glow-one]:[box-shadow:0_0_0_35px_#ffffff04,_0_0_0_78px_#ffffff03] [&_.hero-glow-two]:[width:290px] [&_.hero-glow-two]:[height:290px] [&_.hero-glow-two]:[right:0] [&_.hero-glow-two]:[bottom:-204px]
-  [&_.hero-glow-two]:[border:1px_solid_#58ddcc16] [&_.hero-glow-two]:[box-shadow:0_0_0_39px_#58ddcc06] [&_.hero-content]:[position:relative] [&_.hero-content]:[z-index:2] [&_.hero-content]:[grid-column:1_/_-1]
-  [&_.hero-content]:[width:100%] [&_.hero-content]:[max-width:900px] [&_.hero-content]:[min-width:0] [&_.hero-announcement]:[display:inline-flex] [&_.hero-announcement]:[align-items:center]
+  [&_.hero-primary:hover]:[background:#870824] [&_.hero-primary:hover]:[border-color:#870824] [&_.hero-primary:hover]:[transform:translateY(-2px)] [&_.hero-primary:hover]:[box-shadow:0_8px_24px_#a90b2e33] [&_.hero-secondary:hover]:![color:#870824] [&_.hero-secondary:hover]:[transform:translateY(-2px)] [&_.hero-secondary:hover_>_span]:[background:#a90b2e12] [&_.hero-secondary:hover_>_span]:[border-color:#a90b2e] [&_.closing-cta_>_button:hover]:[background:white] [&_.closing-cta_>_button:hover]:[border-color:white] [&_.landing-hero]:[position:relative]
+  [&_.landing-hero]:[box-sizing:border-box] [&_.landing-hero]:[height:auto] [&_.landing-hero]:[min-height:100svh] [&_.landing-hero]:[display:grid] [&_.landing-hero]:[grid-template-columns:minmax(0,_1fr)_minmax(0,_1fr)] [&_.landing-hero]:[align-items:center]
+  [&_.landing-hero]:[padding:clamp(120px,_16vh,_148px)_clamp(25px,_6.8vw,_96px)_76px_clamp(25px,_6.8vw,_96px)] [&_.landing-hero]:[overflow:hidden] [&_.landing-hero]:[background:#fff7ef]
+  [&_.hero-media]:[position:absolute] [&_.hero-media]:[z-index:0] [&_.hero-media]:[inset:0_0_0_auto] [&_.hero-media]:[width:55%] [&_.hero-media]:[height:100%] [&_.hero-media]:[overflow:hidden]
+  [&_.hero-media::before]:[position:absolute] [&_.hero-media::before]:[z-index:1] [&_.hero-media::before]:[inset:0_auto_0_0] [&_.hero-media::before]:[width:24%] [&_.hero-media::before]:[content:''] [&_.hero-media::before]:[pointer-events:none]
+  [&_.hero-media::before]:[background:none]
+  [&_.hero-media]:[-webkit-mask-image:linear-gradient(110deg,_transparent_18%,_#00000014_24%,_#00000040_30%,_#00000080_36%,_#000000bf_43%,_#000000e6_49%,_#000_55%)] [&_.hero-media]:[mask-image:linear-gradient(110deg,_transparent_18%,_#00000014_24%,_#00000040_30%,_#00000080_36%,_#000000bf_43%,_#000000e6_49%,_#000_55%)] [&_.hero-video]:[display:block] [&_.hero-video]:[width:100%] [&_.hero-video]:[height:100%] [&_.hero-video]:[object-fit:cover] [&_.hero-video]:[object-position:center]
+  [&_.hero-content]:[position:relative] [&_.hero-content]:[z-index:2] [&_.hero-content]:[grid-column:1] [&_.hero-content]:[width:100%] [&_.hero-content]:[max-width:650px] [&_.hero-content]:[min-width:0]
+  [&_.hero-announcement]:[display:inline-flex] [&_.hero-announcement]:[align-items:center]
   [&_.hero-announcement]:[gap:8px] [&_.hero-announcement]:[padding:8px_10px] [&_.hero-announcement]:[border:1px_solid_#ffffff17] [&_.hero-announcement]:[border-radius:30px] [&_.hero-announcement]:[background:#ffffff07]
   [&_.hero-announcement]:[color:#ccc2ef] [&_.hero-announcement]:[font-size:0.6875rem] [&_.hero-announcement]:[font-weight:700] [&_.hero-announcement]:[letter-spacing:.9px] [&_.hero-announcement_>_svg]:[margin-left:2px]
   [&_.hero-announcement_>_svg]:[color:#60d9c9] [&_.announcement-pulse]:[width:6px] [&_.announcement-pulse]:[height:6px] [&_.announcement-pulse]:[border-radius:50%] [&_.announcement-pulse]:[background:#61ddc8]
   [&_.announcement-pulse]:[box-shadow:0_0_11px_#61ddc899] [&_.story-image-tag_>_span]:[width:6px] [&_.story-image-tag_>_span]:[height:6px] [&_.story-image-tag_>_span]:[border-radius:50%] [&_.story-image-tag_>_span]:[background:#61ddc8]
-  [&_.story-image-tag_>_span]:[box-shadow:0_0_11px_#61ddc899] [&_.hero-content_h1]:[margin:18px_0_12px] [&_.hero-content_h1]:[color:#f7f5ff] [&_.hero-content_h1]:[font:700_clamp(2rem,_4.1vw,_3.75rem)/1.04_Manrope,_sans-serif] [&_.hero-content_h1]:[letter-spacing:-.055em]
-  [&_.hero-content_h1_span]:[color:#b9a6ff] [&_.hero-heading-break]:[display:none] [&_.hero-description]:[max-width:640px] [&_.hero-description]:[margin:0] [&_.hero-description]:[color:#aaa7b7]
+  [&_.story-image-tag_>_span]:[box-shadow:0_0_11px_#61ddc899] [&_.hero-content_h1]:[margin:18px_0_12px] [&_.hero-content_h1]:[color:#60351f] [&_.hero-content_h1]:[font:700_clamp(2rem,_4.1vw,_3.75rem)/1.04_Manrope,_sans-serif] [&_.hero-content_h1]:[letter-spacing:-.045em]
+  [&_.hero-content_h1_span]:[color:#a90b2e] [&_.hero-heading-break]:[display:none] [&_.hero-description]:[max-width:560px] [&_.hero-description]:[margin:0] [&_.hero-description]:[color:#68442e]
   [&_.hero-description]:[font-size:var(--font-size-lead)] [&_.hero-description]:[line-height:1.7] [&_.hero-actions]:[display:flex] [&_.hero-actions]:[align-items:center] [&_.hero-actions]:[flex-wrap:wrap]
-  [&_.hero-actions]:[gap:14px] [&_.hero-actions]:[margin-top:18px] [&_.hero-primary]:[min-height:43px] [&_.hero-primary]:[display:inline-flex] [&_.hero-primary]:[align-items:center]
-  [&_.hero-primary]:[gap:14px] [&_.hero-primary]:[padding:0_15px] [&_.hero-primary]:[border:1px_solid_#ffffff80] [&_.hero-primary]:[border-radius:6px] [&_.hero-primary]:[background:rgba(255,255,255,.08)]
-  [&_.hero-primary]:![color:#f9f8ff] [&_.hero-primary]:[font-size:var(--font-size-small)] [&_.hero-primary]:[font-weight:700] [&_.hero-primary]:[transition:transform_.18s,_background_.18s,_border-color_.18s,_box-shadow_.18s] [&_.hero-secondary]:[display:inline-flex]
-  [&_.hero-secondary]:[align-items:center] [&_.hero-secondary]:[gap:8px] [&_.hero-secondary]:![color:white] [&_.hero-secondary]:[font-size:16px] [&_.hero-secondary]:[font-weight:700] [&_.hero-secondary]:[transition:color_.18s,_transform_.18s] [&_.hero-secondary_>_span]:[width:28px]
-  [&_.hero-secondary_>_span]:[height:28px] [&_.hero-secondary_>_span]:[display:grid] [&_.hero-secondary_>_span]:[place-items:center] [&_.hero-secondary_>_span]:[border:1px_solid_#ffffff30] [&_.hero-secondary_>_span]:[border-radius:50%]
-  [&_.hero-secondary_>_span]:[color:#66d8c7] [&_.hero-secondary_>_span]:[transition:background_.18s,_border-color_.18s] [&_.hero-scroll]:[position:absolute] [&_.hero-scroll]:[z-index:2] [&_.hero-scroll]:[bottom:24px] [&_.hero-scroll]:[left:clamp(25px,_9.2vw,_145px)]
-  [&_.hero-scroll]:[display:flex] [&_.hero-scroll]:[align-items:center] [&_.hero-scroll]:[gap:8px] [&_.hero-scroll]:![color:#c1bdcc] [&_.hero-scroll]:[font-size:var(--font-size-caption)]
-  [&_.hero-scroll]:[letter-spacing:1px] [&_.hero-scroll_>_span]:[width:15px] [&_.hero-scroll_>_span]:[height:1px] [&_.hero-scroll_>_span]:[background:#6b59ab] [&_.hero-scroll_svg]:[color:#65d8c7]
-  [&_.hero-index]:[position:absolute] [&_.hero-index]:[z-index:2] [&_.hero-index]:[right:clamp(25px,_9.2vw,_145px)] [&_.hero-index]:[bottom:25px] [&_.hero-index]:[color:#c1bdcc]
+  [&_.hero-actions]:[gap:14px] [&_.hero-actions]:[margin-top:24px] [&_.hero-primary]:[min-height:46px] [&_.hero-primary]:[display:inline-flex] [&_.hero-primary]:[align-items:center]
+  [&_.hero-primary]:[gap:14px] [&_.hero-primary]:[padding:0_20px] [&_.hero-primary]:[border:1px_solid_#a90b2e] [&_.hero-primary]:[border-radius:8px] [&_.hero-primary]:[background:#a90b2e]
+  [&_.hero-primary]:![color:white] [&_.hero-primary]:[font-size:var(--font-size-small)] [&_.hero-primary]:[font-weight:700] [&_.hero-primary]:[transition:transform_.18s,_background_.18s,_border-color_.18s,_box-shadow_.18s] [&_.hero-secondary]:[display:inline-flex]
+  [&_.hero-secondary]:[align-items:center] [&_.hero-secondary]:[gap:8px] [&_.hero-secondary]:![color:#a90b2e] [&_.hero-secondary]:[font-size:16px] [&_.hero-secondary]:[font-weight:700] [&_.hero-secondary]:[transition:color_.18s,_transform_.18s] [&_.hero-secondary]:[padding:10px_18px]
+  [&_.hero-secondary]:[border:1px_solid_#a90b2e] [&_.hero-secondary]:[border-radius:8px] [&_.hero-secondary_>_span]:[width:28px]
+  [&_.hero-secondary_>_span]:[height:28px] [&_.hero-secondary_>_span]:[display:grid] [&_.hero-secondary_>_span]:[place-items:center] [&_.hero-secondary_>_span]:[border:1px_solid_#a90b2e] [&_.hero-secondary_>_span]:[border-radius:50%]
+  [&_.hero-secondary_>_span]:[color:#a90b2e] [&_.hero-secondary_>_span]:[transition:background_.18s,_border-color_.18s] [&_.hero-scroll]:[position:absolute] [&_.hero-scroll]:[z-index:2] [&_.hero-scroll]:[bottom:24px] [&_.hero-scroll]:[left:clamp(25px,_6.8vw,_96px)]
+  [&_.hero-scroll]:[display:flex] [&_.hero-scroll]:[align-items:center] [&_.hero-scroll]:[gap:8px] [&_.hero-scroll]:![color:#68442e] [&_.hero-scroll]:[font-size:var(--font-size-caption)]
+  [&_.hero-scroll]:[letter-spacing:1px] [&_.hero-scroll_>_span]:[width:15px] [&_.hero-scroll_>_span]:[height:1px] [&_.hero-scroll_>_span]:[background:#a90b2e] [&_.hero-scroll_svg]:[color:#a90b2e]
+  [&_.hero-index]:[position:absolute] [&_.hero-index]:[z-index:2] [&_.hero-index]:[right:clamp(25px,_6.8vw,_96px)] [&_.hero-index]:[bottom:25px] [&_.hero-index]:[color:#c1bdcc]
   [&_.hero-index]:[font-size:var(--font-size-caption)] [&_.hero-index]:[letter-spacing:1px] [&_.trust-strip]:[box-sizing:border-box] [&_.trust-strip]:[height:90px] [&_.trust-strip]:[padding:10px_clamp(25px,_9.2vw,_145px)_11px] [&_.trust-strip]:[border-top:1px_solid_#e8e7ed] [&_.trust-strip]:[border-bottom:1px_solid_#e8e7ed]
   [&_.trust-strip]:[background:#fff] [&_.trust-strip_>_p]:[margin:0_0_6px] [&_.trust-strip_>_p]:[color:#777482] [&_.trust-strip_>_p]:[text-align:center] [&_.trust-strip_>_p]:[font-size:0.6875rem]
   [&_.trust-strip_>_p]:[font-weight:700] [&_.trust-strip_>_p]:[letter-spacing:1.5px] [&_.trust-stats]:[display:flex] [&_.trust-stats]:[align-items:center] [&_.trust-stats]:[justify-content:space-between]
@@ -535,7 +536,7 @@ const homeTailwindStyles = `
   [&_.trust-partner_strong]:[letter-spacing:.4px] [&_.landing-section]:[padding:83px_clamp(25px,_9.2vw,_145px)] [&_.learning-section]:[background-color:#10101b] [&_.learning-section]:[color:#f8f6ff] [&_.section-intro]:[display:flex]
   [&_.section-intro]:[align-items:flex-end] [&_.section-intro]:[justify-content:space-between] [&_.section-intro]:[gap:25px] [&_.section-intro]:[margin-bottom:32px] [&_.landing-kicker]:[display:flex]
   [&_.landing-kicker]:[align-items:center] [&_.landing-kicker]:[gap:7px] [&_.landing-kicker]:[color:#8e899b] [&_.landing-kicker]:[font-size:0.6875rem] [&_.landing-kicker]:[font-weight:700]
-  [&_.landing-kicker]:[letter-spacing:1.2px] [&_.landing-kicker_>_span]:[width:14px] [&_.landing-kicker_>_span]:[height:1px] [&_.landing-kicker_>_span]:[background:#63cdbd] [&_.section-intro_h2]:[margin:12px_0_0]
+  [&_.landing-kicker]:[letter-spacing:1.2px] [&_.landing-kicker_>_span]:[width:14px] [&_.landing-kicker_>_span]:[height:1px] [&_.landing-kicker_>_span]:[background:#63cdbd] [&_.story-copy_.landing-kicker_>_span]:[background:#a90b2e] [&_.section-intro_h2]:[margin:12px_0_0]
   [&_.section-intro_h2]:[font:700_clamp(29px,_4vw,_44px)/1.12_Manrope,_sans-serif] [&_.section-intro_h2]:[letter-spacing:-1.8px] [&_.story-copy_h2]:[margin:12px_0_0] [&_.story-copy_h2]:[font:700_clamp(29px,_4vw,_44px)/1.12_Manrope,_sans-serif] [&_.story-copy_h2]:[letter-spacing:-1.8px]
   [&_.closing-cta_h2]:[margin:13px_0_9px] [&_.closing-cta_h2]:[font:700_clamp(29px,_4vw,_44px)/1.12_Manrope,_sans-serif] [&_.closing-cta_h2]:[letter-spacing:-1.8px] [&_.section-intro_h2_span]:[color:#8171c6] [&_.section-intro_>_p]:[width:min(330px,_37%)]
   [&_.section-intro_>_p]:[margin:0_0_5px] [&_.section-intro_>_p]:[color:#82808a] [&_.section-intro_>_p]:[font-size:var(--font-size-body)] [&_.section-intro_>_p]:[line-height:1.7] [&_.benefit-grid]:[display:grid]
@@ -579,12 +580,12 @@ const homeTailwindStyles = `
   [&_.story-image::after]:[position:absolute] [&_.story-image::after]:[inset:45%_0_0] [&_.story-image::after]:[background:linear-gradient(transparent,_#181521a6)] [&_.story-image::after]:[content:''] [&_.story-image-tag]:[position:absolute]
   [&_.story-image-tag]:[z-index:1] [&_.story-image-tag]:[bottom:18px] [&_.story-image-tag]:[left:19px] [&_.story-image-tag]:[display:flex] [&_.story-image-tag]:[align-items:center]
   [&_.story-image-tag]:[gap:8px] [&_.story-image-tag]:[color:white] [&_.story-image-tag]:[font-size:0.6875rem] [&_.story-image-tag]:[font-weight:700] [&_.story-image-tag]:[letter-spacing:1px]
-  [&_.story-copy_h2]:[font-size:clamp(2rem,_4vw,_2.75rem)] [&_.story-copy_h2_span]:[color:#816bc8] [&_.story-copy_>_p]:[max-width:385px] [&_.story-copy_>_p]:[margin:14px_0_18px] [&_.story-copy_>_p]:[color:#82808a]
-  [&_.story-copy_>_p]:[font-size:var(--font-size-body)] [&_.story-copy_>_p]:[line-height:1.7] [&_.story-quote]:[padding:12px_0_12px_13px] [&_.story-quote]:[border-left:2px_solid_#8a73d6] [&_.story-quote_.quote-stars]:[display:flex]
+  [&_.story-copy_h2]:[font-size:clamp(2rem,_4vw,_2.75rem)] [&_.story-copy_h2_span]:[color:#a90b2e] [&_.story-copy_>_p]:[max-width:385px] [&_.story-copy_>_p]:[margin:14px_0_18px] [&_.story-copy_>_p]:[color:#82808a]
+  [&_.story-copy_>_p]:[font-size:var(--font-size-body)] [&_.story-copy_>_p]:[line-height:1.7] [&_.story-quote]:[padding:12px_0_12px_13px] [&_.story-quote]:[border-left:2px_solid_#a90b2e] [&_.story-quote_.quote-stars]:[display:flex]
   [&_.story-quote_.quote-stars]:[gap:2px] [&_.story-quote_.quote-stars]:[margin-left:0] [&_.story-quote_.quote-stars]:[color:#eab951] [&_.story-quote_blockquote]:[max-width:365px] [&_.story-quote_blockquote]:[margin:8px_0]
   [&_.story-quote_blockquote]:[color:#514d5c] [&_.story-quote_blockquote]:[font:600_11px/1.7_Manrope,_sans-serif] [&_.story-quote_>_span]:[color:#9895a0] [&_.story-quote_>_span]:[font-size:var(--font-size-caption)] [&_.story-quote_>_span]:[font-weight:700]
   [&_.story-quote_>_span]:[letter-spacing:.8px] [&_.story-link]:[display:inline-flex] [&_.story-link]:[align-items:center] [&_.story-link]:[gap:7px] [&_.story-link]:[margin-top:14px]
-  [&_.story-link]:![color:#7053d9] [&_.story-link]:[font-size:var(--font-size-small)] [&_.story-link]:[font-weight:700] [&_.closing-cta]:[position:relative] [&_.closing-cta]:[overflow:hidden]
+  [&_.story-link]:![color:#a90b2e] [&_.story-link]:[font-size:var(--font-size-small)] [&_.story-link]:[font-weight:700] [&_.closing-cta]:[position:relative] [&_.closing-cta]:[overflow:hidden]
   [&_.closing-cta]:[padding:68px_20px_73px] [&_.closing-cta]:[background:radial-gradient(ellipse_at_50%_120%,_#6651aa73,_transparent_54%),_#201d30] [&_.closing-cta]:[color:#fff] [&_.closing-cta]:[text-align:center] [&_.closing-cta_.landing-kicker]:[justify-content:center]
   [&_.closing-cta_.landing-kicker]:[color:#b9b3c8] [&_.closing-cta_.landing-kicker_>_span]:[background:#64d8c8] [&_.closing-cta_h2]:[position:relative] [&_.closing-cta_h2]:[z-index:1] [&_.closing-cta_h2]:[font-size:clamp(2.375rem,_5vw,_3.375rem)]
   [&_.closing-cta_h2_span]:[color:#c1acff] [&_.closing-cta_>_p]:[position:relative] [&_.closing-cta_>_p]:[z-index:1] [&_.closing-cta_>_p]:[margin:0_auto] [&_.closing-cta_>_p]:[color:#c2bdce]
@@ -604,11 +605,15 @@ const homeTailwindStyles = `
   [&_.auth-close]:[right:12px] [&_.auth-close]:[width:28px] [&_.auth-close]:[height:28px] [&_.auth-close]:[display:grid] [&_.auth-close]:[place-items:center]
   [&_.auth-close]:[border:1px_solid_#ffffff1c] [&_.auth-close]:[border-radius:6px] [&_.auth-close]:[background:transparent] [&_.auth-close]:[color:#b7b3c1]
 
-  [@media((max-width:1000px))]:[&_.landing-hero]:[padding-right:6vw] [@media((max-width:1000px))]:[&_.landing-hero]:[padding-left:6vw] [@media((max-width:1000px))]:[&_.hero-scroll]:[left:6vw]
-  [@media((max-width:1000px))]:[&_.hero-index]:[right:6vw] [@media((max-width:1000px))]:[&_.trust-strip]:[padding-right:6vw] [@media((max-width:1000px))]:[&_.trust-strip]:[padding-left:6vw] [@media((max-width:1000px))]:[&_.landing-section]:[padding-right:6vw] [@media((max-width:1000px))]:[&_.landing-section]:[padding-left:6vw]
-  [@media((max-width:1000px))]:[&_.story-section]:[padding-right:6vw] [@media((max-width:1000px))]:[&_.story-section]:[padding-left:6vw] [@media((max-width:1000px))]:[&_.featured-image]:[height:150px] [@media((min-width:1001px))]:[&_.hero-content_h1]:[font-size:clamp(2.75rem,_3.8vw,_3.75rem)] [@media((min-width:1001px))]:[&_.hero-heading-break]:[display:initial]
-  [@media((max-width:720px))]:[&_.landing-hero]:[grid-template-columns:minmax(0,_1fr)] [@media((max-width:720px))]:[&_.landing-hero]:[gap:15px] [@media((max-width:720px))]:[&_.landing-hero]:[padding:clamp(112px,_16svh,_136px)_23px_72px] [@media((max-width:720px))]:[&_.hero-content]:[grid-column:1]
-  [@media((max-width:720px))]:[&_.hero-content]:[max-width:560px] [@media((max-width:720px))]:[&_.hero-content_h1]:[margin-top:14px] [@media((max-width:720px))]:[&_.hero-content_h1]:[font-size:clamp(2.25rem,_9vw,_3.25rem)] [@media((max-width:720px))]:[&_.hero-content_h1]:[letter-spacing:-.055em]
+  [@media((max-width:1000px))]:[&_.landing-hero]:[padding-right:5vw] [@media((max-width:1000px))]:[&_.landing-hero]:[padding-left:5vw] [@media((max-width:1000px))]:[&_.hero-scroll]:[left:5vw]
+  [@media((max-width:1000px))]:[&_.hero-index]:[right:5vw] [@media((max-width:1000px))]:[&_.trust-strip]:[padding-right:6vw] [@media((max-width:1000px))]:[&_.trust-strip]:[padding-left:6vw] [@media((max-width:1000px))]:[&_.landing-section]:[padding-right:6vw] [@media((max-width:1000px))]:[&_.landing-section]:[padding-left:6vw]
+  [@media((max-width:1000px))]:[&_.story-section]:[padding-right:6vw] [@media((max-width:1000px))]:[&_.story-section]:[padding-left:6vw] [@media((max-width:1000px))]:[&_.featured-image]:[height:150px] [@media((min-width:1001px))]:[&_.hero-content_h1]:[font-size:clamp(2.75rem,_3.8vw,_3.75rem)]
+  [@media((min-width:1400px))]:[&_.hero-content]:[width:min(720px,_52vw)] [@media((min-width:1400px))]:[&_.hero-content]:[max-width:720px] [@media((min-width:1400px))]:[&_.hero-content]:[transform:translate(clamp(24px,_3vw,_44px),_-24px)]
+  [@media((min-width:1400px))]:[&_.hero-content_h1]:[font-size:clamp(2.75rem,_3vw,_3.25rem)] [@media((min-width:1400px))]:[&_.hero-heading-break]:[display:initial]
+  [@media((max-width:900px))]:[&_.landing-hero]:[grid-template-columns:minmax(0,_1fr)] [@media((max-width:900px))]:[&_.landing-hero]:[gap:0] [@media((max-width:900px))]:[&_.landing-hero]:[min-height:100svh] [@media((max-width:900px))]:[&_.landing-hero]:[padding:clamp(112px,_16svh,_136px)_23px_72px] [@media((max-width:900px))]:[&_.hero-content]:[grid-column:1]
+  [@media((max-width:900px))]:[&_.hero-content]:[order:1] [@media((max-width:900px))]:[&_.hero-content]:[max-width:650px] [@media((max-width:900px))]:[&_.hero-content_h1]:[margin-top:14px] [@media((max-width:900px))]:[&_.hero-content_h1]:[font-size:clamp(2.25rem,_7vw,_3.25rem)] [@media((max-width:900px))]:[&_.hero-content_h1]:[letter-spacing:-.045em]
+  [@media((max-width:900px))]:[&_.hero-media]:[position:absolute] [@media((max-width:900px))]:[&_.hero-media]:[order:0] [@media((max-width:900px))]:[&_.hero-media]:[inset:0] [@media((max-width:900px))]:[&_.hero-media]:[width:100%] [@media((max-width:900px))]:[&_.hero-media]:[height:100%] [@media((max-width:900px))]:[&_.hero-media]:[aspect-ratio:auto] [@media((max-width:900px))]:[&_.hero-media]:[clip-path:none] [@media((max-width:900px))]:[&_.hero-media]:[-webkit-mask-image:none] [@media((max-width:900px))]:[&_.hero-media]:[mask-image:none] [@media((max-width:900px))]:[&_.hero-media]:[border-radius:0] [@media((max-width:900px))]:[&_.hero-media::before]:[display:block]
+  [@media((max-width:900px))]:[&_.hero-media::before]:[inset:0] [@media((max-width:900px))]:[&_.hero-media::before]:[width:100%] [@media((max-width:900px))]:[&_.hero-media::before]:[background:linear-gradient(90deg,_rgba(255,247,239,.94)_0%,_rgba(255,247,239,.84)_52%,_rgba(255,247,239,.72)_100%)]
   [@media((max-width:720px))]:[&_.hero-description]:[max-width:450px] [@media((max-width:720px))]:[&_.hero-description]:[font-size:14px] [@media((max-width:720px))]:[&_.hero-actions]:[gap:14px] [@media((max-width:720px))]:[&_.hero-scroll]:[left:23px] [@media((max-width:720px))]:[&_.hero-scroll]:[bottom:20px]
   [@media((max-width:720px))]:[&_.hero-index]:[right:23px] [@media((max-width:720px))]:[&_.hero-index]:[bottom:21px] [@media((max-width:720px))]:[&_.trust-strip]:[height:auto] [@media((max-width:720px))]:[&_.trust-strip]:[padding:10px_23px] [@media((max-width:720px))]:[&_.trust-stats]:[flex-wrap:wrap] [@media((max-width:720px))]:[&_.trust-stats]:[justify-content:space-around]
   [@media((max-width:720px))]:[&_.trust-stats]:[row-gap:10px] [@media((max-width:720px))]:[&_.trust-stats_>_i]:[display:none] [@media((max-width:720px))]:[&_.trust-stats_>_div:not(.trust-partner)]:[width:40%] [@media((max-width:720px))]:[&_.trust-stats_>_div:not(.trust-partner)]:[text-align:center] [@media((max-width:720px))]:[&_.trust-partner]:[width:40%]
@@ -630,6 +635,7 @@ const homeTailwindStyles = `
 
 function HomePage() {
   const navigate = useNavigate();
+  const [contactOpen, setContactOpen] = useState(false);
   const [activeGuidanceSlide, setActiveGuidanceSlide] = useState(0);
   const [cartCourseIds, setCartCourseIds] = useState([]);
   const [wishlistCourseIds, setWishlistCourseIds] = useState([]);
@@ -663,7 +669,6 @@ function HomePage() {
 
   useEffect(() => {
     if (shouldReduceMotion) return undefined;
-
     const track = partnerTrackRef.current;
     if (!track) return undefined;
 
@@ -879,49 +884,44 @@ function HomePage() {
 
       <main>
         <section className="landing-hero">
-          <video
-            className="hero-background-video"
-            src="/videos/hero.mp4"
-            autoPlay
-            loop
-            muted
-            playsInline
-            preload="auto"
-            aria-hidden="true"
-          />
-          <div className="hero-glow hero-glow-one" />
-          <div className="hero-glow hero-glow-two" />
+          <div className="hero-media">
+            <video
+              aria-label="BIM architecture and engineering project video"
+              className="hero-video"
+              src="/videos/hero.mp4"
+              autoPlay
+              loop
+              muted
+              playsInline
+              preload="metadata"
+            />
+          </div>
           <div className="hero-content">
-            <h1>Become the <span>architect</span> of ideas<br />and the <span>engineer</span> of<br className="hero-heading-break" /> innovation.</h1>
-            <p className="hero-description">Practical courses. Real projects. People who want to see you grow. Build skills for a career that feels like yours.</p>
+            <h1>Become the <span>architect</span> of ideas<br className="hero-heading-break" /> and the <span>engineer</span> of<br className="hero-heading-break" /> innovation.</h1>
+            <p className="hero-description">Practical BIM courses, real projects, and industry skills to build a career in the AEC industry.</p>
             <div className="mb-3 mt-4">
-              <span className="flex items-center gap-2 text-[15px] font-bold text-white">
-                In association with
-                <span className="inline-flex items-center gap-1 rounded-full border border-white/30 bg-white/10 px-2 py-0.5 text-[10px] font-medium tracking-wide text-white">
-                  <Check size={12} aria-hidden="true" /> Verified
-                </span>
-              </span>
+              <span className="flex items-center gap-2 text-[15px] font-bold text-[#60351f]">In association with</span>
               {shouldReduceMotion ? (
-                <ul aria-label="Association partner logos" className="mt-3 flex max-w-[650px] flex-wrap items-center gap-4">
-                  {industryPartners.map(({ alt, logo }) => (
+                <ul aria-label="Association partner logos" className="mt-3 flex max-w-[600px] flex-wrap items-center gap-3">
+                  {industryPartners.slice(0, 5).map(({ alt, logo }) => (
                     <li className="flex items-center" key={alt}>
-                      <img alt={alt} className="h-7 w-20 rounded bg-white px-1 py-0.5 object-contain" src={logo} />
+                      <img alt={alt} className="h-8 w-20 rounded-lg border border-[#f1dfd0] bg-white px-2 py-1 object-contain" src={logo} />
                     </li>
                   ))}
                 </ul>
               ) : (
-                <div aria-label="Association partner logos" className="mt-3 max-w-[650px] overflow-hidden" role="group">
+                <div aria-label="Association partner logos" className="mt-3 w-[448px] max-w-full overflow-hidden" role="group">
                   <div className="flex w-max" ref={partnerTrackRef}>
                     {[false, true].map((isDuplicate) => (
                       <ul
                         aria-hidden={isDuplicate || undefined}
                         aria-label={isDuplicate ? undefined : 'Association partners'}
-                        className="flex shrink-0 items-center gap-8 pr-8"
+                        className="flex shrink-0 items-center gap-3 pr-3"
                         key={String(isDuplicate)}
                       >
                         {industryPartners.map(({ alt, logo }) => (
                           <li className="flex items-center" key={alt}>
-                            <img alt={isDuplicate ? '' : alt} className="h-7 w-20 rounded bg-white px-1 py-0.5 object-contain" src={logo} />
+                            <img alt={isDuplicate ? '' : alt} className="h-8 w-20 rounded-lg border border-[#f1dfd0] bg-white px-2 py-1 object-contain" src={logo} />
                           </li>
                         ))}
                       </ul>
@@ -932,7 +932,7 @@ function HomePage() {
             </div>
             <div className="hero-actions">
               <a className="hero-primary" href="#courses">Find your course <ArrowRight size={17} /></a>
-              <a className="hero-secondary" href="#how-it-works">Contact Us <PhoneCall size={18} /></a>
+              <a className="hero-secondary" href="#how-it-works">Contact Us</a>
             </div>
           </div>
           <a href="#courses" className="hero-scroll"><span /> SCROLL TO EXPLORE <ChevronDown size={13} /></a>
@@ -966,13 +966,13 @@ function HomePage() {
                     className="relative flex min-h-[462px] flex-col overflow-hidden rounded-[12px] border border-[#efedf4] bg-white p-8 shadow-[0_6px_18px_rgba(15,35,67,0.08)] max-[640px]:min-h-0 max-[640px]:p-5"
                     key={track.id}
                   >
-                    <span aria-hidden="true" className="pointer-events-none absolute -right-0 -top-0 h-32 w-32 rounded-bl-full bg-[#f1f3f5]" />
+                    <span aria-hidden="true" className="pointer-events-none absolute -right-0 -top-0 h-32 w-32 rounded-bl-full bg-[#f7e9df]" />
                     <div className="relative z-10 mb-5 flex items-center justify-between gap-4">
                       <span className={`inline-flex items-center gap-1.5 rounded-[4px] px-3 py-1 text-[11px] font-bold tracking-[.04em] ${isDigital ? 'bg-[#00472e] text-[#16d18c]' : 'bg-[#ffe0df] text-[#a90f13]'}`}>
                         {isDigital && <Rocket aria-hidden="true" size={13} />}
                         {track.label}
                       </span>
-                      <TrackIcon aria-hidden="true" className={`shrink-0 ${isDigital ? 'text-[#00523b]' : 'text-[#d71920]'}`} size={25} />
+                      <TrackIcon aria-hidden="true" className={`shrink-0 ${isDigital ? 'text-[#60351f]' : 'text-[#a90b2e]'}`} size={25} />
                     </div>
 
                     <h3 className="relative z-10 mb-5 font-[Manrope] text-[23px] font-bold leading-[1.25] tracking-[-.03em] text-[#092744]">
@@ -988,9 +988,9 @@ function HomePage() {
                       ))}
                     </ul>
 
-                    <div className={`relative z-10 mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-[8px] px-4 py-3.5 text-[12px] ${isDigital ? 'bg-[#062b49] text-white' : 'bg-[#e0e7ff] text-[#34475d]'}`}>
+                    <div className={`relative z-10 mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-[8px] px-4 py-3.5 text-[12px] ${isDigital ? 'bg-[#7a1f2b] text-[#fff7ef]' : 'bg-[#f8e9df] text-[#60351f]'}`}>
                       <span>{track.footerLabel}</span>
-                      <strong className={`font-mono font-bold ${isDigital ? 'text-[#ffc18e]' : 'text-[#112c49]'}`}>{track.footerText}</strong>
+                      <strong className={`font-mono font-bold ${isDigital ? 'text-[#ffd6b0]' : 'text-[#a90b2e]'}`}>{track.footerText}</strong>
                     </div>
                   </article>
                 );
@@ -1150,7 +1150,7 @@ function HomePage() {
         </section>
 
         <section
-          className="landing-section border-b border-[#e7e5df] !bg-[#faf9f6] !px-[clamp(20px,7vw,100px)] !py-[72px] !text-[#092744] max-[720px]:!px-[20px] max-[720px]:!py-[52px]"
+          className="landing-section border-b border-[#e7e5df] !bg-white !px-[clamp(20px,7vw,100px)] !py-[72px] !text-[#092744] max-[720px]:!px-[20px] max-[720px]:!py-[52px]"
           id="learning-path"
         >
           <div className="mx-auto max-w-[1184px]">
@@ -1178,7 +1178,7 @@ function HomePage() {
                       ))}
                       type="button"
                     >
-                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[9px] bg-[#d6e5ff] text-[15px] font-bold text-[#092744]">{phase.number}</span>
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[9px] bg-[#f7e9df] text-[15px] font-bold text-[#a90b2e]">{phase.number}</span>
                     <span className="min-w-0 flex-1">
                       <span className="block font-[Manrope] text-[19px] font-bold leading-[1.3] tracking-[-.02em] text-[#092744] max-[640px]:text-[16px]">{phase.title}</span>
                       <span className="mt-1 block text-[13px] leading-[1.4] text-[#34475d]">{phase.duration}</span>
@@ -1214,21 +1214,21 @@ function HomePage() {
         </section>
 
         <section
-          className="landing-section border-b border-[#e7e5df] !bg-white !px-[clamp(20px,7vw,100px)] !py-[48px] !text-[#092744] max-[720px]:!px-[20px] max-[720px]:!py-[36px]"
+          className="landing-section border-b border-[#ead8c7] !bg-white !px-[clamp(20px,7vw,100px)] !py-[48px] !text-[#60351f] max-[720px]:!px-[20px] max-[720px]:!py-[36px]"
           id="career-support"
           aria-labelledby="career-support-heading"
         >
           <div className="relative mx-auto grid max-w-[1184px] items-center gap-12 min-[1200px]:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
             <div
               aria-hidden="true"
-              className="absolute bottom-4 left-[47.3%] top-4 hidden w-px bg-[#092744]/35 min-[1200px]:block"
+              className="absolute bottom-4 left-[47.3%] top-4 hidden w-px bg-[#60351f]/25 min-[1200px]:block"
             />
             <div className="min-w-0">
               <h2
-                className="mb-0 mt-0 text-left font-[Manrope] text-[clamp(1.8rem,3.6vw,2.5rem)] font-bold leading-[1.2] tracking-[-.045em] text-[#092744]"
+                className="mb-0 mt-0 text-left font-[Manrope] text-[clamp(1.8rem,3.6vw,2.5rem)] font-bold leading-[1.2] tracking-[-.045em] text-[#60351f]"
                 id="career-support-heading"
               >
-                <em className="mr-3 font-bold text-[#b9a6ff]">Career support</em>
+                <em className="mr-3 font-bold text-[#a90b2e]">Career support</em>
                 <span>for your journey to top global firms</span>
               </h2>
 
@@ -1260,12 +1260,12 @@ function HomePage() {
                   <div className="cs-flow cs-flow-a absolute left-[16.667%] right-[16.667%] top-9 h-[2px]" aria-hidden="true" />
                   <div className="cs-flow cs-flow-b absolute left-[83.333%] top-9 w-[2px] h-[calc(100%+3rem)] -translate-x-1/2" aria-hidden="true" />
                   <div className="absolute -top-[52px] left-[calc(16.667%+14px)] flex items-start gap-2 text-left" aria-hidden="true">
-                    <svg width="46" height="40" viewBox="0 0 46 40" fill="none" stroke="#092744" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+                    <svg width="46" height="40" viewBox="0 0 46 40" fill="none" stroke="#60351f" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M44 6c-10-5-26-2-31 12-1.5 4.5-1.5 8 .5 12" />
                       <path d="M7 24l6.5 7 6-8" />
                     </svg>
-                    <span className="mt-1 font-[Manrope] text-[13px] font-semibold leading-[1.5] tracking-[.06em] text-[#092744]">
-                      <span className="text-[#b9a6ff]">6 MONTHS</span> JOB<br />ASSISTANCE
+                    <span className="mt-1 font-[Manrope] text-[13px] font-semibold leading-[1.5] tracking-[.06em] text-[#60351f]">
+                      <span className="text-[#a90b2e]">6 MONTHS</span> JOB<br />ASSISTANCE
                     </span>
                   </div>
                   <ol className="m-0 grid list-none grid-cols-6 p-0">
@@ -1295,8 +1295,8 @@ function HomePage() {
               </div>
 
               <div className="mt-10 hidden max-[900px]:block">
-                <p className="mb-6 font-[Manrope] text-[13px] font-semibold tracking-[.06em] text-[#092744]">
-                  <span className="text-[#b9a6ff]">6 MONTHS</span> JOB ASSISTANCE
+                <p className="mb-6 font-[Manrope] text-[13px] font-semibold tracking-[.06em] text-[#60351f]">
+                  <span className="text-[#a90b2e]">6 MONTHS</span> JOB ASSISTANCE
                 </p>
                 <div className="relative">
                   <div className="absolute bottom-9 left-[35px] top-9 w-[2px] -translate-x-1/2" style={careerSupportDash('bottom')} aria-hidden="true" />
@@ -1311,8 +1311,8 @@ function HomePage() {
               </div>
             </div>
             <div className="min-w-0">
-              <h2 className="mb-5 text-center font-[Manrope] text-[clamp(1.35rem,2.2vw,1.75rem)] font-bold leading-[1.25] tracking-[-.035em] text-[#092744]">
-                Master skills that <em className="font-bold text-[#b9a6ff]">shape your future</em>
+              <h2 className="mb-5 text-center font-[Manrope] text-[clamp(1.35rem,2.2vw,1.75rem)] font-bold leading-[1.25] tracking-[-.035em] text-[#60351f]">
+                Master skills that <em className="font-bold text-[#a90b2e]">shape your future</em>
               </h2>
               <CareerGraphCard />
             </div>
@@ -1333,7 +1333,7 @@ function HomePage() {
                 <div className="grid gap-3">
                   {eligibleProfiles.map(({ icon: Icon, title, description }) => (
                     <article className="flex items-start gap-4 rounded-[12px] bg-[#f7f6f2] p-5 max-[640px]:gap-3 max-[640px]:p-4" key={title}>
-                      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[9px] bg-[#e6edff] text-[#092744]">
+                      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[9px] bg-[#f7e9df] text-[#a90b2e]">
                         <Icon aria-hidden="true" size={21} />
                       </span>
                       <div>
@@ -1372,7 +1372,8 @@ function HomePage() {
         </section>
 
         <motion.section
-          className="relative overflow-hidden px-[clamp(25px,9.2vw,145px)] py-12 max-[720px]:px-[23px] max-[720px]:py-8"
+          id="contact-me"
+          className="relative scroll-mt-24 overflow-hidden px-[clamp(25px,9.2vw,145px)] py-12 max-[720px]:px-[23px] max-[720px]:py-8"
           style={{
             backgroundColor: '#10101b',
           }}
@@ -1404,15 +1405,14 @@ function HomePage() {
                   you find a program that fits your experience and career goals.
                 </p>
                 <div className="mt-7 flex flex-wrap items-center gap-3">
-                  <a
-                    href="https://wa.me/?text=Hi%2C%20I%27d%20like%20help%20choosing%20a%20course%20that%20fits%20my%20goals."
-                    target="_blank"
-                    rel="noreferrer"
+                  <button
+                    type="button"
+                    onClick={() => setContactOpen(true)}
                     className="group inline-flex min-h-12 items-center gap-2.5 rounded-xl bg-white px-6 text-sm font-bold !text-[#49358a] shadow-[0_10px_30px_#0003] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#f1edff] hover:shadow-[0_14px_36px_#0005] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white max-[480px]:w-full max-[480px]:justify-center"
                   >
                     <PhoneCall size={17} aria-hidden="true" />
                     Request a call
-                  </a>
+                  </button>
                   <a
                     href="#courses"
                     className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-white/20 bg-white/[0.04] px-5 text-sm font-semibold !text-[#e6e1ff] transition-colors hover:border-white/40 hover:bg-white/10 max-[480px]:w-full max-[480px]:justify-center"
@@ -1473,6 +1473,15 @@ function HomePage() {
           <PhoneCall className="absolute" size={15} strokeWidth={2.4} aria-hidden="true" />
         </span>
       </a>
+
+      {contactOpen && (
+        <JoinApplication
+          onClose={() => setContactOpen(false)}
+          onComplete={(message) => {
+            window.dispatchEvent(new CustomEvent('scs-contact-complete', { detail: message }));
+          }}
+        />
+      )}
 
       {publicContent.announcements.length > 0 && (
         <>

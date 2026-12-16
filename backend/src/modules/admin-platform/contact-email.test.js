@@ -25,6 +25,10 @@ test('builds a branded contact notification with a subject, HTML, and text fallb
   assert.equal(message.subject, 'Course guidance enquiry from Aarav Mehta | SCS Training Academy');
   assert.match(message.html, /SCS Training Academy/);
   assert.match(message.html, /https:\/\/scstrainingacademy\.com\/images\/logo\.png/);
+  assert.match(message.html, /background:#ffffff/);
+  assert.doesNotMatch(message.html, /border-radius:10px|background:#f4f5f7/);
+  assert.ok(message.html.indexOf('Warm Regards,') < message.html.indexOf('<img src="https://scstrainingacademy.com/images/logo.png"'));
+  assert.match(message.html, /<strong>Ticket ID:<\/strong>/);
   assert.match(message.html, /aarav@example\.com/);
   assert.match(message.text, /Ticket ID: ticket-123/);
   assert.match(message.text, /Please share course details\./);
