@@ -2,11 +2,18 @@
 
 const RESEND_API_URL = 'https://api.resend.com/emails';
 
-function getFromAddress() {
-  return process.env.RESEND_FROM || process.env.SMTP_FROM || process.env.SMTP_USER || 'SCS Academy <no-reply@scstrainingacademy.com>';
+function getFromAddress(fromName) {
+  const configuredFrom = process.env.RESEND_FROM || process.env.SMTP_FROM || process.env.SMTP_USER;
+  if (fromName) {
+    const emailAddress = configuredFrom
+      ? configuredFrom.match(/<([^<>]+)>/)?.[1] || configuredFrom.trim()
+      : 'no-reply@scstrainingacademy.com';
+    if (/^[^\s<>]+@[^\s<>]+\.[^\s<>]+$/.test(emailAddress)) return `${fromName} <${emailAddress}>`;
+  }
+  return configuredFrom || 'SCS Academy <no-reply@scstrainingacademy.com>';
 }
 
-async function sendWithResend({ to, replyTo, subject, text, html }) {
+async function sendWithResend({ to, replyTo, subject, text, html, fromName }) {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) throw new Error('RESEND_API_KEY is not configured.');
 
@@ -17,7 +24,7 @@ async function sendWithResend({ to, replyTo, subject, text, html }) {
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      from: getFromAddress(),
+      from: getFromAddress(fromName),
       to: Array.isArray(to) ? to : [to],
       ...(replyTo ? { reply_to: replyTo } : {}),
       subject,
@@ -32,7 +39,7 @@ async function sendWithResend({ to, replyTo, subject, text, html }) {
   }
 }
 
-async function sendWithSmtp({ to, replyTo, subject, text, html }) {
+async function sendWithSmtp({ to, replyTo, subject, text, html, fromName }) {
   if (!process.env.SMTP_USER || !process.env.SMTP_PASSWORD) {
     throw new Error('Email delivery is not configured. Set RESEND_API_KEY, or SMTP_USER and SMTP_PASSWORD.');
   }
@@ -53,7 +60,7 @@ async function sendWithSmtp({ to, replyTo, subject, text, html }) {
   });
 
   await transporter.sendMail({
-    from: process.env.SMTP_FROM || process.env.SMTP_USER,
+    from: getFromAddress(fromName),
     to,
     ...(replyTo ? { replyTo } : {}),
     subject,

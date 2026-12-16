@@ -4,6 +4,10 @@ import { initializeCatalog, nextCatalogId, recordAdminAction } from '../../data/
 import { uploadImage, validateImageFile } from '../../utils/cloudinary.js';
 import { buildPublicImageUrl, uploadPrivateFile } from '../../utils/cpanel-ftps-storage.js';
 import { sendEmail } from '../../utils/mail.js';
+import {
+  buildContactAcknowledgementEmail,
+  buildContactNotificationEmail,
+} from './contact-email.js';
 import { getAuthenticatedUser, isCpanelFileStorageEnabled, requestOtp } from '../auth/service.js';
 import { createAnnouncementNotification, createNotification, createNotificationForEnrolledUsers } from '../notifications/service.js';
 
@@ -914,6 +918,7 @@ export async function createPublicSupportTicket(request, response, next) {
       createdAt,
       updatedAt: createdAt,
       emailStatus: 'pending',
+      acknowledgementEmailStatus: 'pending',
     };
     const userLookupIdentifier = requestType === 'account_recovery' ? accountIdentifier : email.toLowerCase();
     const matchingUser = userLookupIdentifier
@@ -923,13 +928,27 @@ export async function createPublicSupportTicket(request, response, next) {
     const result = await database.collection('support_tickets').insertOne(ticket);
 
     let emailStatus = 'failed';
+    let acknowledgementEmailStatus = 'failed';
     if (validRecipient) {
       try {
+        const emailMessage = buildContactNotificationEmail({
+          name,
+          email,
+          phone,
+          profile,
+          specialization,
+          requestType,
+          accountIdentifier,
+          consentToContact: isFooterContact && consentToContact,
+          source,
+          ticketId: result.insertedId,
+          body,
+        });
         await sendEmail({
           to: recipient,
           replyTo: email,
-          subject: `New SCS Academy ${ticket.subject.toLowerCase()}`,
-          text: `Name: ${name}\nEmail: ${email}\nPhone: ${phone}\n${profile ? `Profile: ${profile}\n` : ''}${specialization ? `Specialisation: ${specialization}\n` : ''}${requestType === 'account_recovery' ? `Request type: Login & account recovery\nAccount email or phone: ${accountIdentifier || 'Not remembered'}\n` : ''}${isFooterContact ? 'Consent to contact: Yes\n' : ''}Ticket ID: ${result.insertedId}\n\nDetails:\n${body}`,
+          fromName: 'SCS Training Academy Support',
+          ...emailMessage,
         });
         emailStatus = 'sent';
       } catch (error) {
@@ -939,9 +958,26 @@ export async function createPublicSupportTicket(request, response, next) {
       console.error('Support contact email delivery failed: configure the recipient in Platform settings > Support email.');
     }
 
+    try {
+      const acknowledgement = buildContactAcknowledgementEmail({
+        name,
+        email,
+        subject: ticket.subject,
+        body,
+      });
+      await sendEmail({
+        to: email,
+        fromName: 'SCS Academy',
+        ...acknowledgement,
+      });
+      acknowledgementEmailStatus = 'sent';
+    } catch (error) {
+      console.error('Support contact acknowledgement email delivery failed:', error);
+    }
+
     await database.collection('support_tickets').updateOne(
       { _id: result.insertedId },
-      { $set: { emailStatus, updatedAt: new Date() } },
+      { $set: { emailStatus, acknowledgementEmailStatus, updatedAt: new Date() } },
     );
     if (ticket.userId) {
       try {
@@ -962,11 +998,15 @@ export async function createPublicSupportTicket(request, response, next) {
       subject: ticket.subject,
       status: ticket.status,
       emailStatus,
-      message: emailStatus === 'sent'
-        ? 'Thank you. Your details have been sent to our team.'
-        : validRecipient
-          ? 'Your details have been saved. Our team notification email could not be delivered, but your request is in our support queue.'
-          : 'Your details have been saved, but the Support Email setting is missing or invalid. Please contact the team another way.',
+      acknowledgementEmailStatus,
+      message: [
+        emailStatus === 'sent'
+          ? 'Your enquiry has been sent to our team.'
+          : 'Your enquiry has been saved, but the team notification email could not be delivered.',
+        acknowledgementEmailStatus === 'sent'
+          ? `A confirmation email has been sent to ${email}.`
+          : `We could not send a confirmation email to ${email}.`,
+      ].join(' '),
     });
   } catch (error) {
     next(error);
