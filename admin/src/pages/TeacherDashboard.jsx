@@ -81,9 +81,12 @@ export default function TeacherDashboard({ onLogout }) {
     <main className="min-h-screen bg-[#f5f7fb] px-4 py-6 font-sans text-slate-900 sm:px-8">
       <div className="mx-auto max-w-6xl">
         <header className="mb-6 flex items-center justify-between rounded-xl border border-slate-200 bg-white px-5 py-4 shadow-sm">
-          <div>
-            <p className="m-0 text-xs font-bold uppercase tracking-[1.4px] text-[#762f3b]">Teacher dashboard</p>
-            <h1 className="m-0 mt-1 text-xl font-bold">Welcome, {displayName}</h1>
+          <div className="flex min-w-0 items-center gap-3">
+            <img className="h-12 w-32 shrink-0 object-contain object-left" src="/logo.png" alt="SCS Academy" />
+            <div className="min-w-0 border-l border-slate-200 pl-3">
+              <p className="m-0 text-xs font-bold uppercase tracking-[1.4px] text-[#762f3b]">Teacher dashboard</p>
+              <h1 className="m-0 mt-1 truncate text-xl font-bold">Welcome, {displayName}</h1>
+            </div>
           </div>
           <button className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50" onClick={onLogout} type="button">
             <LogOut size={16} />Logout

@@ -399,7 +399,7 @@ function Navbar({ onAuth, logoSrc = '/images/logo.png', isHomePageOverride, disa
       <nav
         ref={navigationRef}
         id="marketing-navigation"
-        className={`relative z-10 flex flex-1 items-center justify-start ${user ? 'gap-3' : 'gap-2'} max-[1280px]:gap-1 text-[#303545] transition-[height,opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none max-[1240px]:absolute max-[1240px]:top-[61px] max-[1240px]:right-0 max-[1240px]:left-0 max-[1240px]:flex-col max-[1240px]:items-stretch max-[1240px]:justify-start max-[1240px]:gap-0 max-[1240px]:min-h-0 max-[1240px]:overflow-hidden max-[1240px]:border max-[1240px]:border-t-0 max-[1240px]:border-[#e7e9ef] max-[1240px]:bg-white max-[1240px]:px-[17px] max-[1240px]:pb-4 max-[1240px]:pt-2 max-[1240px]:shadow-[0_12px_20px_#15162918]`}
+        className="relative z-10 flex flex-1 items-center justify-start gap-[clamp(16px,1.5vw,22px)] max-[1280px]:gap-[14px] text-[#303545] transition-[height,opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none max-[1240px]:absolute max-[1240px]:top-[61px] max-[1240px]:right-0 max-[1240px]:left-0 max-[1240px]:flex-col max-[1240px]:items-stretch max-[1240px]:justify-start max-[1240px]:gap-0 max-[1240px]:min-h-0 max-[1240px]:overflow-hidden max-[1240px]:border max-[1240px]:border-t-0 max-[1240px]:border-[#e7e9ef] max-[1240px]:bg-white max-[1240px]:px-[17px] max-[1240px]:pb-4 max-[1240px]:pt-2 max-[1240px]:shadow-[0_12px_20px_#15162918]"
         style={{
           height: isCompactNav ? `${menuOpen ? compactNavHeight : 0}px` : 'auto',
           opacity: isCompactNav && !menuOpen ? 0 : 1,

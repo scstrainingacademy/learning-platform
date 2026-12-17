@@ -127,7 +127,7 @@ const flexibleLearningTracks = [
       'High-speed dual-monitor workstations',
       'Face-to-face master mentor feedback',
       'Dedicated Saturday clash resolution hackathons',
-      'Located at Infocity / Tech Hub, Bhubaneswar',
+      'Located at Bomikhal, near Saheed Nagar Railway Level Crossing, Bhubaneswar',
     ],
   },
   {
@@ -506,7 +506,7 @@ const homeTailwindStyles = `
   [&_.hero-media]:[position:absolute] [&_.hero-media]:[z-index:0] [&_.hero-media]:[inset:0_0_0_auto] [&_.hero-media]:[width:55%] [&_.hero-media]:[height:100%] [&_.hero-media]:[overflow:hidden]
   [&_.hero-media::before]:[position:absolute] [&_.hero-media::before]:[z-index:1] [&_.hero-media::before]:[inset:0_auto_0_0] [&_.hero-media::before]:[width:24%] [&_.hero-media::before]:[content:''] [&_.hero-media::before]:[pointer-events:none]
   [&_.hero-media::before]:[background:none]
-  [&_.hero-media]:[-webkit-mask-image:linear-gradient(110deg,_transparent_18%,_#00000014_24%,_#00000040_30%,_#00000080_36%,_#000000bf_43%,_#000000e6_49%,_#000_55%)] [&_.hero-media]:[mask-image:linear-gradient(110deg,_transparent_18%,_#00000014_24%,_#00000040_30%,_#00000080_36%,_#000000bf_43%,_#000000e6_49%,_#000_55%)] [&_.hero-video]:[display:block] [&_.hero-video]:[width:100%] [&_.hero-video]:[height:100%] [&_.hero-video]:[object-fit:cover] [&_.hero-video]:[object-position:center]
+  [&_.hero-media]:[-webkit-mask-image:linear-gradient(90deg,_transparent_6%,_#00000014_24%,_#00000040_30%,_#00000080_36%,_#000000bf_43%,_#000000e6_49%,_#000_55%)] [&_.hero-media]:[mask-image:linear-gradient(110deg,_transparent_18%,_#00000014_24%,_#00000040_30%,_#00000080_36%,_#000000bf_43%,_#000000e6_49%,_#000_55%)] [&_.hero-video]:[display:block] [&_.hero-video]:[width:100%] [&_.hero-video]:[height:100%] [&_.hero-video]:[object-fit:cover] [&_.hero-video]:[object-position:center]
   [&_.hero-content]:[position:relative] [&_.hero-content]:[z-index:2] [&_.hero-content]:[grid-column:1] [&_.hero-content]:[width:100%] [&_.hero-content]:[max-width:650px] [&_.hero-content]:[min-width:0]
   [&_.hero-announcement]:[display:inline-flex] [&_.hero-announcement]:[align-items:center]
   [&_.hero-announcement]:[gap:8px] [&_.hero-announcement]:[padding:8px_10px] [&_.hero-announcement]:[border:1px_solid_#ffffff17] [&_.hero-announcement]:[border-radius:30px] [&_.hero-announcement]:[background:#ffffff07]

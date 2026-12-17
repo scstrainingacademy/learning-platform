@@ -45,8 +45,14 @@ const quickLinks = [
 
 const officeLinks = [
   {
-    label: 'SCS Training Academy, 549/1653 Bomikhal (Near Saheed Nagar Railway Level Crossing), Bomikhal, Bhubaneswar-751010 (ODISHA).',
-    href: 'https://www.google.com/maps/search/?api=1&query=SCS+Training+Academy+549%2F1653+Bomikhal+Near+Saheed+Nagar+Railway+Level+Crossing+Bhubaneswar+751010+Odisha',
+    label: 'Office address',
+    lines: [
+      'SCS Training Academy ,',
+      'Plot No. 549/1653, Bomikhal,',
+      '(Near Saheed Nagar Railway Level Crossing),',
+      'Bhubaneswar, 7510100, Odisha',
+    ],
+    href: 'https://www.google.com/maps/search/?api=1&query=SCS+Training+Academy+Plot+No.+549%2F1653+Bomikhal+Near+Saheed+Nagar+Railway+Level+Crossing+Bhubaneswar+751010+Odisha',
     icon: MapPin,
   },
   {
@@ -76,7 +82,7 @@ function FooterColumn({ title, links, onContactUs }) {
   return (
     <nav className="grid content-start gap-3" aria-label={title}>
       <h2 className="m-0 mb-1 min-h-5 text-sm font-bold uppercase tracking-[.16em] text-[#24232d]">{title}</h2>
-      {links.map(({ label, href, courseMode, icon: Icon, action }) => {
+      {links.map(({ label, href, lines, courseMode, icon: Icon, action }) => {
         const isExternal = /^https?:\/\//i.test(href);
         if (action === 'contact') {
           return (
@@ -87,7 +93,7 @@ function FooterColumn({ title, links, onContactUs }) {
               onClick={onContactUs}
             >
               <span className="h-px w-0 bg-[#7ae8d5] transition-all duration-200 group-hover:w-3" aria-hidden="true" />
-              <span>{label}</span>
+              <span className="whitespace-pre-line">{label}</span>
             </button>
           );
         }
@@ -106,7 +112,20 @@ function FooterColumn({ title, links, onContactUs }) {
               <span className="h-px w-0 bg-[#7ae8d5] transition-all duration-200 group-hover:w-3" aria-hidden="true" />
             )}
             <span className="flex flex-wrap items-center gap-1.5">
-              <span>{label}</span>
+              {lines ? (
+                <span className="flex flex-col">
+                  {lines.map((line) => (
+                    <span
+                      key={line}
+                      className={line.includes('Near Saheed Nagar Railway Level Crossing') ? 'whitespace-nowrap' : ''}
+                    >
+                      {line}
+                    </span>
+                  ))}
+                </span>
+              ) : (
+                <span>{label}</span>
+              )}
               {courseMode && (
                 <span className={courseMode === 'Offline' ? 'font-bold text-[#2563eb]' : 'font-bold text-[#15803d]'}>
                   {courseMode}
@@ -162,7 +181,7 @@ function Footer({ logoSrc = '/images/logo.png' }) {
     <footer className="relative overflow-hidden border-t border-[#e7e5ed] bg-white px-[clamp(24px,5vw,80px)] pt-12 text-[#686674] max-[720px]:pt-10">
 
       <div className="relative z-10 mx-auto w-full max-w-[1280px]">
-        <div className="grid grid-cols-[minmax(260px,1.35fr)_minmax(130px,.7fr)_minmax(220px,1.15fr)_minmax(220px,1fr)] gap-x-10 gap-y-10 pb-10 max-[960px]:grid-cols-2 max-[720px]:gap-x-6 max-[720px]:pb-8 max-[480px]:grid-cols-1">
+        <div className="grid grid-cols-[minmax(240px,1fr)_minmax(130px,.7fr)_minmax(200px,1fr)_minmax(280px,1.3fr)] gap-x-6 gap-y-10 pb-10 max-[1100px]:grid-cols-2 max-[720px]:gap-x-6 max-[720px]:pb-8 max-[480px]:grid-cols-1">
           {/* Brand */}
           <div className="max-w-[330px]">
             <a
@@ -170,7 +189,7 @@ function Footer({ logoSrc = '/images/logo.png' }) {
               href="/"
               aria-label="SCS Academy home"
             >
-              <img className="h-full w-full -translate-x-12 object-contain object-center" src={logoSrc} alt="SCS Academy" />
+              <img className="h-full w-full -translate-x-[10%] object-contain object-center" src={logoSrc} alt="SCS Academy" />
             </a>
 
             <p className="-mt-1 mb-0 max-w-[310px] text-left text-sm leading-[1.7] text-[#686674] max-[480px]:-mt-1 max-[480px]:text-xs max-[480px]:leading-[1.55]">

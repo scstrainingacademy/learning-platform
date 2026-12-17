@@ -1540,7 +1540,7 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
             <img
               alt="SCS Academy"
               className={`h-9 shrink-0 object-contain object-left transition-[width,height] duration-300 ${sidebarCollapsed ? 'w-[130px] lg:h-7 lg:w-7' : 'w-[130px]'}`}
-              src="/academy-logo-cropped.png"
+              src="/logo.png"
             />
           </button>
           <button
@@ -1609,7 +1609,7 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
             <div className="flex min-w-0 items-center gap-3">
               <button aria-label="Open menu" className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-50 lg:hidden" onClick={() => setSidebarOpen(true)} type="button"><Menu size={18} /></button>
               <button aria-label="Go to admin overview" className="inline-flex h-11 w-[112px] shrink-0 items-center border-0 bg-transparent p-0 min-[420px]:w-[126px] sm:w-[145px]" onClick={() => goTo('overview')} type="button">
-                <img className="h-full w-full object-contain" src="/academy-logo-cropped.png" alt="SCS Academy" />
+                <img className="h-full w-full object-contain" src="/logo.png" alt="SCS Academy" />
               </button>
               <nav aria-label="Breadcrumb" className="hidden min-w-0 items-center gap-1.5 border-l border-slate-200 pl-3 text-sm sm:flex">
                 <button className="rounded border-0 bg-transparent p-1 text-slate-400 transition hover:bg-slate-100 hover:text-violet-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500/30" onClick={() => goTo('overview')} type="button">Admin</button>

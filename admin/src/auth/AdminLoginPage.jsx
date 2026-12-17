@@ -65,7 +65,7 @@ function AdminLoginPage({ message, onLogin }) {
     <main className="flex min-h-screen items-center justify-center bg-[#f4f6f8] px-4 py-6 font-sans text-[#292a32] antialiased sm:px-8 sm:py-10">
       <section className="grid w-full max-w-[1120px] grid-cols-1 overflow-hidden rounded-2xl border border-[#e8ebef] bg-white shadow-[0_24px_70px_rgba(30,41,59,.12)] md:min-h-[min(620px,calc(100vh-64px))] md:grid-cols-2" aria-label="Admin sign in">
         <div className="flex flex-col items-center justify-center border-b border-[#e8ebef] bg-white px-7 py-8 sm:px-12 md:border-b-0 md:border-r md:px-10">
-          <img className="h-[90px] w-[190px] object-contain" src="/academy-logo-cropped.png" alt="SCS Academy" />
+          <img className="h-[90px] w-[190px] object-contain" src="/logo.png" alt="SCS Academy" />
           <div className="my-2 flex w-full items-center justify-center">
             <div className="relative aspect-square w-full max-w-[260px] bg-white before:absolute before:inset-y-0 before:right-0 before:z-10 before:w-1 before:bg-white after:absolute after:inset-x-0 after:bottom-0 after:z-10 after:h-1 after:bg-white sm:max-w-[320px] md:max-w-[380px]">
               <video

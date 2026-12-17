@@ -29,7 +29,7 @@ function AdminApp() {
     return <AdminDashboardPage
       initialView="learners"
       onLogout={signOut}
-      pageContent={<ScsProfilePage adminLearnerId={learnerProfileId} adminToken={getAdminToken()} logoSrc="/academy-logo-cropped.png" />}
+      pageContent={<ScsProfilePage adminLearnerId={learnerProfileId} adminToken={getAdminToken()} logoSrc="/logo.png" />}
     />;
   }
   return <AdminDashboardPage onLogout={signOut} />;
