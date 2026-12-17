@@ -4,7 +4,6 @@ import { AlertCircle, ArrowRight, CheckCircle2, Clock3, Search, ShoppingCart, St
 import Footer from '../components/Footer.jsx';
 import Navbar from '../components/Navbar.jsx';
 import { addToCart, getCart, subscribeToCart } from '../../../services/cart.js';
-import { getWishlist, subscribeToWishlist, toggleWishlist } from '../../../services/wishlist.js';
 import { getJson } from '../../../services/api.js';
 
 function CourseDescription({ description }) {
@@ -211,7 +210,6 @@ function CoursesPage() {
   const [mockInterviewError, setMockInterviewError] = useState('');
   const [cartCourseIds, setCartCourseIds] = useState([]);
   const [cartError, setCartError] = useState('');
-  const [wishlistCourseIds, setWishlistCourseIds] = useState([]);
   const visibleCatalog = useMemo(() => catalogCourses.map((course) => ({
     ...course,
     cartId: `catalog-${course.id}`,
@@ -295,16 +293,6 @@ function CoursesPage() {
     return subscribeToCart(updateCart);
   }, []);
 
-  useEffect(() => {
-    const updateWishlist = (wishlist) => setWishlistCourseIds(wishlist.map((item) => item.id));
-    try {
-      updateWishlist(getWishlist());
-    } catch (error) {
-      setCartError(error.message);
-    }
-    return subscribeToWishlist(updateWishlist);
-  }, []);
-
   const addCourseToCart = (course) => {
     try {
       addToCart(course);
@@ -317,14 +305,6 @@ function CoursesPage() {
     try {
       addToCart(course);
       navigate('/checkout');
-    } catch (error) {
-      window.alert(error.message);
-    }
-  };
-
-  const toggleCourseWishlist = (course) => {
-    try {
-      toggleWishlist(course);
     } catch (error) {
       window.alert(error.message);
     }
@@ -381,8 +361,6 @@ function CoursesPage() {
                         key={`${section.title}-${course.cartId}`}
                         course={course}
                         isInCart={cartCourseIds.includes(course.cartId)}
-                        isWishlisted={wishlistCourseIds.includes(course.cartId)}
-                        onToggleWishlist={() => toggleCourseWishlist(course)}
                         onAddToCart={() => addCourseToCart(course)}
                         onGoToCart={() => navigate('/cart')}
                         onBuyNow={() => buyCourseNow(course)}

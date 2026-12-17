@@ -1,7 +1,7 @@
 import React from 'react';
-import { ArrowRight, Clock3, Heart, MoreHorizontal, ShoppingCart, Star } from 'lucide-react';
+import { ArrowRight, Clock3, MoreHorizontal, ShoppingCart, Star } from 'lucide-react';
 
-function CourseCard({ course, onAddToCart, onBuyNow, onContinue, isWishlisted = false, onToggleWishlist }) {
+function CourseCard({ course, onAddToCart, onBuyNow, onContinue }) {
   const durationFacts = [
     ['Duration', course.duration],
     ['Total hours', course.hours],
@@ -15,17 +15,6 @@ function CourseCard({ course, onAddToCart, onBuyNow, onContinue, isWishlisted = 
       <div className="course-image-wrap relative">
         <img className="course-image object-contain bg-slate-100" src={course.image} alt="" loading="lazy" />
         <span className={`course-category ${course.color}`}>{course.category}</span>
-        {!course.enrolled && onToggleWishlist && (
-          <button
-            type="button"
-            className="absolute right-11 top-3 grid size-8 place-items-center rounded-full bg-white/95 text-[#7A1F2B] shadow-sm transition hover:scale-105"
-            onClick={onToggleWishlist}
-            aria-label={`${isWishlisted ? 'Remove' : 'Add'} ${course.title} ${isWishlisted ? 'from' : 'to'} wishlist`}
-            aria-pressed={isWishlisted}
-          >
-            <Heart size={17} fill={isWishlisted ? 'currentColor' : 'none'} />
-          </button>
-        )}
         <button className="course-more" aria-label={`More about ${course.title}`} onClick={onAddToCart}>
           <MoreHorizontal size={18} />
         </button>

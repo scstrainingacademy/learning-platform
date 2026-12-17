@@ -18,7 +18,7 @@ const quickFacts = [
   ['Accounts', 'Account sign-in and profile settings are functional. Account identifiers, names, verified phone numbers, profile details, password hashes, OTP challenges, and session records are processed by the application and stored in MongoDB where applicable. OTPs are sent through the configured email or SMS provider.'],
   ['Payments', 'None. The demo has no checkout, billing, or payment processing, and we do not ask for card or bank details anywhere on the site.'],
   ['Enrollment', 'Only a course ID is sent to our API when you use the enrollment demo. It is held in server memory, is not linked to any account, and is cleared whenever the server restarts.'],
-  ['Cookies & storage', 'The application stores the sign-in token and basic user details in your browser local storage. Course cart and wishlist data are also stored locally on your device.'],
+  ['Cookies & storage', 'The application stores the sign-in token, basic user details, and course cart in your browser local storage.'],
   ['Selling data', 'We do not sell personal information, and the demo has no advertising or analytics service that would receive it.'],
   ['Third-party resources', 'Google Fonts and Unsplash images load directly from their own servers, which may receive your IP address and browser details under their own privacy policies.'],
 ];
@@ -160,7 +160,7 @@ function PrivacyPolicyPage() {
               <ul className="my-0 list-disc space-y-3 pl-5 marker:text-[#8b95ab]">
                 <li><strong>Account and profile information:</strong> account identifier, name, optional verified phone number, bio, social links, and uploaded profile photo are processed for account and profile features. User and profile records are stored in MongoDB.</li>
                 <li><strong>Authentication and security:</strong> OTP challenges are stored temporarily with an expiry, session token hashes are stored with an expiry, and passwords are stored as derived hashes rather than plaintext. Email and SMS delivery uses the configured SMTP and Twilio providers.</li>
-                <li><strong>Course selections:</strong> cart and wishlist contents are stored in your browser's local storage. Enrollment and catalog data are currently demo functionality and may be held in server memory.</li>
+                <li><strong>Course selections:</strong> cart contents are stored in your browser's local storage. Enrollment and catalog data are currently demo functionality and may be held in server memory.</li>
                 <li><strong>Technical information:</strong> whenever you load any website, your browser and the hosting or network providers involved may process standard connection details, such as your IP address, device and browser information, the pages you request, and timestamps. This processing is a normal part of delivering a website and helps keep the service reliable and protected against abuse.</li>
               </ul>
               <p>Keep your account credentials private. Checkout and payment processing are not currently complete; do not enter payment-card or bank details.</p>
@@ -177,7 +177,7 @@ function PrivacyPolicyPage() {
             </PolicySection>
 
             <PolicySection id="cookies" number="4" title="Cookies & browser storage">
-              <p>The application uses browser local storage for the sign-in token, basic user details, course cart, and wishlist. Clearing local storage signs you out and removes the locally saved cart and wishlist. Your browser may also store cached files, and third-party resources may operate under their own practices.</p><p>You can review or delete site data through your browser settings. Clearing it may affect account sign-in and locally saved course selections.</p>
+              <p>The application uses browser local storage for the sign-in token, basic user details, and course cart. Clearing local storage signs you out and removes the locally saved cart. Your browser may also store cached files, and third-party resources may operate under their own practices.</p><p>You can review or delete site data through your browser settings. Clearing it may affect account sign-in and locally saved course selections.</p>
             </PolicySection>
 
             <PolicySection id="security" number="5" title="Security & retention">

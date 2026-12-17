@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   ArrowUp,
   Facebook,
@@ -35,7 +36,7 @@ import JoinApplication from './JoinApplication.jsx';
 
 const quickLinks = [
   { label: 'Home', href: '/' },
-  { label: 'About Us', href: '/#how-it-works' },
+  { label: 'About Us', href: '/about' },
   { label: 'Contact Us', href: '/support', action: 'contact' },
   { label: 'Learn BIM', href: '/bim' },
   { label: 'Refund Policy', href: '/refund-policy' },
@@ -49,7 +50,6 @@ const officeLinks = [
     lines: [
       'SCS Training Academy ,',
       'Plot No. 549/1653, Bomikhal,',
-      '(Near Saheed Nagar Railway Level Crossing),',
       'Bhubaneswar, 7510100, Odisha',
     ],
     href: 'https://www.google.com/maps/search/?api=1&query=SCS+Training+Academy+Plot+No.+549%2F1653+Bomikhal+Near+Saheed+Nagar+Railway+Level+Crossing+Bhubaneswar+751010+Odisha',
@@ -84,6 +84,10 @@ function FooterColumn({ title, links, onContactUs }) {
       <h2 className="m-0 mb-1 min-h-5 text-sm font-bold uppercase tracking-[.16em] text-[#24232d]">{title}</h2>
       {links.map(({ label, href, lines, courseMode, icon: Icon, action }) => {
         const isExternal = /^https?:\/\//i.test(href);
+        const LinkComponent = isExternal ? 'a' : Link;
+        const destinationProps = isExternal
+          ? { href, target: '_blank', rel: 'noreferrer' }
+          : { to: href };
         if (action === 'contact') {
           return (
             <button
@@ -99,12 +103,10 @@ function FooterColumn({ title, links, onContactUs }) {
         }
 
         return (
-          <a
+          <LinkComponent
             key={href}
             className={linkClass}
-            href={href}
-            target={isExternal ? '_blank' : undefined}
-            rel={isExternal ? 'noreferrer' : undefined}
+            {...destinationProps}
           >
             {Icon ? (
               <Icon size={17} className="mt-0.5 shrink-0 text-[#6048b7]" aria-hidden="true" />
@@ -132,7 +134,7 @@ function FooterColumn({ title, links, onContactUs }) {
                 </span>
               )}
             </span>
-          </a>
+          </LinkComponent>
         );
       })}
     </nav>
@@ -193,8 +195,7 @@ function Footer({ logoSrc = '/images/logo.png' }) {
             </a>
 
             <p className="-mt-1 mb-0 max-w-[310px] text-left text-sm leading-[1.7] text-[#686674] max-[480px]:-mt-1 max-[480px]:text-xs max-[480px]:leading-[1.55]">
-              A 12-week live online BIM program for architects, civil engineers and MEPF professionals,
-              designed to build practical, project-ready skills through expert-led, hands-on training.
+              Explore BIM learning resources and course information for professional training, internships, and automation.
             </p>
             <div className="mt-4 grid w-[260px] grid-cols-5 gap-x-3 gap-y-3" aria-label="Follow us">
               {socialLinks.map(({ label, href, icon: Icon }) => (

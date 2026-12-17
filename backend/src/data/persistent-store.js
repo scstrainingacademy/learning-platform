@@ -25,7 +25,6 @@ export async function initializeCatalog() {
         database.collection('admin_audit_logs').createIndex({ createdAt: -1 }),
         database.collection('notifications').createIndex({ userId: 1, createdAt: -1 }),
         database.collection('notifications').createIndex({ userId: 1, eventKey: 1 }, { unique: true, sparse: true }),
-        database.collection('wishlist_tracking').createIndex({ userId: 1, productKey: 1 }, { unique: true }),
       ]);
 
       const demoCourseFilter = {

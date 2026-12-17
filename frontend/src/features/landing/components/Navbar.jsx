@@ -1,10 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { ArrowUpRight, Bell, BookOpen, Heart, HelpCircle, LogOut, Menu, MoreVertical, Plus, Settings, ShoppingCart, Trash2, User, Video, Wallet, X } from 'lucide-react';
+import { ArrowUpRight, Bell, BookOpen, HelpCircle, LogOut, Menu, MoreVertical, Plus, Settings, ShoppingCart, Trash2, User, Video, Wallet, X } from 'lucide-react';
 import { getBlob, getJson, patchJson, postJson } from '../../../services/api.js';
 import { clearCartData, getCart, subscribeToCart } from '../../../services/cart.js';
-import { getWishlist } from '../../../services/wishlist.js';
 
 function ShoppingCartPlus({ size = 21 }) {
   return (
@@ -139,22 +138,12 @@ function Navbar({ onAuth, logoSrc = '/images/logo.png', isHomePageOverride, disa
     let active = true;
     const loadNotifications = async (showLoading = false) => {
       if (showLoading) setNotificationsLoading(true);
-      let wishlistSyncError = '';
-      try {
-        const wishlist = getWishlist();
-        const items = wishlist
-          .map((item) => String(item.id || ''))
-          .filter((id) => /^(catalog|mock-interview)-[1-9]\d*$/.test(id));
-        await postJson('/api/notifications/wishlist-sync', { items });
-      } catch (error) {
-        wishlistSyncError = error.message;
-      }
       try {
         const result = await getJson('/api/notifications?limit=20');
         if (!active) return;
         setNotifications(Array.isArray(result.notifications) ? result.notifications : []);
         setUnreadCount(Number(result.unreadCount) || 0);
-        setNotificationsError(wishlistSyncError);
+        setNotificationsError('');
       } catch (error) {
         if (active) setNotificationsError(error.message);
       } finally {
@@ -339,7 +328,6 @@ function Navbar({ onAuth, logoSrc = '/images/logo.png', isHomePageOverride, disa
     { label: "My SCS Profile", icon: User, href: '/profile' },
     { label: 'My Learning', icon: BookOpen, href: '/dashboard' },
     { label: 'My Cart', icon: ShoppingCart, href: '/cart' },
-    { label: 'Wishlist', icon: Heart, href: '/wishlist' },
     { label: 'Notification', icon: Bell, href: '/dashboard' },
     { label: 'Account Setting', icon: Settings, href: '/account-settings' },
     { label: 'Payment Method', icon: Wallet, href: '/payment-method' },
@@ -412,7 +400,7 @@ function Navbar({ onAuth, logoSrc = '/images/logo.png', isHomePageOverride, disa
       >
         <a className="shrink-0 whitespace-nowrap text-[14px] font-bold text-[#171923] no-underline transition-colors hover:text-[#6048b7] max-[1240px]:px-[3px] max-[1240px]:py-3" href="/bim" onClick={closeMenu}>Learn BIM</a>
         <a className="shrink-0 whitespace-nowrap text-[14px] font-bold text-[#171923] no-underline transition-colors hover:text-[#6048b7] max-[1240px]:px-[3px] max-[1240px]:py-3" href="/#courses" onClick={(event) => scrollToSection(event, 'courses')}>Explore courses</a>
-        <a className="shrink-0 whitespace-nowrap text-[14px] font-bold text-[#171923] no-underline transition-colors hover:text-[#6048b7] max-[1240px]:px-[3px] max-[1240px]:py-3" href="/#how-it-works" onClick={(event) => scrollToSection(event, 'how-it-works')}>About SAS Academy</a>
+        <a className="shrink-0 whitespace-nowrap text-[14px] font-bold text-[#171923] no-underline transition-colors hover:text-[#6048b7] max-[1240px]:px-[3px] max-[1240px]:py-3" href="/about" onClick={closeMenu}>About Us</a>
         <a className="shrink-0 whitespace-nowrap text-[14px] font-bold text-[#171923] no-underline transition-colors hover:text-[#6048b7] max-[1240px]:px-[3px] max-[1240px]:py-3" href="/#stories" onClick={(event) => scrollToSection(event, 'stories')}>Our learners</a>
         <a
           className="inline-flex min-h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-2 text-[14px] font-bold text-emerald-600 no-underline transition-colors hover:text-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#64748b] max-[1240px]:mt-1 max-[1240px]:min-h-11 max-[1240px]:justify-center max-[1240px]:px-[3px]"
@@ -520,15 +508,6 @@ function Navbar({ onAuth, logoSrc = '/images/logo.png', isHomePageOverride, disa
             )}
           </div>
           <a
-            href="/wishlist"
-            className="relative inline-flex size-10 shrink-0 items-center justify-center rounded-full text-[#7A1F2B] transition-colors hover:bg-[#fff3eb] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#64748b] max-[1240px]:h-11 max-[1240px]:w-full max-[1240px]:justify-start max-[1240px]:gap-3 max-[1240px]:rounded-none max-[1240px]:px-[3px]"
-            aria-label="Wishlist"
-            onClick={closeMenu}
-          >
-            <Heart size={21} strokeWidth={1.8} />
-            <span className="hidden max-[1240px]:inline">Wishlist</span>
-          </a>
-          <a
             href="/cart"
             className="relative inline-flex size-10 shrink-0 items-center justify-center rounded-full text-[#7A1F2B] transition-colors hover:bg-[#fff3eb] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#64748b] max-[1240px]:h-11 max-[1240px]:w-full max-[1240px]:justify-start max-[1240px]:gap-3 max-[1240px]:rounded-none max-[1240px]:px-[3px]"
             aria-label={`Shopping cart${cartCount ? `, ${cartCount} ${cartCount === 1 ? 'course' : 'courses'}` : ''}`}
@@ -545,17 +524,17 @@ function Navbar({ onAuth, logoSrc = '/images/logo.png', isHomePageOverride, disa
         </div>
         {!user && (
           <div className="mt-3 flex items-center gap-2 min-[1240px]:hidden max-[1240px]:order-last max-[1240px]:mt-3 max-[1240px]:w-full max-[1240px]:flex-col max-[1240px]:items-stretch max-[1240px]:border-t max-[1240px]:border-[#e7e9ef] max-[1240px]:pt-3">
-            <button className="min-h-10 cursor-pointer rounded-md border border-[#7A1F2B] bg-white px-4 font-['DM_Sans'] text-[14px] font-bold text-[#7A1F2B] transition-colors hover:border-[#641a25] hover:bg-[#fdf3f4] max-[1240px]:w-full max-[1240px]:justify-center" onClick={() => openAuth('login')}>Login</button>
-            <button className="inline-flex min-h-10 cursor-pointer items-center gap-[7px] rounded-full border border-[#7A1F2B] bg-[#7A1F2B] px-4 font-['DM_Sans'] text-[14px] font-bold text-white transition-colors hover:border-[#641a25] hover:bg-[#641a25] max-[1240px]:w-full max-[1240px]:justify-center" onClick={() => openAuth('join')}>
+            <button className="min-h-10 cursor-pointer rounded-md border border-[#7A1F2B] bg-white px-4 !font-['DM_Sans'] !text-[14px] !font-bold !leading-5 text-[#7A1F2B] transition-colors hover:border-[#641a25] hover:bg-[#fdf3f4] max-[1240px]:w-full max-[1240px]:justify-center" onClick={() => openAuth('login')}>Login</button>
+            <button className="inline-flex min-h-10 cursor-pointer items-center gap-[7px] rounded-full border border-[#7A1F2B] bg-[#7A1F2B] px-4 !font-['DM_Sans'] !text-[14px] !font-bold !leading-5 text-white transition-colors hover:border-[#641a25] hover:bg-[#641a25] max-[1240px]:w-full max-[1240px]:justify-center" onClick={() => openAuth('signup')}>
               Join now <ArrowUpRight size={15} />
             </button>
           </div>
         )}
         {!user && (
             <div className="hidden shrink-0 items-center gap-2 min-[1240px]:flex">
-              <button className="min-h-10 cursor-pointer rounded-md border border-[#dfe3ea] bg-white px-4 font-['DM_Sans'] text-[14px] font-bold text-[#24384d] transition-colors hover:border-[#aeb8c6] hover:bg-[#f8fafc]" onClick={() => openAuth('login')}>Login</button>
-              <button className="inline-flex min-h-10 cursor-pointer items-center gap-[7px] rounded-full border border-[#dfe3ea] bg-white px-4 font-['DM_Sans'] text-[14px] font-bold text-[#202330] transition-colors hover:border-[#aeb8c6] hover:bg-[#f8fafc]" onClick={() => openAuth('join')}>
-                Join now <ArrowUpRight size={15} />
+              <button className="min-h-10 cursor-pointer rounded-md border border-[#dfe3ea] bg-white px-4 !font-['DM_Sans'] !text-[14px] !font-bold !leading-5 text-[#24384d] transition-colors hover:border-[#aeb8c6] hover:bg-[#f8fafc]" onClick={() => openAuth('login')}>Login</button>
+              <button className="inline-flex min-h-10 cursor-pointer items-center gap-[7px] rounded-full border border-[#dfe3ea] bg-white px-4 !font-['DM_Sans'] !text-[14px] !font-bold !leading-5 text-[#202330] transition-colors hover:border-[#aeb8c6] hover:bg-[#f8fafc]" onClick={() => openAuth('signup')}>
+                Register <ArrowUpRight size={15} />
               </button>
             </div>
           )}

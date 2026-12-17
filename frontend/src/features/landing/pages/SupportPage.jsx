@@ -34,10 +34,6 @@ const projectFaqs = [
     body: 'Go to Account Setting and choose Phone number or Two-factor auth. Follow the prompts to verify your phone number before enabling phone-based sign-in protection.',
   },
   {
-    title: 'How do I save a course for later?',
-    body: 'Use the wishlist control on a course and open Wishlist from your account menu to see saved courses.',
-  },
-  {
     title: 'How do I change email marketing preferences?',
     body: 'Open Account Setting, select Email updates, and change your preference. Required account and purchase service messages are not affected.',
   },

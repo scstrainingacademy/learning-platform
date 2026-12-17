@@ -1,6 +1,11 @@
 const CART_STORAGE_KEY = 'scs_cart';
 const SAVED_STORAGE_KEY = 'scs_saved_courses';
 const CART_UPDATED_EVENT = 'scs-cart-updated';
+export const CART_FEEDBACK_EVENT = 'scs-cart-feedback';
+
+function showCartFeedback(message) {
+  window.dispatchEvent(new CustomEvent(CART_FEEDBACK_EVENT, { detail: { message } }));
+}
 
 export function getCart() {
   const savedCart = localStorage.getItem(CART_STORAGE_KEY);
@@ -48,7 +53,10 @@ export function addToCart(course) {
   }
 
   const cart = getCart();
-  if (cart.some((item) => item.id === id)) return cart;
+  if (cart.some((item) => item.id === id)) {
+    showCartFeedback('Already in your cart');
+    return cart;
+  }
 
   const item = {
     id,
@@ -69,6 +77,7 @@ export function addToCart(course) {
   };
   const updatedCart = [...cart, item];
   saveCart(updatedCart);
+  showCartFeedback('Added to cart');
   return updatedCart;
 }
 
@@ -97,10 +106,12 @@ export function moveSavedToCart(courseId) {
   if (!course) return { cart: getCart(), saved };
 
   const updatedCart = getCart();
-  if (!updatedCart.some((item) => item.id === course.id)) updatedCart.push(course);
+  const alreadyInCart = updatedCart.some((item) => item.id === course.id);
+  if (!alreadyInCart) updatedCart.push(course);
   const updatedSaved = saved.filter((item) => item.id !== course.id);
   saveSavedCourses(updatedSaved);
   saveCart(updatedCart);
+  showCartFeedback(alreadyInCart ? 'Already in your cart' : 'Added to cart');
   return { cart: updatedCart, saved: updatedSaved };
 }
 

@@ -4,14 +4,13 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowRight, ArrowUpRight, BadgeCheck, Briefcase, Building2, Check, ChevronDown, CircleCheck, CircleX,
-  Code2, GraduationCap, Handshake, Heart, MessageCircle, Monitor, PhoneCall, Presentation, Rocket, ShoppingCart, Star,
+  Code2, GraduationCap, Handshake, MessageCircle, Monitor, PhoneCall, Presentation, Rocket, ShoppingCart, Star,
   TrendingUp, TriangleAlert, UserRound, Users, Video, Wallet, X,
 } from 'lucide-react';
 import Navbar from '../components/Navbar.jsx';
 import Footer from '../components/Footer.jsx';
 import JoinApplication from '../components/JoinApplication.jsx';
 import { addToCart, getCart, subscribeToCart } from '../../../services/cart.js';
-import { getWishlist, subscribeToWishlist, toggleWishlist } from '../../../services/wishlist.js';
 import { getJson } from '../../../services/api.js';
 
 const careerTrackComparisons = [
@@ -50,69 +49,69 @@ const careerTrackComparisons = [
 const learningPathPhases = [
   {
     number: '01',
-    title: 'Phase 1: BIM Core Principles & Project Setup Foundations',
-    duration: 'Duration: Weeks 1 - 2 | Coordinate Systems & Level Controls',
+    title: 'Phase 1: BIM Foundations & Project Setup',
+    duration: 'Focus: BIM workflows, project setup, and model standards',
     modules: [
-      'Evolution from 2D drafting to Information-Rich 3D Digital Twin',
-      'Project Shared Coordinates, True North vs Project North',
-      'LOD Definitions: LOD 100 to LOD 400 requirements',
-      'Building Grid and Level Controls in multi-level structures',
+      'BIM concepts, common workflows, and project team roles',
+      'Setting up a BIM project with levels, grids, and coordinates',
+      'Model information, element properties, and levels of development',
+      'Organizing project views, templates, and model standards',
     ],
-    assignment: 'Configuring a multi-tower master coordinate system in Revit with template standardization, datum alignment, and view templates.',
+    assignment: 'Set up a BIM project with coordinated levels, grids, views, and consistent project standards.',
   },
   {
     number: '02',
-    title: 'Phase 2: Architectural & Structural BIM Modeling (LOD 350)',
-    duration: 'Duration: Weeks 3 - 5 | Rebar Detailing, Framing & Smart Documentation',
+    title: 'Phase 2: BIM Modeling & Documentation',
+    duration: 'Focus: Model authoring, families, and project documentation',
     modules: [
-      'Compound walls, parametric curtain wall systems & custom profiles',
-      'Structural RC columns, beams, footings & raft foundations',
-      'Structural rebar placement, bar bending schedules (BBS), and lap lengths',
-      'Automated construction drawing sheets, callouts, and schedule extraction',
+      'Creating and editing architectural, structural, and MEP model elements',
+      'Using parametric families and element properties',
+      'Producing views, sheets, annotations, and schedules from a model',
+      'Organizing model information for clear project documentation',
     ],
-    assignment: 'Complete structural modeling of a G+8 commercial building with reinforcement detailing and automated BBS generation ready for site approval.',
+    assignment: 'Develop a building model and prepare coordinated views, sheets, and schedules.',
   },
   {
     number: '03',
-    title: 'Phase 3: MEP Building Systems & Navisworks Clash Matrix',
-    duration: 'Duration: Weeks 6 - 8 | HVAC, Plumbing, Fire Fighting & Multi-Disciplinary Coordination',
+    title: 'Phase 3: BIM Coordination & Automation',
+    duration: 'Focus: Model review, coordination, quality checks, and automation',
     modules: [
-      'HVAC duct sizing, fittings, air terminal placement, and slope calculations',
-      'Sanitary drainage, water supply piping, and fire sprinkler layouts',
-      'Navisworks model federation (.nwc, .nwf, .nwd formats)',
-      'Clash Detective setup: Hard vs Soft tolerance clash grouping and HTML reporting',
+      'Combining discipline models for coordinated review',
+      'Finding, grouping, and documenting model clashes',
+      'Reviewing model quality and resolving coordination issues',
+      'Exploring Dynamo workflows to automate repetitive BIM tasks',
     ],
-    assignment: 'Federating Architecture, Structure, and MEP models to identify over 150 site clashes and delivering an official Clash Resolution Matrix report.',
+    assignment: 'Review a coordinated model, document key issues, and create a simple workflow automation.',
   },
   {
     number: '04',
-    title: 'Phase 4: Civil 3D Infrastructure & Live Industry Capstone Portfolio',
-    duration: 'Duration: Weeks 9 - 12 | Corridor Design, CDE Management & Recruiter Pitch Deck',
+    title: 'Phase 4: Practical BIM Project & Portfolio',
+    duration: 'Focus: Applied project work, presentation, and professional practice',
     modules: [
-      'Civil 3D point survey import, TIN surface creation, and earthwork volumes',
-      'Horizontal & vertical alignment, assemblies, road corridor modeling',
-      'Autodesk Construction Cloud (ACC) upload, review workflow & markups',
-      'Portfolio publishing: PDF drawing set, cloud model link & clash documentation',
+      'Applying modeling and documentation skills to a practical project',
+      'Coordinating model information and presenting review outcomes',
+      'Preparing clear project deliverables and a BIM portfolio',
+      'Communicating project workflows and modeling decisions',
     ],
-    assignment: 'Submitting two end-to-end commercial & highway projects with complete recruiter-facing documentation ready to showcase during job interviews.',
+    assignment: 'Present a practical BIM project with its model, documentation, and coordination outcomes.',
   },
 ];
 
 const eligibleProfiles = [
   {
     icon: GraduationCap,
-    title: 'Diploma in Civil Engineering (Polytechnic)',
-    description: '2nd/3rd year students or pass-outs wanting practical, billable software skills early to bypass low-wage manual site labor.',
+    title: 'Diploma in Any Branch',
+    description: 'Diploma students and pass-outs from any discipline can build practical digital design and project coordination skills for new career opportunities.',
   },
   {
     icon: UserRound,
-    title: 'B.Tech / B.E. in Civil Engineering',
-    description: 'Pre-final, final-year students, or fresh engineering graduates aiming for BIM Design Engineer and Coordinator profiles in India & overseas.',
+    title: 'B.Tech / B.E. in Any Branch',
+    description: 'Students and graduates from any engineering branch can develop in-demand BIM and digital project skills to broaden their career options in India and abroad.',
   },
   {
     icon: Building2,
-    title: 'Working Civil Site & QA/QC Engineers',
-    description: 'Engineers with 1-4 years on-site experience seeking a high-paying transition into air-conditioned BIM consulting and digital engineering teams.',
+    title: 'Any Working Professional in Engineering & Infrastructure ',
+    description: 'Professionals across engineering and infrastructure can strengthen their digital project skills or explore a transition into BIM and multidisciplinary consulting roles.',
   },
 ];
 
@@ -124,23 +123,23 @@ const flexibleLearningTracks = [
     tone: 'bg-[#d6e5ff] text-[#12385f]',
     iconTone: 'text-[#a46100]',
     details: [
-      'High-speed dual-monitor workstations',
-      'Face-to-face master mentor feedback',
-      'Dedicated Saturday clash resolution hackathons',
-      'Located at Bomikhal, near Saheed Nagar Railway Level Crossing, Bhubaneswar',
+      'Instructor-led classroom sessions on alternate days',
+      'Hands-on assignments on the days between classes',
+      'Face-to-face doubt clearing and personalized mentor feedback',
+      'Practical BIM training on high-speed dual-monitor workstations',
     ],
   },
   {
     icon: Video,
-    label: 'LIVE INTERACTIVE',
-    title: 'Live Online Evening & Weekend Batch',
+    label: 'FLEXIBLE ONLINE',
+    title: 'Live Interactive Online Classes',
     tone: 'bg-[#67efb7] text-[#07513d]',
     iconTone: 'text-[#006247]',
     details: [
-      'Real-time screen-sharing & live model reviews',
-      'Lifetime access to recorded session backups',
-      'Bilingual mentor assistance (Odia/Hindi + English)',
-      'Serving Cuttack, Rourkela, Sambalpur & Pan-India',
+      'Interactive online sessions and model reviews',
+      'Explore practical BIM workflows step by step',
+      'Mentor guidance and feedback on practical work',
+      'Join from anywhere in India or around the world',
     ],
   },
 ];
@@ -638,7 +637,6 @@ function HomePage() {
   const [contactOpen, setContactOpen] = useState(false);
   const [activeGuidanceSlide, setActiveGuidanceSlide] = useState(0);
   const [cartCourseIds, setCartCourseIds] = useState([]);
-  const [wishlistCourseIds, setWishlistCourseIds] = useState([]);
   const [cartError, setCartError] = useState('');
   const [publicContent, setPublicContent] = useState({ banners: [], announcements: [], promotions: [] });
   const [bannerQueue, setBannerQueue] = useState([]);
@@ -687,16 +685,6 @@ function HomePage() {
       setCartError(error.message);
     }
     return subscribeToCart(updateCart);
-  }, []);
-
-  useEffect(() => {
-    const updateWishlist = (wishlist) => setWishlistCourseIds(wishlist.map((item) => item.id));
-    try {
-      updateWishlist(getWishlist());
-    } catch (error) {
-      setCartError(error.message);
-    }
-    return subscribeToWishlist(updateWishlist);
   }, []);
 
   useEffect(() => {
@@ -770,14 +758,6 @@ function HomePage() {
     } catch (error) {
       window.alert(error.message);
       return false;
-    }
-  };
-
-  const toggleProgramWishlist = (course) => {
-    try {
-      toggleWishlist(course);
-    } catch (error) {
-      window.alert(error.message);
     }
   };
 
@@ -948,7 +928,7 @@ function HomePage() {
             <header className="mx-auto mb-11 max-w-[780px] text-center max-[720px]:mb-8">
               <p className="mb-3 text-[12px] font-bold uppercase tracking-[.14em] text-[#a46100]">Industry Reality Check</p>
               <h2 className="m-0 font-[Manrope] text-[clamp(1.8rem,3.4vw,2.4rem)] font-bold leading-[1.2] tracking-[-.045em] text-[#082744]">
-                Why Civil Freshers Get Stuck in Low-Scale Jobs While BIM Modelers Achieve High Growth
+                Why AEC Professionals Choose BIM for Career Growth
               </h2>
               <p className="mb-0 mt-4 text-[15px] leading-[1.55] text-[#34475d]">
                 EPC mega-contractors are rapidly moving away from low-paying manual 2D CAD drafting to high-growth, high-value 3D-5D BIM coordination.
@@ -1064,15 +1044,6 @@ function HomePage() {
                     <img className="block h-auto w-full bg-slate-100" src={cartCourse.image} alt={cartCourse.title} loading="lazy" />
                   </a>
                   <span className="absolute bottom-3 left-3 z-10 rounded-full bg-white/95 px-3 py-1 text-xs font-bold text-[#7A1F2B]">{cartCourse.category}</span>
-                  <button
-                    type="button"
-                    className="absolute right-3 top-3 z-10 grid size-9 place-items-center rounded-full border border-white/60 bg-white/95 text-[#7A1F2B] shadow-md transition hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-                    onClick={() => toggleProgramWishlist(cartCourse)}
-                    aria-label={`${wishlistCourseIds.includes(cartCourse.cartId) ? 'Remove' : 'Add'} ${cartCourse.title} ${wishlistCourseIds.includes(cartCourse.cartId) ? 'from' : 'to'} wishlist`}
-                    aria-pressed={wishlistCourseIds.includes(cartCourse.cartId)}
-                  >
-                    <Heart size={18} fill={wishlistCourseIds.includes(cartCourse.cartId) ? 'currentColor' : 'none'} />
-                  </button>
                 </div>
                 <div className="relative p-6">
                   <h3 className="m-0 flex flex-wrap items-baseline gap-2 font-[Manrope] text-xl font-bold leading-7 text-[#24232d]">
@@ -1156,8 +1127,8 @@ function HomePage() {
           <div className="mx-auto max-w-[1184px]">
             <header className="mb-10 max-w-[780px]">
               <p className="mb-2 text-[12px] font-bold tracking-[.13em] text-[#a46100]">4-PHASE LEARNING PATH</p>
-              <h2 className="m-0 font-[Manrope] text-[clamp(1.9rem,3.8vw,2.4rem)] font-bold leading-[1.15] tracking-[-.045em] text-[#092744]">From Zero to Job-Ready BIM Modeler in 12 Weeks</h2>
-              <p className="mb-0 mt-3 text-[15px] leading-[1.6] text-[#34475d]">Engineered by senior AEC consultants to turn civil theory into practical, billable corporate modeling capabilities.</p>
+              <h2 className="m-0 font-[Manrope] text-[clamp(1.9rem,3.8vw,2.4rem)] font-bold leading-[1.15] tracking-[-.045em] text-[#092744]">Build Practical BIM Skills from Foundations to Automation</h2>
+              <p className="mb-0 mt-3 text-[15px] leading-[1.6] text-[#34475d]">Explore BIM modeling, documentation, coordination, and automation through practical project work.</p>
             </header>
 
             <div className="space-y-4">
@@ -1355,8 +1326,8 @@ function HomePage() {
                         <Icon aria-hidden="true" className={`shrink-0 ${iconTone}`} size={19} />
                       </div>
                       <h4 className="mb-3 font-[Manrope] text-[18px] font-bold leading-[1.3] tracking-[-.02em] text-[#092744]">{title}</h4>
-                      <ul className="m-0 list-disc space-y-1 pl-5 text-[14px] leading-[1.45] text-[#34475d]">
-                        {details.map((detail) => <li key={detail}>{detail}</li>)}
+                      <ul className="m-0 list-disc space-y-1 pl-5 text-[clamp(9px,2.6vw,13px)] leading-[1.45] text-[#34475d]">
+                        {details.map((detail) => <li className="whitespace-nowrap" key={detail}>{detail}</li>)}
                       </ul>
                     </article>
                   ))}

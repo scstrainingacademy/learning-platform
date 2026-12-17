@@ -521,9 +521,47 @@ export async function learnerOrders(request, response, next) {
     const user = await getLearner(request);
     const database = await getDatabase();
     const orders = await database.collection('orders').find({ userId: user._id }, { projection: { userId: 0 } }).sort({ createdAt: -1 }).limit(50).toArray();
+    const courseIds = [...new Set(orders.flatMap((order) => order.courseIds || []))];
+    const mockInterviewIds = [...new Set(orders.flatMap((order) => order.mockInterviewIds || []))];
+    const [courses, mockInterviews] = await Promise.all([
+      courseIds.length
+        ? database.collection('courses').find({ id: { $in: courseIds } }).toArray()
+        : [],
+      mockInterviewIds.length
+        ? database.collection('mock_interviews').find({ id: { $in: mockInterviewIds } }).toArray()
+        : [],
+    ]);
+    const courseById = new Map(courses.map((course) => [String(course.id), course]));
+    const mockInterviewById = new Map(mockInterviews.map((interview) => [String(interview.id), interview]));
     response.json({
       orders: orders.map(({ _id, ...order }) => ({
         ...order,
+        courseItems: (order.courseIds || []).map((courseId) => {
+          const course = courseById.get(String(courseId));
+          return {
+            courseId,
+            title: course?.title || order.courseItems?.find((item) => String(item.courseId) === String(courseId))?.title || 'Course',
+            image: course?.image || '',
+          };
+        }),
+        mockInterviewItems: (order.mockInterviewIds || []).map((interviewId) => {
+          const interview = mockInterviewById.get(String(interviewId));
+          return {
+            mockInterviewId: interviewId,
+            title: interview?.title || interview?.type || order.mockInterviewItems?.find((item) => String(item.mockInterviewId) === String(interviewId))?.title || 'Mock Interview',
+            image: interview?.image || '',
+          };
+        }),
+        itemTitles: [
+          ...(order.courseIds || []).map((courseId) => {
+            const course = courseById.get(String(courseId));
+            return course?.title || order.courseItems?.find((item) => String(item.courseId) === String(courseId))?.title;
+          }).filter(Boolean),
+          ...(order.mockInterviewIds || []).map((interviewId) => {
+            const interview = mockInterviewById.get(String(interviewId));
+            return interview?.title || interview?.type || order.mockInterviewItems?.find((item) => String(item.mockInterviewId) === String(interviewId))?.title;
+          }).filter(Boolean),
+        ],
         refunds: order.refunds?.map(({ requestedBy, ...refund }) => refund),
       })),
     });
