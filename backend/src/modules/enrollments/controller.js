@@ -29,6 +29,14 @@ export async function listMyEnrollments(request, response, next) {
         ...course,
         enrolled: true,
         progress: enrollment.progress || 0,
+        ...(enrollment.installmentPlan ? {
+          installment: {
+            total: Number(enrollment.installmentTotalMinor || 0) / 100,
+            paid: Number(enrollment.installmentPaidMinor || 0) / 100,
+            remaining: Math.max(0, Number(enrollment.installmentTotalMinor || 0) - Number(enrollment.installmentPaidMinor || 0)) / 100,
+            nextDueAt: enrollment.nextInstallmentDueAt || null,
+          },
+        } : {}),
         reviewRating: Number(review?.rating) > 0 ? Number(review.rating) : 0,
         reviewBody: review?.body || '',
       };

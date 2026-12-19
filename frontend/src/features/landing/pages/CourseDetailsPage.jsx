@@ -191,15 +191,19 @@ function Curriculum({ sections, enrolled, error, onLearn }) {
 function Overview({ course, lessonTotal, isLive, brochure }) {
   const outcomes = list(course.learningOutcomes).filter(item => text(item));
   const defaultIncludedItems = [
-    ...(text(course.duration) ? [[Clock3, `${course.duration} course duration`]] : []),
-    ...(lessonTotal > 0 ? [[BookOpen, `${lessonTotal} listed lessons`]] : []),
-    ...(brochure ? [[Download, 'Downloadable course brochure']] : []),
-    ...(isLive ? [[Video, 'Live class schedule']] : []),
-    ...(course.recordingAccess === true ? [[MonitorPlay, 'Class recording access']] : []),
+    ...(text(course.duration) ? [`${course.duration} course duration`] : []),
+    ...(lessonTotal > 0 ? [`${lessonTotal} listed lessons`] : []),
+    ...(brochure ? ['Downloadable course brochure'] : []),
+    ...(isLive ? ['Live class schedule'] : []),
+    ...(course.recordingAccess === true ? ['Class recording access'] : []),
   ];
-  const includedItems = Array.isArray(course.courseIncludes)
-    ? course.courseIncludes.filter(item => text(item)).map(item => [BookOpen, text(item)])
-    : defaultIncludedItems;
+  const includedGroups = Array.isArray(course.courseIncludes)
+    ? course.courseIncludes.map((item) => typeof item === 'string'
+      ? { heading: '', items: [item] }
+      : item && typeof item === 'object'
+        ? { heading: text(item.heading), items: list(item.items).filter(value => text(value)).map(value => text(value)) }
+        : null).filter(group => group && (text(group.heading) || group.items.length))
+    : defaultIncludedItems.length ? [{ heading: '', items: defaultIncludedItems }] : [];
   return (
     <div className="space-y-6">
       <h2 className={HEADING}>Overview</h2>
@@ -209,10 +213,19 @@ function Overview({ course, lessonTotal, isLive, brochure }) {
           {outcomes.map((item, i) => <div key={i} className="flex items-start gap-2.5 text-sm leading-6 text-[#49434f]"><Check size={17} className="mt-0.5 shrink-0 text-[#7A1F2B]" />{item}</div>)}
         </div>
       </section>}
-      {includedItems.length > 0 && <section>
+      {includedGroups.length > 0 && <section>
         <h3 className="mb-4 text-xl font-bold text-[#302a34] sm:text-2xl">This course includes:</h3>
-        <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
-          {includedItems.map(([Icon, label]) => <div key={label} className="flex items-start gap-3 text-sm leading-6 text-[#49434f]"><Icon size={16} className="mt-1 shrink-0 text-[#302a34]" />{label}</div>)}
+        <div className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
+          {includedGroups.map((group, groupIndex) => (
+            <div key={`${group.heading}-${groupIndex}`} className="text-sm leading-6 text-[#49434f]">
+              {text(group.heading) && <h4 className="m-0 mb-2 font-bold text-[#302a34]">{group.heading}</h4>}
+              <ul className="mb-0 space-y-2 pl-5">
+                {group.items.map((item, itemIndex) => (
+                  <li key={`${item}-${itemIndex}`} className="list-disc"><span>{item}</span></li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </div>
       </section>}
     </div>
@@ -280,6 +293,7 @@ function CourseDetailsPage() {
   const [reviews, setReviews] = useState([]);
   const [enrolled, setEnrolled] = useState(false);
   const [progress, setProgress] = useState(null);
+  const [installment, setInstallment] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [curriculumError, setCurriculumError] = useState('');
@@ -292,7 +306,7 @@ function CourseDetailsPage() {
   useEffect(() => {
     let active = true;
     setLoading(true); setError(''); setCurriculumError(''); setReviewsError('');
-    setCourse(null); setCatalog([]); setSections([]); setReviews([]); setEnrolled(false); setProgress(null);
+    setCourse(null); setCatalog([]); setSections([]); setReviews([]); setEnrolled(false); setProgress(null); setInstallment(null);
     setActionMessage(''); setActionError('');
     if (!Number.isSafeInteger(courseId) || courseId < 1) {
       setError('Course not found.'); setLoading(false);
@@ -316,6 +330,7 @@ function CourseDetailsPage() {
           if (Array.isArray(content.value?.sections)) setSections(content.value.sections.filter(Boolean).map(section => ({ ...section, lessons: list(section.lessons) })));
           else setCurriculumError('The server returned an invalid course curriculum.');
           setEnrolled(content.value?.enrolled === true);
+          setInstallment(content.value?.installment || null);
           const value = content.value?.progressPercent;
           if (content.value?.enrolled === true && value != null && String(value).trim() !== '' && Number.isFinite(Number(value)) && Number(value) >= 0 && Number(value) <= 100) setProgress(Math.round(Number(value)));
         } else setCurriculumError(errorText(content.reason));
@@ -330,7 +345,7 @@ function CourseDetailsPage() {
     return () => { active = false; };
   }, [courseId, retry]);
 
-  const cartItem = course && { ...course, cartId: `catalog-${course.id}`, productType: 'course', category: course.category, hours: course.hours || '', description: course.description || `A ${course.level || 'guided'} course in ${course.category}.` };
+  const cartItem = course && { ...course, cartId: `catalog-${course.id}`, productType: 'course', category: course.category, hours: course.hours || '', description: course.cardDescription || `A ${course.level || 'guided'} course in ${course.category}.` };
   const currentPrice = Number(course?.price);
   const oldPrice = Number(course?.oldPrice);
   const hasDiscount = Number.isFinite(oldPrice) && oldPrice > currentPrice;
@@ -343,6 +358,10 @@ function CourseDetailsPage() {
   if (!batches.length && course?.batchStartDate) batches.push({ startDate: course.batchStartDate, time: course.batchTime, days: course.batchDays, timezone: course.batchTimezone });
   const upcoming = nextBatch(batches);
   const upcomingDate = upcoming ? dateParts(upcoming.startDate) : {};
+  const installmentDueAt = installment?.nextDueAt ? new Date(installment.nextDueAt).getTime() : 0;
+  const installmentIsDue = Number(installment?.remaining) > 0
+    && (!installmentDueAt || installmentDueAt <= Date.now());
+  const nextInstallmentAmount = Math.min(50000, Number(installment?.remaining) || 0);
   const isLive = course?.isLive === true || batches.length > 0 || ['live', 'live online', 'instructor-led', 'hybrid'].includes(text(course?.learningMode).toLowerCase());
   const courseMode = String(course?.courseType || '').toLowerCase() === 'offline'
     ? 'Offline'
@@ -373,7 +392,15 @@ function CourseDetailsPage() {
     clearActions();
     try {
       if (!getCart().some(item => item.id === `catalog-${course.id}`)) addToCart(cartItem);
-      navigate('/checkout');
+      navigate('/cart');
+    } catch (err) { setActionError(errorText(err)); }
+  };
+  const payInstallment = () => {
+    if (!cartItem || !installmentIsDue) return;
+    clearActions();
+    try {
+      addToCart(cartItem);
+      navigate(`/checkout?installmentCourseId=${course.id}`);
     } catch (err) { setActionError(errorText(err)); }
   };
   const shareCourse = async () => {
@@ -405,7 +432,7 @@ function CourseDetailsPage() {
                     {courseMode}
                   </span>
                 </h1>
-                <p className="mb-0 mt-3 max-w-3xl whitespace-pre-line text-sm font-normal leading-6 text-[#66616c] sm:leading-7">{course.detailsPageSubheading || course.description || 'Explore the course content and enrollment options.'}</p>
+                <p className="mb-0 mt-3 max-w-3xl whitespace-pre-line text-sm font-normal leading-6 text-[#66616c] sm:leading-7">{course.detailsPageSubheading || 'Explore the course content and enrollment options.'}</p>
                 <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-[#66616c]">{hasRating ? <button type="button" onClick={() => switchTab('Reviews', true)} className="inline-flex items-center gap-1.5 font-semibold text-[#8a5900] hover:underline"><Star size={16} fill="currentColor" /> {rating.toFixed(1)} / 5</button> : <span className="text-xs font-semibold text-[#7A1F2B]">New course</span>}{hasLearners && <span className="inline-flex items-center gap-1.5"><Users size={16} /> {learnerCount} learners</span>}{course.language && <span className="inline-flex items-center gap-1.5"><Globe size={16} /> {Array.isArray(course.language) ? course.language.join(', ') : course.language}</span>}{dateLabel(course.updatedAt) && <span>Updated {dateLabel(course.updatedAt)}</span>}</div>
                 <p className="mb-0 mt-3 text-sm text-[#66616c]">Created by <button type="button" onClick={() => switchTab('Instructor', true)} className="font-bold text-[#7A1F2B] hover:underline">{course.instructor || 'SCS Academy'}</button></p>
               </div>
@@ -417,7 +444,7 @@ function CourseDetailsPage() {
               <div className="grid grid-cols-2 divide-x divide-[#eee8eb] rounded-none border border-[#e8e2e5] bg-white sm:grid-cols-4"><Highlight icon={Clock3} label="Duration" value={course.duration || 'Not specified'} /><Highlight icon={BookOpen} label="Lessons" value={lessonTotal || 'Not published'} /><Highlight icon={GraduationCap} label="Skill level" value={course.level || 'Not specified'} /><Highlight icon={Video} label="Learning mode" value={course.learningMode || (isLive ? 'Live online' : 'Online')} /></div>
             </div>
             <aside aria-label="Course enrollment" className="min-w-0 rounded-none border border-[#e4dce0] bg-white px-5 pb-5 pt-2 shadow-[0_10px_35px_#3210190b] sm:px-6 sm:pb-6 sm:pt-3 lg:sticky lg:top-[108px] lg:col-start-2 lg:row-start-1 lg:row-span-2">
-              {enrolled ? <><p className="m-0 flex items-center gap-2 text-sm font-bold text-emerald-700"><Check size={17} /> You're enrolled</p><h2 className="mb-0 mt-3 font-[Manrope] text-2xl font-extrabold">Ready to learn?</h2><p className={`mb-0 mt-2 ${MUTED}`}>Access your course from your learning dashboard.</p>{progress !== null && <div className="mt-4"><div className="mb-2 flex justify-between text-xs font-semibold text-[#66616c]"><span>Course progress</span><span>{progress}%</span></div><div role="progressbar" aria-label="Course progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} className="h-2 overflow-hidden rounded-full bg-[#f1e9ec]"><div className="h-full rounded-full bg-[#7A1F2B]" style={{width: `${progress}%`}} /></div></div>}{isLive && <button type="button" className={`mt-2 w-full ${SECONDARY}`} onClick={() => switchTab('Live Classes', true)}>View live class schedule</button>}{course.studyMaterialsIncluded === true && <button type="button" onClick={openLearning} className={`mt-2 w-full ${SECONDARY}`}><BookOpen size={16} /> Study materials in dashboard</button>}</> : <>{isLive && <section aria-label="Upcoming live batch" className="mt-0 border-b border-[#e8e2e5] pb-4 pt-0"><div className="flex items-center justify-between gap-2"><p className="m-0 text-[11px] font-bold uppercase tracking-[.14em] text-[#77717c]">Next cohort</p><span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#7A1F2B]"><span className="size-1.5 rounded-full bg-[#7A1F2B]" /> Live</span></div><div className="mt-3 flex items-center gap-4"><div className="flex w-[68px] shrink-0 flex-col items-center border-r border-[#e8e2e5] pr-4"><span className="text-[11px] font-bold uppercase tracking-wider text-[#7A1F2B]">{upcomingDate.month || 'TBA'}</span><strong className="font-[Manrope] text-3xl font-extrabold leading-tight text-[#29232a]">{upcomingDate.day || '—'}</strong><span className="text-[11px] text-[#77717c]">{upcomingDate.year || ''}</span></div><div className="min-w-0"><h3 className="m-0 break-words text-sm font-bold leading-5 text-[#302a34]">{text(upcoming?.title) || 'Live training batch'}</h3><div className="mt-2 space-y-1.5 text-xs leading-5 text-[#66616c]">{upcoming?.time && <p className="m-0 flex items-center gap-1.5"><Clock3 size={14} className="shrink-0 text-[#7A1F2B]" />{text(upcoming.time)}</p>}{upcoming?.days && <p className="m-0 flex items-center gap-1.5"><CalendarDays size={14} className="shrink-0 text-[#7A1F2B]" />{text(upcoming.days)}</p>}{upcoming?.timezone && <p className="m-0 flex items-center gap-1.5"><Globe size={14} className="shrink-0 text-[#7A1F2B]" />{text(upcoming.timezone)}</p>}</div></div></div><button type="button" className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-[#7A1F2B] hover:underline" onClick={() => switchTab('Live Classes', true)}>See all batch dates <ArrowRight size={14} /></button></section>}<p className={`mb-0 ${isLive ? 'mt-5' : 'mt-0'} text-xs font-semibold text-[#77717c]`}>Course fee</p><div className="mt-1 flex flex-wrap items-center gap-2"><strong className="text-[32px] font-extrabold tracking-tight text-[#27222b]">{money(currentPrice)}</strong>{hasDiscount && <del className="text-sm text-[#77717c]">{money(oldPrice)}</del>}{discountPercent > 0 && <span className="rounded-none bg-[#f6edef] px-2 py-1 text-xs font-bold text-[#7A1F2B]">{discountPercent}% off</span>}</div><p className="mb-0 mt-1 text-xs text-[#77717c]">One-time purchase · Course access in your account</p></>}
+              {enrolled ? <><p className="m-0 flex items-center gap-2 text-sm font-bold text-emerald-700"><Check size={17} /> You're enrolled</p><h2 className="mb-0 mt-3 font-[Manrope] text-2xl font-extrabold">Ready to learn?</h2><p className={`mb-0 mt-2 ${MUTED}`}>Access your course from your learning dashboard.</p>{progress !== null && <div className="mt-4"><div className="mb-2 flex justify-between text-xs font-semibold text-[#66616c]"><span>Course progress</span><span>{progress}%</span></div><div role="progressbar" aria-label="Course progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} className="h-2 overflow-hidden rounded-full bg-[#f1e9ec]"><div className="h-full rounded-full bg-[#7A1F2B]" style={{width: `${progress}%`}} /></div></div>}{installment && installment.remaining > 0 && <section className="mt-4 border-t border-[#e8e2e5] pt-3"><p className="m-0 text-xs font-semibold text-[#77717c]">Installment balance</p><p className="mb-0 mt-1 text-sm font-bold text-[#302a34]">{money(installment.remaining)} remaining</p><p className="mb-0 mt-1 text-xs text-[#77717c]">{installmentIsDue ? `Next payment: ${money(nextInstallmentAmount)}` : `Next payment due ${dateLabel(installment.nextDueAt)}`}</p><button type="button" disabled={!installmentIsDue} onClick={payInstallment} className={`mt-3 w-full ${PRIMARY} disabled:cursor-not-allowed disabled:opacity-50`}>{installmentIsDue ? `Pay installment · ${money(nextInstallmentAmount)}` : 'Installment not due yet'} <ArrowRight size={16} /></button></section>}{isLive && <button type="button" className={`mt-2 w-full ${SECONDARY}`} onClick={() => switchTab('Live Classes', true)}>View live class schedule</button>}{course.studyMaterialsIncluded === true && <button type="button" onClick={openLearning} className={`mt-2 w-full ${SECONDARY}`}><BookOpen size={16} /> Study materials in dashboard</button>}</> : <>{isLive && <section aria-label="Upcoming live batch" className="mt-0 border-b border-[#e8e2e5] pb-4 pt-0"><div className="flex items-center justify-between gap-2"><p className="m-0 text-[11px] font-bold uppercase tracking-[.14em] text-[#77717c]">Next cohort</p><span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#7A1F2B]"><span className="size-1.5 rounded-full bg-[#7A1F2B]" /> Live</span></div><div className="mt-3 flex items-center gap-4"><div className="flex w-[68px] shrink-0 flex-col items-center border-r border-[#e8e2e5] pr-4"><span className="text-[11px] font-bold uppercase tracking-wider text-[#7A1F2B]">{upcomingDate.month || 'TBA'}</span><strong className="font-[Manrope] text-3xl font-extrabold leading-tight text-[#29232a]">{upcomingDate.day || '—'}</strong><span className="text-[11px] text-[#77717c]">{upcomingDate.year || ''}</span></div><div className="min-w-0"><h3 className="m-0 break-words text-sm font-bold leading-5 text-[#302a34]">{text(upcoming?.title) || 'Live training batch'}</h3><div className="mt-2 space-y-1.5 text-xs leading-5 text-[#66616c]">{upcoming?.time && <p className="m-0 flex items-center gap-1.5"><Clock3 size={14} className="shrink-0 text-[#7A1F2B]" />{text(upcoming.time)}</p>}{upcoming?.days && <p className="m-0 flex items-center gap-1.5"><CalendarDays size={14} className="shrink-0 text-[#7A1F2B]" />{text(upcoming.days)}</p>}{upcoming?.timezone && <p className="m-0 flex items-center gap-1.5"><Globe size={14} className="shrink-0 text-[#7A1F2B]" />{text(upcoming.timezone)}</p>}</div></div></div><button type="button" className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-[#7A1F2B] hover:underline" onClick={() => switchTab('Live Classes', true)}>See all batch dates <ArrowRight size={14} /></button></section>}<p className={`mb-0 ${isLive ? 'mt-5' : 'mt-0'} text-xs font-semibold text-[#77717c]`}>Course fee</p><div className="mt-1 flex flex-wrap items-center gap-2"><strong className="text-[32px] font-extrabold tracking-tight text-[#27222b]">{money(currentPrice)}</strong>{hasDiscount && <del className="text-sm text-[#77717c]">{money(oldPrice)}</del>}{discountPercent > 0 && <span className="rounded-none bg-[#f6edef] px-2 py-1 text-xs font-bold text-[#7A1F2B]">{discountPercent}% off</span>}</div><p className="mb-0 mt-1 text-xs text-[#77717c]">{currentPrice >= 100000 ? 'Pay in ₹50,000 installments, 30 days apart, or pay in full.' : 'Full payment required for this course.'}</p></>}
               <div className={`mt-4 grid gap-2 ${enrolled ? 'grid-cols-[minmax(0,1fr)_3rem]' : 'grid-cols-[minmax(0,1fr)_3rem_3rem]'}`}>
                 <button type="button" className={`${PRIMARY} min-w-0 whitespace-nowrap px-2 sm:px-3`} onClick={enrolled ? openLearning : buyNow}>{enrolled ? 'Continue learning' : 'Enroll now'} <ArrowRight size={16} /></button>
                 {!enrolled && <button type="button" aria-label="Add course to cart" title="Add to cart" className={`${SECONDARY} !h-12 !min-h-12 !w-12 !p-0`} onClick={addCourseToCart}><ShoppingCart size={18} /></button>}
@@ -439,14 +466,8 @@ function CourseDetailsPage() {
                       ? <ul className="mb-0 list-disc space-y-3 pl-5 text-sm leading-6 text-[#49434f]">{requirements.map((item, index) => <li key={index}>{item}</li>)}</ul>
                       : <p className={`mb-0 ${MUTED}`}>No specific requirements have been published for this course.</p>}
                   </section>
-                  <section>
-                    <SectionHeading title="Description" />
-                    <p className={`m-0 whitespace-pre-line ${MUTED}`}>{course.description || course.detailsPageSubheading || 'Detailed course information has not been published yet.'}</p>
-                    {text(course.descriptionInstructorIntro) && <div className="mt-6">
-                      <h3 className="mb-2 text-base font-semibold text-[#302a34]">Instructor</h3>
-                      <p className={`m-0 whitespace-pre-line ${MUTED}`}>{course.descriptionInstructorIntro}</p>
-                    </div>}
-                    {descriptionAudience.length > 0 && <div className="mt-6">
+                  {(descriptionAudience.length > 0 || certificateIncluded) && <section>
+                    {descriptionAudience.length > 0 && <div>
                       <h3 className="mb-3 text-lg font-semibold text-[#302a34]">Who this course is for:</h3>
                       <ul className="mb-0 list-disc space-y-3 pl-5 text-sm leading-6 text-[#49434f]">{descriptionAudience.map((item, index) => <li key={index}>{item}</li>)}</ul>
                     </div>}
@@ -460,7 +481,7 @@ function CourseDetailsPage() {
                         <p className={`mb-0 mt-1 ${MUTED}`}>{text(certificate?.description) || 'A certificate is included. Check course completion requirements with the academy.'}</p>
                       </div>
                     </div>}
-                  </section>
+                  </section>}
                   <div ref={element => { sectionRefs.current.Reviews = element; }} className="scroll-mt-[88px] lg:scroll-mt-[106px]">
                     <Reviews reviews={reviews} error={reviewsError} rating={rating} hasRating={hasRating} />
                   </div>
@@ -470,7 +491,7 @@ function CourseDetailsPage() {
           </div>
           {related.length > 0 && <section className="mx-auto mt-8 max-w-[1240px] border-t border-[#eee8eb] px-5 pt-8 sm:px-8"><div className="flex flex-wrap items-start justify-between gap-3"><SectionHeading title="Related courses" subtitle="Explore more courses in this category." divider={false} /><Link to="/courses" className="mt-1 inline-flex items-center gap-1 text-sm font-bold text-[#7A1F2B] no-underline hover:underline">Browse courses <ArrowRight size={16} /></Link></div><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{related.map(item => <Link key={item.id} to={`/courses/${item.id}`} onClick={() => window.scrollTo(0, 0)} className="group overflow-hidden rounded-none border border-[#e8e2e5] text-inherit no-underline transition-shadow hover:shadow-md"><div className="aspect-video overflow-hidden bg-[#f6edef]">{safeUrl(item.image) ? <img src={safeUrl(item.image)} alt="" loading="lazy" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-[#7A1F2B]"><GraduationCap size={44} /></div>}</div><div className="p-4"><p className="m-0 text-xs text-[#77717c]">{item.category}</p><h3 className="mb-0 mt-2 font-[Manrope] text-base font-extrabold group-hover:text-[#7A1F2B]">{item.title}</h3>{item.price != null && String(item.price).trim() && Number.isFinite(Number(item.price)) && Number(item.price) >= 0 && <p className="mb-0 mt-3 text-sm font-extrabold text-[#7A1F2B]">{money(item.price)}</p>}</div></Link>)}</div></section>}
         </main>
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[#e8e2e5] bg-white px-4 pt-3 shadow-[0_-6px_24px_#32101914] lg:hidden" style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}><div className="mx-auto flex max-w-[720px] items-center justify-between gap-4"><div className="min-w-0"><p className="m-0 text-xs text-[#77717c]">{enrolled ? 'Your course' : 'Course fee'}</p><strong className="block text-lg font-extrabold text-[#27222b]">{enrolled ? 'Enrolled' : money(currentPrice)}</strong></div><button type="button" onClick={buyNow} className={`${PRIMARY} flex-1 max-w-[240px]`}>{enrolled ? 'Continue learning' : 'Enroll now'} <ArrowRight size={17} /></button></div>{actionError && <p className="mb-0 mt-1 text-xs text-red-700" role="alert">{actionError}</p>}</div>
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[#e8e2e5] bg-white px-4 pt-3 shadow-[0_-6px_24px_#32101914] lg:hidden" style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}><div className="mx-auto flex max-w-[720px] items-center justify-between gap-4"><div className="min-w-0"><p className="m-0 text-xs text-[#77717c]">{enrolled && installment?.remaining > 0 ? 'Installment balance' : enrolled ? 'Your course' : 'Course fee'}</p><strong className="block text-lg font-extrabold text-[#27222b]">{enrolled && installment?.remaining > 0 ? money(installment.remaining) : enrolled ? 'Enrolled' : money(currentPrice)}</strong></div><button type="button" disabled={enrolled && installment?.remaining > 0 && !installmentIsDue} onClick={enrolled && installmentIsDue ? payInstallment : buyNow} className={`${PRIMARY} flex-1 max-w-[240px] disabled:cursor-not-allowed disabled:opacity-50`}>{enrolled ? installment?.remaining > 0 ? installmentIsDue ? `Pay ${money(nextInstallmentAmount)}` : `Due ${dateLabel(installment.nextDueAt)}` : 'Continue learning' : 'Enroll now'} <ArrowRight size={17} /></button></div>{actionError && <p className="mb-0 mt-1 text-xs text-red-700" role="alert">{actionError}</p>}</div>
       </>}
       <div className={!loading && !error && course ? 'pb-24 lg:pb-0' : ''}><Footer /></div>
     </div>

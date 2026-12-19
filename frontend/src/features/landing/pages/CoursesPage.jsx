@@ -304,7 +304,7 @@ function CoursesPage() {
   const buyCourseNow = (course) => {
     try {
       addToCart(course);
-      navigate('/checkout');
+      navigate(course.cartId?.startsWith('catalog-') ? '/cart' : '/checkout');
     } catch (error) {
       window.alert(error.message);
     }

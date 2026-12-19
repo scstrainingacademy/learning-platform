@@ -1008,7 +1008,8 @@ function HomePage() {
             {featuredCourses.map((course, index) => {
               const rating = String(course.rating || 'New');
               const ratingValue = Number(course.rating) || 0;
-              const cardDescription = course.detailsPageSubheading
+              const cardDescription = course.cardDescription
+                || course.detailsPageSubheading
                 || `Build practical ${course.category} skills with this career-focused course.`;
               const cartCourse = {
                 cartId: `catalog-${course.id}`,
@@ -1024,7 +1025,7 @@ function HomePage() {
                 practiceDuration: course.practiceDuration || '',
                 category: course.category,
                 level: course.level,
-                description: course.description || `Build practical ${course.category} skills with this career-focused course.`,
+                description: cardDescription,
                 instructor: course.instructor,
                 rating,
                 purchasable: true,
@@ -1052,7 +1053,7 @@ function HomePage() {
                       {course.courseType === 'offline' ? 'Offline' : 'Online'}
                     </span>
                   </h3>
-                  <p className="m-0 min-h-10 text-sm leading-5 text-[#686674]">{cardDescription}</p>
+                  <p className="m-0 line-clamp-2 min-h-10 text-sm leading-5 text-[#686674]">{cardDescription}</p>
                   <p className="mb-0 mt-2 text-sm text-[#686674]">{cartCourse.level}</p>
                   <div className="mt-2 grid grid-cols-2 gap-3">
                     {[
@@ -1105,7 +1106,7 @@ function HomePage() {
                       >
                         <ShoppingCart size={17} aria-hidden="true" />
                       </button>
-                      <button type="button" disabled={!cartCourse.purchasable} className="inline-flex min-h-9 items-center justify-center rounded-md bg-[#7A1F2B] px-3 text-xs font-bold !text-white transition-colors hover:bg-[#641a25] disabled:cursor-not-allowed disabled:opacity-50" onClick={() => { if (addProgramToCart(cartCourse)) navigate('/checkout'); }}>
+                      <button type="button" disabled={!cartCourse.purchasable} className="inline-flex min-h-9 items-center justify-center rounded-md bg-[#7A1F2B] px-3 text-xs font-bold !text-white transition-colors hover:bg-[#641a25] disabled:cursor-not-allowed disabled:opacity-50" onClick={() => { if (addProgramToCart(cartCourse)) navigate('/cart'); }}>
                         {cartCourse.purchasable ? 'Enroll now' : 'Not available'}
                       </button>
                     </div>

@@ -268,6 +268,9 @@ function MyLearning() {
                       <Link className="block no-underline" to={`/courses/${course.id}`}>
                         <h3 className="m-0 line-clamp-2 font-[Manrope] text-[15px] font-bold leading-[1.3] text-slate-900">{course.title}</h3>
                       </Link>
+                      {course.installment?.remaining > 0 && <p className="mb-0 mt-2 text-xs text-[#7A1F2B]">
+                        ₹{Number(course.installment.remaining).toLocaleString('en-IN')} installment balance · <Link className="font-semibold text-[#7A1F2B]" to={`/courses/${course.id}`}>View payment</Link>
+                      </p>}
                       <div className="mt-4 h-2 overflow-hidden bg-[#dedee5]" role="progressbar" aria-label={`${course.title} progress`} aria-valuemin="0" aria-valuemax="100" aria-valuenow={progress}>
                         <div className="h-full bg-[#7b2be7]" style={{ width: `${progress}%` }} />
                       </div>

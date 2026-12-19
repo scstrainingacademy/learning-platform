@@ -17,6 +17,10 @@ export async function initializeCatalog() {
         liveClasses.createIndex({ scheduledAt: 1, status: 1 }),
         enrollments.createIndex({ courseId: 1, userId: 1 }, { unique: true }),
         database.collection('orders').createIndex({ razorpayOrderId: 1 }, { unique: true, sparse: true }),
+        database.collection('orders').createIndex(
+          { userId: 1, installmentCourseId: 1 },
+          { unique: true, partialFilterExpression: { installmentPlan: true, installmentSettlementPending: true } },
+        ),
         database.collection('coupons').createIndex({ code: 1 }, { unique: true }),
         database.collection('admin_users').createIndex({ email: 1 }, { unique: true }),
         database.collection('support_tickets').createIndex({ status: 1, updatedAt: -1 }),
@@ -25,6 +29,19 @@ export async function initializeCatalog() {
         database.collection('admin_audit_logs').createIndex({ createdAt: -1 }),
         database.collection('notifications').createIndex({ userId: 1, createdAt: -1 }),
         database.collection('notifications').createIndex({ userId: 1, eventKey: 1 }, { unique: true, sparse: true }),
+        database.collection('billing_documents').createIndex(
+          { orderId: 1, scope: 1 },
+          { unique: true, partialFilterExpression: { status: 'issued' } },
+        ),
+        database.collection('billing_documents').createIndex({ userId: 1, issueDate: -1 }),
+        database.collection('billing_counters').createIndex({ fiscalYear: 1, prefix: 1 }),
+        database.collection('billing_jobs').createIndex({ workKey: 1 }, { unique: true }),
+        database.collection('billing_jobs').createIndex({ status: 1, dueAt: 1 }),
+        database.collection('billing_deliveries').createIndex({ workKey: 1, documentId: 1 }),
+        database.collection('billing_events').createIndex(
+          { environment: 1, provider: 1, eventId: 1 },
+          { unique: true, sparse: true },
+        ),
       ]);
 
       const demoCourseFilter = {

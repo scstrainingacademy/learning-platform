@@ -71,11 +71,24 @@ export function validateCourse(input) {
       && input.language.every((item) => typeof item === 'string' && item.length <= 80))) {
     return 'language must be text or an array of up to 10 text values.';
   }
-  for (const field of ['learningOutcomes', 'courseIncludes', 'requirements', 'descriptionAudience']) {
+  for (const field of ['learningOutcomes', 'requirements', 'descriptionAudience']) {
     if (input[field] === undefined) continue;
     if (!Array.isArray(input[field]) || input[field].length > 100
       || input[field].some((item) => typeof item !== 'string' || item.length > 2000)) {
       return `${field} must be an array of up to 100 text items, each at most 2000 characters.`;
+    }
+  }
+  if (input.courseIncludes !== undefined) {
+    if (!Array.isArray(input.courseIncludes) || input.courseIncludes.length > 100
+      || input.courseIncludes.some((group) => typeof group === 'string'
+        ? group.length > 2000
+        : !group || typeof group !== 'object'
+          || typeof group.heading !== 'string'
+          || group.heading.length > 200
+          || !Array.isArray(group.items)
+          || group.items.length > 100
+          || group.items.some((item) => typeof item !== 'string' || item.length > 2000))) {
+      return 'courseIncludes must be an array of headings with up to 100 bullet items, or legacy text items.';
     }
   }
   if (input.liveBatches !== undefined) {

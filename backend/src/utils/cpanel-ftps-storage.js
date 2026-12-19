@@ -15,6 +15,7 @@ const fileCategoryDirectories = {
   content: 'content',
   'instructor-profiles': 'instructor_profiles',
   certificates: 'certificates',
+  invoices: 'invoices',
 };
 
 export const publicImageCategoryDirectories = Object.freeze({

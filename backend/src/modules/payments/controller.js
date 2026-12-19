@@ -4,11 +4,161 @@ import { ObjectId } from 'mongodb';
 import { getAuthenticatedUser, getDatabase } from '../auth/service.js';
 import { initializeCatalog, recordAdminAction } from '../../data/persistent-store.js';
 import { createNotification } from '../notifications/service.js';
+import {
+  getInstallmentAmountMinor,
+  getNextInstallmentDueAt,
+  isInstallmentEligible,
+} from './installments.js';
+import {
+  createImmutablePurchaseSnapshot,
+  ensureBillingWork,
+  getBillingSettings,
+  isBillingEnabled,
+  validateBillingDetails,
+} from './billing-service.js';
 
 function makeError(message, statusCode) {
   const error = new Error(message);
   error.statusCode = statusCode;
   return error;
+}
+
+async function applyInstallmentPayment(database, order) {
+  const [courseId] = order.courseIds || [];
+  if (order.courseIds?.length !== 1 || order.mockInterviewIds?.length || !courseId) {
+    throw makeError('Installment payments must be for one course at a time.', 409);
+  }
+
+  const enrollments = database.collection('enrollments');
+  const paymentOrderId = order.razorpayOrderId;
+  const enrollment = await enrollments.findOne({ userId: order.userId, courseId });
+  if (enrollment?.installmentPaymentOrderIds?.includes(paymentOrderId)) {
+    await database.collection('orders').updateOne(
+      { _id: order._id },
+      { $unset: { installmentSettlementPending: '' } },
+    );
+    return enrollment;
+  }
+
+  const totalMinor = Number(order.installmentTotalMinor);
+  const paidMinor = Number(enrollment?.installmentPaidMinor || 0);
+  if (!isInstallmentEligible(totalMinor)
+    || !Number.isSafeInteger(paidMinor) || paidMinor < 0 || paidMinor >= totalMinor) {
+    throw makeError('The installment plan balance is invalid.', 409);
+  }
+  if (enrollment && (!enrollment.installmentPlan
+    || Number(enrollment.installmentTotalMinor) !== totalMinor)) {
+    throw makeError('This course does not have an active installment plan.', 409);
+  }
+  if (enrollment?.nextInstallmentDueAt && enrollment.nextInstallmentDueAt > new Date()) {
+    throw makeError('The next installment is not due yet.', 409);
+  }
+
+  const expectedMinor = getInstallmentAmountMinor(totalMinor - paidMinor);
+  if (Number(order.amountMinor) !== expectedMinor) {
+    throw makeError('The installment amount does not match the outstanding balance.', 409);
+  }
+
+  const paidAt = order.paidAt || new Date();
+  const dueAt = getNextInstallmentDueAt(paidAt);
+  const paidAfterMinor = paidMinor + expectedMinor;
+  const remainingAfterMinor = totalMinor - paidAfterMinor;
+  const updateFilter = {
+    userId: order.userId,
+    courseId,
+    installmentPaymentOrderIds: { $ne: paymentOrderId },
+    ...(enrollment ? { installmentPaidMinor: enrollment.installmentPaidMinor || 0 } : {}),
+  };
+  try {
+    const result = await enrollments.updateOne(
+      updateFilter,
+      {
+        $setOnInsert: {
+          userId: order.userId,
+          courseId,
+          progress: 0,
+          createdAt: paidAt,
+          purchasePrice: totalMinor / 100,
+          purchaseCurrency: order.currency || 'INR',
+          installmentPlan: true,
+          installmentTotalMinor: totalMinor,
+          purchasePlanId: order.purchasePlanId || null,
+        },
+        $inc: { installmentPaidMinor: expectedMinor },
+        $addToSet: { installmentPaymentOrderIds: paymentOrderId },
+        $set: {
+          purchasePlanId: order.purchasePlanId || enrollment?.purchasePlanId || null,
+          nextInstallmentDueAt: remainingAfterMinor === 0 ? null : dueAt,
+          paidBeforeMinor: paidMinor,
+          paidAfterMinor,
+          remainingAfterMinor,
+          updatedAt: paidAt,
+        },
+      },
+      { upsert: !enrollment },
+    );
+    if (!result.modifiedCount && !result.upsertedCount) {
+      const current = await enrollments.findOne({ userId: order.userId, courseId });
+      if (current?.installmentPaymentOrderIds?.includes(paymentOrderId)) return current;
+      throw makeError('The installment balance changed while payment was being processed.', 409);
+    }
+  } catch (error) {
+    if (error.code !== 11000) throw error;
+    const current = await enrollments.findOne({ userId: order.userId, courseId });
+    if (current?.installmentPaymentOrderIds?.includes(paymentOrderId)) return current;
+    throw makeError('Another installment payment was processed for this course.', 409);
+  }
+
+  const updatedEnrollment = await enrollments.findOne({ userId: order.userId, courseId });
+  if (!updatedEnrollment?.installmentPaymentOrderIds?.includes(paymentOrderId)) {
+    throw makeError('The installment payment was captured but could not be applied to the course balance.', 503);
+  }
+  await database.collection('orders').updateOne(
+    { _id: order._id },
+    { $unset: { installmentSettlementPending: '' } },
+  );
+  const courseTitle = order.courseTitles?.[0] || `Course #${courseId}`;
+  await createNotification({
+    userId: order.userId,
+    type: 'enrollment',
+    title: 'Course access unlocked',
+    body: `You are now enrolled in "${courseTitle}".`,
+    link: '/dashboard',
+    eventKey: `enrollment:${order.razorpayOrderId}:${courseId}`,
+  });
+  return updatedEnrollment;
+}
+
+async function grantPaidOrderEnrollments(database, userId, order) {
+  if (order.installmentPlan) return applyInstallmentPayment(database, order);
+  return grantOrderEnrollments(database, userId, order);
+}
+
+async function paymentSummary(database, order) {
+  const summary = {
+    courseIds: order.courseIds || [],
+    mockInterviewIds: order.mockInterviewIds || [],
+    itemTitles: order.itemTitles || order.courseTitles || [],
+  };
+  if (order.installmentPlan) {
+    const enrollment = await database.collection('enrollments').findOne({
+      userId: order.userId,
+      courseId: order.installmentCourseId,
+    });
+    const totalMinor = Number(enrollment?.installmentTotalMinor || order.installmentTotalMinor || 0);
+    const paidMinor = Number(enrollment?.installmentPaidMinor || 0);
+    const remainingMinor = Math.max(0, totalMinor - paidMinor);
+    summary.installment = {
+      amount: Number(order.amount || 0),
+      number: Number(order.installmentNumber || 1),
+      total: totalMinor / 100,
+      paid: paidMinor / 100,
+      remaining: remainingMinor / 100,
+      nextAmount: remainingMinor ? getInstallmentAmountMinor(remainingMinor) / 100 : 0,
+      nextDueAt: enrollment?.nextInstallmentDueAt || null,
+    };
+  }
+  return summary;
 }
 
 function getRazorpayInstance() {
@@ -113,8 +263,9 @@ async function settleCapturedPayment(database, order, payment) {
   const orders = database.collection('orders');
   if (order.status === 'paid') {
     if (order.razorpayPaymentId !== payment.id) throw makeError('This order was verified with a different payment.', 409);
-    await grantOrderEnrollments(database, order.userId, order);
+    await grantPaidOrderEnrollments(database, order.userId, order);
     await countCouponUseOnce(database, order._id, order.couponCode);
+    await ensureBillingWork(database, order);
     await createNotification({
       userId: order.userId,
       type: 'payment',
@@ -133,18 +284,20 @@ async function settleCapturedPayment(database, order, payment) {
     throw makeError('This order cannot be verified in its current state.', 409);
   }
 
+  const paidAt = new Date();
   const result = await orders.updateOne(
     { _id: order._id, status: order.status },
-    { $set: { status: 'paid', razorpayPaymentId: payment.id, paidAt: new Date(), updatedAt: new Date() }, $unset: { failureReason: '' } },
+    { $set: { status: 'paid', razorpayPaymentId: payment.id, paidAt, updatedAt: paidAt }, $unset: { failureReason: '' } },
   );
   const settledOrder = result.modifiedCount
-    ? { ...order, status: 'paid', razorpayPaymentId: payment.id }
+    ? { ...order, status: 'paid', razorpayPaymentId: payment.id, paidAt }
     : await orders.findOne({ _id: order._id });
   if (settledOrder?.status !== 'paid' || settledOrder.razorpayPaymentId !== payment.id) {
     throw makeError('The order changed while payment was being verified.', 409);
   }
-  await grantOrderEnrollments(database, settledOrder.userId, settledOrder);
+  await grantPaidOrderEnrollments(database, settledOrder.userId, settledOrder);
   await countCouponUseOnce(database, settledOrder._id, settledOrder.couponCode);
+  await ensureBillingWork(database, settledOrder);
   await createNotification({
     userId: settledOrder.userId,
     type: 'payment',
@@ -158,6 +311,15 @@ async function settleCapturedPayment(database, order, payment) {
 export async function createPaymentOrder(request, response, next) {
   try {
     const user = await getLearner(request);
+    const paymentMode = String(request.body?.paymentMode || 'full');
+    if (!['full', 'installment'].includes(paymentMode)) {
+      throw makeError('Choose a valid payment method.', 400);
+    }
+    const billingEnabled = isBillingEnabled();
+    let billingDetails = null;
+    if (request.body?.billingDetails !== undefined || billingEnabled) {
+      billingDetails = validateBillingDetails(request.body?.billingDetails);
+    }
     const courseIds = Array.isArray(request.body?.courseIds)
       ? [...new Set(request.body.courseIds.map(Number))]
       : [];
@@ -168,6 +330,9 @@ export async function createPaymentOrder(request, response, next) {
       || courseIds.length + mockInterviewIds.length > 20
       || [...courseIds, ...mockInterviewIds].some((id) => !Number.isSafeInteger(id) || id < 1)) {
       throw makeError('Select between 1 and 20 valid items to continue.', 400);
+    }
+    if (paymentMode === 'installment' && (courseIds.length !== 1 || mockInterviewIds.length)) {
+      throw makeError('Installments are available for one course at a time, not mock interviews.', 400);
     }
 
     const database = await initializeCatalog();
@@ -183,18 +348,50 @@ export async function createPaymentOrder(request, response, next) {
       throw makeError('One or more selected mock interviews are no longer available.', 400);
     }
 
-    const alreadyEnrolled = await database.collection('enrollments').findOne({
-      userId: user._id,
-      courseId: { $in: courseIds },
-    });
-    if (alreadyEnrolled) throw makeError('You are already enrolled in one of the selected courses.', 409);
+    const installmentEnrollment = paymentMode === 'installment'
+      ? await database.collection('enrollments').findOne({ userId: user._id, courseId: courseIds[0] })
+      : null;
+    if (paymentMode === 'full') {
+      const alreadyEnrolled = await database.collection('enrollments').findOne({
+        userId: user._id,
+        courseId: { $in: courseIds },
+      });
+      if (alreadyEnrolled) throw makeError('You are already enrolled in one of the selected courses.', 409);
+    } else if (installmentEnrollment
+      && (!installmentEnrollment.installmentPlan
+        || !Number.isSafeInteger(installmentEnrollment.installmentTotalMinor)
+        || !Number.isSafeInteger(installmentEnrollment.installmentPaidMinor)
+        || installmentEnrollment.installmentPaidMinor >= installmentEnrollment.installmentTotalMinor)) {
+      throw makeError('You are already enrolled in this course without an outstanding installment.', 409);
+    }
 
     const courseSubtotal = courses.reduce((sum, course) => sum + Number(course.price), 0);
     const mockInterviewSubtotal = mockInterviews.reduce((sum, interview) => sum + Number(interview.price), 0);
     const subtotal = courseSubtotal + mockInterviewSubtotal;
+    const installmentTotalMinor = paymentMode === 'installment'
+      ? (installmentEnrollment?.installmentTotalMinor ?? Math.round(courseSubtotal * 100))
+      : 0;
+    if (paymentMode === 'installment' && !installmentEnrollment
+      && !isInstallmentEligible(installmentTotalMinor)) {
+      throw makeError('Installment payments are available for courses priced at ₹1,00,000 or more.', 400);
+    }
+    const installmentPaidMinor = Number(installmentEnrollment?.installmentPaidMinor || 0);
+    const installmentRemainingMinor = paymentMode === 'installment'
+      ? installmentTotalMinor - installmentPaidMinor
+      : 0;
+    if (paymentMode === 'installment' && installmentEnrollment?.nextInstallmentDueAt
+      && installmentEnrollment.nextInstallmentDueAt > new Date()) {
+      throw makeError(`Your next installment is due on ${installmentEnrollment.nextInstallmentDueAt.toISOString()}.`, 409);
+    }
+    const installmentAmountMinor = paymentMode === 'installment'
+      ? getInstallmentAmountMinor(installmentRemainingMinor)
+      : 0;
     let discount = 0;
     let coupon;
     const couponCode = String(request.body?.couponCode || '').trim().toUpperCase();
+    if (paymentMode === 'installment' && couponCode) {
+      throw makeError('Coupons cannot be combined with installment payments.', 400);
+    }
     if (couponCode) {
       if (!courseIds.length) throw makeError('Coupons can only be applied to course purchases.', 400);
       coupon = await database.collection('coupons').findOne({ code: couponCode, status: 'active' });
@@ -211,8 +408,8 @@ export async function createPaymentOrder(request, response, next) {
         ? Math.round(applicableSubtotal * coupon.value / 100)
         : Math.min(applicableSubtotal, coupon.value);
     }
-    const amount = Math.max(0, subtotal - discount);
-    const courseAmount = Math.max(0, courseSubtotal - discount);
+    const amount = paymentMode === 'installment' ? installmentAmountMinor / 100 : Math.max(0, subtotal - discount);
+    const courseAmount = paymentMode === 'installment' ? amount : Math.max(0, courseSubtotal - discount);
     const courseItems = courses.map((course) => ({
       courseId: course.id,
       title: course.title,
@@ -277,13 +474,47 @@ export async function createPaymentOrder(request, response, next) {
       });
     }
 
+    if (paymentMode === 'installment') {
+      const pendingOrder = await database.collection('orders').findOne({
+        userId: user._id,
+        installmentCourseId: courseIds[0],
+        installmentPlan: true,
+        status: 'pending',
+      });
+      if (pendingOrder) {
+        return response.status(201).json({
+          keyId: process.env.RAZORPAY_KEY_ID,
+          order: { id: pendingOrder.razorpayOrderId, amount: pendingOrder.amountMinor, currency: pendingOrder.currency },
+          summary: {
+            subtotal,
+            discount: 0,
+            amount: pendingOrder.amount,
+            courseTitles: pendingOrder.courseTitles,
+            itemTitles: pendingOrder.itemTitles,
+            installment: {
+              amount: pendingOrder.amount,
+              number: pendingOrder.installmentNumber,
+              total: installmentTotalMinor / 100,
+              remaining: installmentRemainingMinor / 100,
+              nextDueAt: installmentEnrollment?.nextInstallmentDueAt || null,
+            },
+          },
+        });
+      }
+    }
+
     const razorpay = getRazorpayInstance();
     const receipt = `skillpath_${crypto.randomUUID().replaceAll('-', '').slice(0, 32)}`;
     const razorpayOrder = await razorpay.orders.create({
       amount: Math.round(amount * 100),
       currency: 'INR',
       receipt,
-      notes: { userId: String(user._id), courseIds: courseIds.join(','), mockInterviewIds: mockInterviewIds.join(',') },
+      notes: {
+        userId: String(user._id),
+        courseIds: courseIds.join(','),
+        mockInterviewIds: mockInterviewIds.join(','),
+        paymentMode,
+      },
     });
     if (razorpayOrder.amount !== Math.round(amount * 100) || razorpayOrder.currency !== 'INR') {
       throw makeError('Razorpay created an order with an unexpected amount or currency.', 502);
@@ -301,9 +532,21 @@ export async function createPaymentOrder(request, response, next) {
       itemTitles,
       courseItems,
       mockInterviewItems,
+      purchasePlanId: paymentMode === 'installment'
+        ? (installmentEnrollment?.purchasePlanId || `plan_${crypto.randomUUID()}`)
+        : `purchase_${crypto.randomUUID()}`,
+      billingDetails,
       subtotal,
       discount,
       courseAmount,
+      ...(paymentMode === 'installment' ? {
+        installmentPlan: true,
+        installmentCourseId: courseIds[0],
+        installmentTotalMinor,
+        installmentPaidMinorBefore: installmentPaidMinor,
+        installmentNumber: (installmentEnrollment?.installmentPaymentOrderIds?.length || 0) + 1,
+        installmentSettlementPending: true,
+      } : {}),
       couponCode: coupon?.code || '',
       amount,
       amountMinor: razorpayOrder.amount,
@@ -311,7 +554,55 @@ export async function createPaymentOrder(request, response, next) {
       status: 'pending',
       createdAt: new Date(),
     };
-    await database.collection('orders').insertOne(order);
+    if (paymentMode === 'installment') {
+      const currentEnrollment = await database.collection('enrollments').findOne({
+        userId: user._id,
+        courseId: courseIds[0],
+      });
+      if (currentEnrollment && (!currentEnrollment.installmentPlan
+        || Number(currentEnrollment.installmentTotalMinor) !== installmentTotalMinor)) {
+        throw makeError('Your course payment status changed. Reload the course and try again.', 409);
+      }
+      const currentPaidMinor = Number(currentEnrollment?.installmentPaidMinor || 0);
+      const currentRemainingMinor = installmentTotalMinor - currentPaidMinor;
+      if (currentEnrollment?.nextInstallmentDueAt && currentEnrollment.nextInstallmentDueAt > new Date()) {
+        throw makeError('Your next installment is not due yet. Reload the course to see the due date.', 409);
+      }
+      if (!Number.isSafeInteger(currentRemainingMinor) || currentRemainingMinor <= 0
+        || getInstallmentAmountMinor(currentRemainingMinor) !== order.amountMinor) {
+        throw makeError('Your installment balance changed. Reload the course and try again.', 409);
+      }
+      order.installmentNumber = (currentEnrollment?.installmentPaymentOrderIds?.length || 0) + 1;
+    }
+    if (billingDetails) {
+      const billingSettings = await getBillingSettings();
+      order.billingDetails = billingDetails;
+      order.purchaseSnapshot = createImmutablePurchaseSnapshot(order, billingDetails, billingSettings);
+      order.purchaseSnapshot.configVersion = billingSettings.version || 1;
+    }
+    try {
+      await database.collection('orders').insertOne(order);
+    } catch (error) {
+      if (error.code !== 11000 || paymentMode !== 'installment') throw error;
+      const pendingOrder = await database.collection('orders').findOne({
+        userId: user._id,
+        installmentCourseId: courseIds[0],
+        installmentPlan: true,
+        status: 'pending',
+      });
+      if (!pendingOrder) throw error;
+      return response.status(201).json({
+        keyId: process.env.RAZORPAY_KEY_ID,
+        order: { id: pendingOrder.razorpayOrderId, amount: pendingOrder.amountMinor, currency: pendingOrder.currency },
+        summary: {
+          subtotal,
+          discount: 0,
+          amount: pendingOrder.amount,
+          courseTitles: pendingOrder.courseTitles,
+          itemTitles: pendingOrder.itemTitles,
+        },
+      });
+    }
     await createNotification({
       userId: user._id,
       type: 'payment',
@@ -329,6 +620,15 @@ export async function createPaymentOrder(request, response, next) {
         amount,
         courseTitles: order.courseTitles,
         itemTitles: order.itemTitles,
+        ...(order.installmentPlan ? {
+          installment: {
+            amount,
+            number: order.installmentNumber,
+            total: installmentTotalMinor / 100,
+            remaining: installmentRemainingMinor / 100,
+            nextDueAt: installmentEnrollment?.nextInstallmentDueAt || null,
+          },
+        } : {}),
       },
     });
   } catch (error) {
@@ -355,7 +655,7 @@ export async function verifyPaymentSignature(request, response, next) {
     if (!order) throw makeError('Payment order not found for this account.', 404);
     if (order.status === 'paid') {
       if (order.razorpayPaymentId !== paymentId) throw makeError('This order was verified with a different payment.', 409);
-      await grantOrderEnrollments(database, user._id, order);
+      await grantPaidOrderEnrollments(database, user._id, order);
       await countCouponUseOnce(database, order._id, order.couponCode);
       await createNotification({
         userId: user._id,
@@ -368,11 +668,7 @@ export async function verifyPaymentSignature(request, response, next) {
       return response.json({
         success: true,
         message: 'Payment was already verified.',
-        summary: {
-          courseIds: order.courseIds || [],
-          mockInterviewIds: order.mockInterviewIds || [],
-          itemTitles: order.itemTitles || order.courseTitles || [],
-        },
+        summary: await paymentSummary(database, order),
       });
     }
     if (!['pending', 'failed'].includes(order.status)) {
@@ -390,11 +686,7 @@ export async function verifyPaymentSignature(request, response, next) {
     response.json({
       success: true,
       message: 'Payment verified and purchase recorded.',
-      summary: {
-        courseIds: order.courseIds || [],
-        mockInterviewIds: order.mockInterviewIds || [],
-        itemTitles: order.itemTitles || order.courseTitles || [],
-      },
+      summary: await paymentSummary(database, { ...order, paidAt: new Date() }),
     });
   } catch (error) {
     next(error);
@@ -451,8 +743,31 @@ export async function listOrders(request, response, next) {
         .sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).toArray(),
       database.collection('orders').countDocuments(filter),
     ]);
+    const orderIds = orders.map((order) => order.razorpayOrderId).filter(Boolean);
+    const [documents, jobs] = await Promise.all([
+      orderIds.length ? database.collection('billing_documents').find({ orderId: { $in: orderIds } }).toArray() : [],
+      orderIds.length ? database.collection('billing_jobs').find({ orderId: { $in: orderIds } }).toArray() : [],
+    ]);
+    const documentsByOrder = new Map();
+    documents.forEach((document) => {
+      const items = documentsByOrder.get(document.orderId) || [];
+      items.push({
+        id: String(document._id),
+        number: document.documentNumber,
+        type: document.documentType,
+        status: document.status,
+        issueDate: document.issueDate,
+      });
+      documentsByOrder.set(document.orderId, items);
+    });
+    const jobsByOrder = new Map(jobs.map((job) => [job.orderId, job]));
     response.json({
-      orders: orders.map(({ _id, ...order }) => ({ id: String(_id), ...order })),
+      orders: orders.map(({ _id, ...order }) => ({
+        id: String(_id),
+        ...order,
+        billingStatus: jobsByOrder.get(order.razorpayOrderId)?.status || 'not-created',
+        documents: documentsByOrder.get(order.razorpayOrderId) || [],
+      })),
       page, limit, total,
     });
   } catch (error) {
@@ -533,9 +848,30 @@ export async function learnerOrders(request, response, next) {
     ]);
     const courseById = new Map(courses.map((course) => [String(course.id), course]));
     const mockInterviewById = new Map(mockInterviews.map((interview) => [String(interview.id), interview]));
+    const orderIds = orders.map((order) => order.razorpayOrderId).filter(Boolean);
+    const [documents, jobs] = await Promise.all([
+      orderIds.length ? database.collection('billing_documents').find({ orderId: { $in: orderIds }, userId: user._id }).toArray() : [],
+      orderIds.length ? database.collection('billing_jobs').find({ orderId: { $in: orderIds }, userId: user._id }).toArray() : [],
+    ]);
+    const documentsByOrder = new Map();
+    documents.forEach((document) => {
+      const items = documentsByOrder.get(document.orderId) || [];
+      items.push({
+        id: String(document._id),
+        number: document.documentNumber,
+        type: document.documentType,
+        scope: document.scope,
+        status: document.status,
+        issueDate: document.issueDate,
+      });
+      documentsByOrder.set(document.orderId, items);
+    });
+    const jobsByOrder = new Map(jobs.map((job) => [job.orderId, job]));
     response.json({
       orders: orders.map(({ _id, ...order }) => ({
         ...order,
+        billingStatus: jobsByOrder.get(order.razorpayOrderId)?.status || (order.status === 'paid' ? 'not-created' : 'not-applicable'),
+        documents: documentsByOrder.get(order.razorpayOrderId) || [],
         courseItems: (order.courseIds || []).map((courseId) => {
           const course = courseById.get(String(courseId));
           return {

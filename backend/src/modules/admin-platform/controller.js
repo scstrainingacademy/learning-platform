@@ -10,6 +10,7 @@ import {
 } from './contact-email.js';
 import { getAuthenticatedUser, isCpanelFileStorageEnabled, requestOtp } from '../auth/service.js';
 import { createAnnouncementNotification, createNotification, createNotificationForEnrolledUsers } from '../notifications/service.js';
+import { getBillingReadiness, getBillingSettings, saveBillingSettings } from '../payments/billing-service.js';
 
 const COURSE_FIELDS = ['title', 'category', 'level', 'instructor', 'duration', 'lessons', 'price', 'oldPrice', 'image', 'color', 'status'];
 const ALLOWED_COURSE_STATUSES = new Set(['draft', 'published', 'archived']);
@@ -483,11 +484,19 @@ export async function listSettings(_request, response, next) {
   try {
     const database = await initializeCatalog();
     const settings = await database.collection('platform_settings').findOne({ _id: 'main' });
+    const environmentName = String(process.env.BILLING_ENVIRONMENT || (process.env.NODE_ENV === 'production' ? 'live' : 'test'));
+    const billing = await getBillingSettings({ ...process.env, BILLING_ENVIRONMENT: environmentName });
     response.json({
       settings: { supportEmail: settings?.values?.supportEmail || '' },
+      billing,
+      billingReadiness: getBillingReadiness(billing),
       integrations: {
         razorpay: Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET),
         smtp: Boolean(process.env.SMTP_USER && process.env.SMTP_PASSWORD),
+        resend: Boolean(process.env.RESEND_API_KEY),
+        privateInvoiceStorage: process.env.UPLOAD_FILE_STORAGE === 'cpanel-ftps'
+          ? Boolean(process.env.CPANEL_FTPS_HOST && process.env.CPANEL_FTPS_USERNAME)
+          : Boolean(process.env.INVOICE_LOCAL_ROOT),
         twilio: Boolean(process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && process.env.TWILIO_FROM_NUMBER),
       },
     });
@@ -561,10 +570,22 @@ export async function listCourseContent(request, response, next) {
     if (!course) return sendError(response, 404, 'Course not found.');
     const token = request.get('authorization')?.replace(/^Bearer\s+/i, '');
     let enrolled = false;
+    let installment;
     if (token) {
       try {
         const user = await getAuthenticatedUser(token);
-        enrolled = Boolean(await database.collection('enrollments').findOne({ userId: user._id, courseId }));
+        const enrollment = await database.collection('enrollments').findOne({ userId: user._id, courseId });
+        enrolled = Boolean(enrollment);
+        if (enrollment?.installmentPlan) {
+          const totalMinor = Number(enrollment.installmentTotalMinor || 0);
+          const paidMinor = Number(enrollment.installmentPaidMinor || 0);
+          installment = {
+            total: totalMinor / 100,
+            paid: paidMinor / 100,
+            remaining: Math.max(0, totalMinor - paidMinor) / 100,
+            nextDueAt: enrollment.nextInstallmentDueAt || null,
+          };
+        }
       } catch (error) {
         if (error.statusCode !== 401) throw error;
       }
@@ -581,7 +602,7 @@ export async function listCourseContent(request, response, next) {
         preview: true,
       })),
     })).filter((section) => enrolled || section.lessons.length);
-    response.json({ courseId, enrolled, sections });
+    response.json({ courseId, enrolled, sections, ...(installment ? { installment } : {}) });
   } catch (error) {
     next(error);
   }

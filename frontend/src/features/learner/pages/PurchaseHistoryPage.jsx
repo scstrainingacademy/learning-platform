@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Download, FileText, LoaderCircle, Search } from 'lucide-react';
 import Navbar from '../../landing/components/Navbar.jsx';
 import Footer from '../../landing/components/Footer.jsx';
-import { getJson } from '../../../services/api.js';
+import { getBlob, getJson } from '../../../services/api.js';
 
 function PurchaseHistoryPage() {
   const [orders, setOrders] = useState([]);
@@ -48,8 +48,19 @@ function PurchaseHistoryPage() {
   const viewReceipt = async (id) => {
     setError('');
     try {
-      const result = await getJson(`/api/payments/my-orders/${encodeURIComponent(id)}/receipt`);
-      setReceipt(result.receipt);
+      const billing = await getJson(`/api/payments/my-orders/${encodeURIComponent(id)}/billing`);
+      const document = billing.documents?.[0];
+      if (!document) {
+        const legacy = await getJson(`/api/payments/my-orders/${encodeURIComponent(id)}/receipt`);
+        setReceipt(legacy.receipt);
+        setError('The archived PDF is preparing. This legacy printable receipt is available now.');
+        return;
+      }
+      const blob = await getBlob(`/api/payments/my-orders/${encodeURIComponent(id)}/documents/${encodeURIComponent(document.id)}/pdf?inline=1`);
+      const objectUrl = URL.createObjectURL(blob);
+      window.open(objectUrl, '_blank', 'noopener,noreferrer');
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+      setReceipt(billing.order);
     } catch (requestError) {
       setError(requestError.message);
     }
