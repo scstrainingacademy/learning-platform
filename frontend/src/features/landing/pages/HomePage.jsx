@@ -10,6 +10,8 @@ import {
 import Navbar from '../components/Navbar.jsx';
 import Footer from '../components/Footer.jsx';
 import JoinApplication from '../components/JoinApplication.jsx';
+import { formatCourseTitle } from '../../../utils/courseTitle.js';
+import CourseTitle from '../components/CourseTitle.jsx';
 import { addToCart, getCart, subscribeToCart } from '../../../services/cart.js';
 import { getJson } from '../../../services/api.js';
 
@@ -1013,7 +1015,7 @@ function HomePage() {
                 || `Build practical ${course.category} skills with this career-focused course.`;
               const cartCourse = {
                 cartId: `catalog-${course.id}`,
-                title: course.title,
+                title: formatCourseTitle(course.title, course),
                 price: Number(course.price),
                 oldPrice: Number(course.oldPrice),
                 image: course.image,
@@ -1048,10 +1050,7 @@ function HomePage() {
                 </div>
                 <div className="relative p-6">
                   <h3 className="m-0 flex flex-wrap items-baseline gap-2 font-[Manrope] text-xl font-bold leading-7 text-[#24232d]">
-                    <a className="text-inherit no-underline hover:text-[#7A1F2B]" href={`/courses/${course.id}`}>{cartCourse.title}</a>
-                    <span className={course.courseType === 'offline' ? 'text-[#2563eb]' : 'text-[#15803d]'}>
-                      {course.courseType === 'offline' ? 'Offline' : 'Online'}
-                    </span>
+                    <a className="text-inherit no-underline hover:text-[#7A1F2B]" href={`/courses/${course.id}`}><CourseTitle title={cartCourse.title} course={course} /></a>
                   </h3>
                   <p className="m-0 line-clamp-2 min-h-10 text-sm leading-5 text-[#686674]">{cardDescription}</p>
                   <p className="mb-0 mt-2 text-sm text-[#686674]">{cartCourse.level}</p>

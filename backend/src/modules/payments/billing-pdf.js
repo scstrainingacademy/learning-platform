@@ -159,11 +159,19 @@ export async function generateAndArchiveBillingDocument(database, order, setting
   const paidBeforeMinor = isInstallment
     ? Number(order.installmentPaidMinorBefore || snapshot?.installment?.paidMinor || 0)
     : 0;
+  const paidBeforeGrossMinor = isInstallment
+    ? Number(order.installmentPaidGrossMinorBefore ?? snapshot?.installment?.paidGrossMinor ?? paidBeforeMinor)
+    : 0;
+  const basePaymentMinor = isInstallment
+    ? Number(order.installmentBaseAmountMinor ?? order.amountMinor ?? 0)
+    : 0;
   const remainingMinor = isInstallment
-    ? Math.max(0, Number(order.installmentTotalMinor || 0) - (paidBeforeMinor + Number(order.amountMinor || 0)))
+    ? Number.isSafeInteger(order.installmentRemainingGrossMinor)
+      ? order.installmentRemainingGrossMinor
+      : Math.max(0, Number(order.installmentTotalMinor || 0) - (paidBeforeMinor + basePaymentMinor))
     : 0;
   const paidToDateMinor = isInstallment
-    ? paidBeforeMinor + Number(order.amountMinor || 0)
+    ? paidBeforeGrossMinor + Number(order.amountMinor || 0)
     : Number(order.amountMinor);
   const documentNumber = `${number}${isInstallment ? `-I${order.installmentNumber || 1}` : ''}`;
   const filename = `${String(number).replaceAll('/', '-').replace(/[^A-Za-z0-9_-]/g, '-')}${isInstallment ? `-I${order.installmentNumber || 1}` : ''}.pdf`;
@@ -177,7 +185,9 @@ export async function generateAndArchiveBillingDocument(database, order, setting
   const taxMinor = Number(snapshot.taxMinor || 0);
   const subtotalMinor = Number(snapshot.subtotalMinor || Math.round(Number(order.subtotal || 0) * 100));
   const discountMinor = Number(snapshot.discountMinor || Math.round(Number(order.discount || 0) * 100));
-  const taxableMinor = Math.max(0, subtotalMinor - discountMinor);
+  const taxableMinor = Number.isSafeInteger(snapshot.taxableMinor)
+    ? snapshot.taxableMinor
+    : Math.max(0, subtotalMinor - discountMinor);
   const billTo = snapshot.billingRecipient || {
     name: order.userName,
     email: order.userEmail,

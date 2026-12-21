@@ -42,6 +42,9 @@ export async function initializeCatalog() {
           { environment: 1, provider: 1, eventId: 1 },
           { unique: true, sparse: true },
         ),
+        database.collection('live_class_email_jobs').createIndex({ workKey: 1 }, { unique: true }),
+        database.collection('live_class_email_jobs').createIndex({ status: 1, dueAt: 1 }),
+        database.collection('live_class_email_jobs').createIndex({ liveClassId: 1, userId: 1, notificationType: 1 }),
       ]);
 
       const demoCourseFilter = {

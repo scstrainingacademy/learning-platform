@@ -457,14 +457,14 @@ function Navbar({ onAuth, logoSrc = '/images/logo.png', isHomePageOverride, disa
                     <h2 className="m-0 text-sm font-bold text-[#252735]">Notifications</h2>
                     {unreadCount > 0 && <p className="m-0 mt-0.5 text-[11px] text-[#85899a]">{unreadCount} unread</p>}
                   </div>
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-4">
                     {unreadCount > 0 && (
-                      <button type="button" className="text-[12px] font-bold text-[#7A1F2B] hover:underline" onClick={markAllNotificationsRead}>Mark all read</button>
+                      <button type="button" className="text-[11px] font-bold text-[#7A1F2B] hover:underline" onClick={markAllNotificationsRead}>Mark all read</button>
                     )}
                     {notifications.length > 0 && (
                       <button
                         type="button"
-                        className="inline-flex items-center gap-1 text-[12px] font-bold text-[#7A1F2B] hover:underline disabled:cursor-wait disabled:opacity-60"
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-[#7A1F2B] hover:underline disabled:cursor-wait disabled:opacity-60"
                         disabled={clearingNotifications}
                         onClick={clearAllNotifications}
                       >

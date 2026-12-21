@@ -112,7 +112,7 @@ export async function getAnalytics(request, response, next) {
         { $limit: 5 },
         { $lookup: { from: 'courses', localField: '_id', foreignField: 'id', as: 'course' } },
         { $unwind: { path: '$course', preserveNullAndEmptyArrays: true } },
-        { $project: { _id: 0, courseId: '$_id', title: { $ifNull: ['$course.title', 'Deleted course'] }, category: '$course.category', enrollments: 1 } },
+        { $project: { _id: 0, courseId: '$_id', title: { $ifNull: ['$course.title', 'Deleted course'] }, courseType: { $ifNull: ['$course.courseType', 'online'] }, category: '$course.category', enrollments: 1 } },
       ]).toArray(),
       database.collection('enrollments').aggregate([
         { $match: enrollmentFilter },
@@ -522,6 +522,47 @@ export async function saveSettings(request, response, next) {
     );
     await recordAdminAction(request, 'settings.updated', 'settings', 'main', { keys: Object.keys(settings) });
     response.json({ settings });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function saveBillingTaxSettings(request, response, next) {
+  try {
+    const taxInput = request.body?.tax;
+    if (!taxInput || typeof taxInput !== 'object' || Array.isArray(taxInput)) {
+      return sendError(response, 400, 'tax settings are required.');
+    }
+    if (!['registered', 'not_registered'].includes(taxInput.registrationStatus)) {
+      return sendError(response, 400, 'Choose a valid tax registration status.');
+    }
+    if (!['exclusive', 'inclusive'].includes(taxInput.priceBasis)) {
+      return sendError(response, 400, 'Choose whether course prices are tax-exclusive or tax-inclusive.');
+    }
+    const rateBasisPoints = Number(taxInput.rateBasisPoints);
+    if (!Number.isSafeInteger(rateBasisPoints) || rateBasisPoints < 0 || rateBasisPoints > 10000) {
+      return sendError(response, 400, 'Tax rate must be between 0% and 100%.');
+    }
+    const environmentName = String(process.env.BILLING_ENVIRONMENT || (process.env.NODE_ENV === 'production' ? 'live' : 'test'));
+    const existing = await getBillingSettings({ ...process.env, BILLING_ENVIRONMENT: environmentName });
+    const billing = await saveBillingSettings(environmentName, {
+      ...existing,
+      tax: {
+        ...existing.tax,
+        registrationStatus: taxInput.registrationStatus,
+        rateBasisPoints: taxInput.registrationStatus === 'registered' ? rateBasisPoints : 0,
+        priceBasis: taxInput.priceBasis,
+      },
+    }, request.admin.email);
+    await recordAdminAction(request, 'billing.tax-settings.updated', 'billing-settings', environmentName, {
+      registrationStatus: billing.tax.registrationStatus,
+      rateBasisPoints: billing.tax.rateBasisPoints,
+      priceBasis: billing.tax.priceBasis,
+    });
+    response.json({
+      billing,
+      billingReadiness: getBillingReadiness(billing),
+    });
   } catch (error) {
     next(error);
   }

@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, BookOpen, Clock3, Crown, ShoppingCart, Star, Trash2 } from 'lucide-react';
 import Footer from '../components/Footer.jsx';
 import Navbar from '../components/Navbar.jsx';
+import CourseTitle from '../components/CourseTitle.jsx';
 import {
   getCart,
   getSavedCourses,
@@ -100,7 +101,7 @@ function CartPage() {
                         {course.category && <span className="rounded-full bg-[#f8e9e5] px-2.5 py-1 text-[11px] font-bold text-[#7A1F2B]">{course.category}</span>}
                         {course.level && <span className="rounded-full bg-[#fff3e9] px-2.5 py-1 text-[11px] font-semibold text-[#984a24]">{course.level}</span>}
                       </div>
-                      <h2 className="mb-0 mt-2 font-[Manrope] text-base font-bold leading-snug text-[#29283a] sm:text-[17px]">{course.title}</h2>
+                      <h2 className="mb-0 mt-2 font-[Manrope] text-base font-bold leading-snug text-[#29283a] sm:text-[17px]"><CourseTitle title={course.title} course={course} /></h2>
                       {course.description && <p className="mb-0 mt-2 max-w-2xl text-sm leading-5 text-[#686674]">{course.description}</p>}
                       {course.productType !== 'mock-interview' && <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs">
                         {course.badge && <span className="rounded bg-[#e7f2ef] px-2 py-1 text-[11px] font-bold text-[#385f53]">{course.badge}</span>}
@@ -142,7 +143,7 @@ function CartPage() {
                     <article key={course.id} className="flex flex-wrap items-center gap-4 py-4">
                       {course.image && <img className="h-16 w-24 rounded-sm object-cover" src={course.image} alt="" />}
                       <div className="min-w-[160px] flex-1">
-                        <h3 className="m-0 font-[Manrope] text-sm font-bold text-[#29283a]">{course.title}</h3>
+                        <h3 className="m-0 font-[Manrope] text-sm font-bold text-[#29283a]"><CourseTitle title={course.title} course={course} /></h3>
                         <strong className="mt-1 block text-sm text-[#7A1F2B]">₹{course.price.toLocaleString('en-IN')}.00</strong>
                       </div>
                       <button type="button" className="text-sm font-semibold text-[#7A1F2B] hover:underline" onClick={() => restoreItem(course.id)}>Move to cart</button>
@@ -183,7 +184,7 @@ function CartPage() {
                   <article key={course.id} className="flex flex-wrap items-center gap-4 py-4">
                     {course.image && <img className="h-16 w-24 rounded-sm object-cover" src={course.image} alt="" />}
                     <div className="min-w-[160px] flex-1">
-                      <h3 className="m-0 font-[Manrope] text-sm font-bold text-[#29283a]">{course.title}</h3>
+                      <h3 className="m-0 font-[Manrope] text-sm font-bold text-[#29283a]"><CourseTitle title={course.title} course={course} /></h3>
                       <strong className="mt-1 block text-sm text-[#7A1F2B]">₹{course.price.toLocaleString('en-IN')}.00</strong>
                     </div>
                     <button type="button" className="text-sm font-semibold text-[#7A1F2B] hover:underline" onClick={() => restoreItem(course.id)}>Move to cart</button>

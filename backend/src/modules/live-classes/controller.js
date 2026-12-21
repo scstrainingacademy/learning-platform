@@ -4,6 +4,7 @@ import {
 } from './live-class-utils.js';
 import { getAdminProfile } from '../admin-auth/service.js';
 import { getAuthenticatedUser } from '../auth/service.js';
+import { processLiveClassEmailQueue, queueLiveClassEmailNotifications } from './notification-service.js';
 
 function sendError(response, status, message) {
   return response.status(status).json({ error: message });
@@ -20,12 +21,12 @@ export async function getLiveClassOptions(_request, response, next) {
   try {
     const database = await initializeCatalog();
     const courses = await database.collection('courses')
-      .find({ status: { $ne: 'archived' } }, { projection: { id: 1, title: 1, instructor: 1 } })
+      .find({ status: { $ne: 'archived' } }, { projection: { id: 1, title: 1, instructor: 1, courseType: 1 } })
       .sort({ title: 1 })
       .toArray();
     response.json({
       courses: courses
-        .map(({ id, title, instructor }) => ({ id, title, instructor: String(instructor || '').trim() }))
+        .map(({ id, title, instructor, courseType }) => ({ id, title, instructor: String(instructor || '').trim(), courseType: courseType || 'online' }))
     });
   } catch (error) {
     next(error);
@@ -41,15 +42,22 @@ export async function listLiveClasses(request, response, next) {
     const database = await initializeCatalog();
     const [classes, courses] = await Promise.all([
       database.collection('live_classes').find().sort({ scheduledAt: 1, id: -1 }).toArray(),
-      database.collection('courses').find({}, { projection: { id: 1, title: 1 } }).toArray(),
+      database.collection('courses').find({}, { projection: { id: 1, title: 1, courseType: 1 } }).toArray(),
     ]);
-    const courseTitles = new Map(courses.map((course) => [course.id, course.title]));
+    const courseMap = new Map(courses.map((course) => [course.id, course]));
     const now = new Date();
     const completeClasses = classes.filter(isCompleteLiveClassRecord);
     const incompleteCount = classes.length - completeClasses.length;
     if (incompleteCount) console.warn(`Skipped ${incompleteCount} incomplete legacy live-class record(s).`);
     const liveClasses = completeClasses
-      .map((item) => serializeLiveClass({ ...item, courseTitle: courseTitles.get(item.courseId) || 'Deleted course' }, now))
+      .map((item) => {
+        const course = courseMap.get(item.courseId);
+        return serializeLiveClass({
+          ...item,
+          courseTitle: course?.title || 'Deleted course',
+          courseType: course?.courseType || 'online',
+        }, now);
+      })
       .filter((item) => status === 'all' || item.currentStatus === status);
     response.json({ liveClasses, incompleteCount });
   } catch (error) {
@@ -64,7 +72,7 @@ export async function listLearnerLiveClasses(request, response, next) {
     const [enrollments, classes, courses] = await Promise.all([
       database.collection('enrollments').find({ userId: user._id }).toArray(),
       database.collection('live_classes').find().sort({ scheduledAt: 1, id: -1 }).toArray(),
-      database.collection('courses').find({}, { projection: { id: 1, title: 1, instructor: 1, image: 1 } }).toArray(),
+      database.collection('courses').find({}, { projection: { id: 1, title: 1, instructor: 1, image: 1, courseType: 1 } }).toArray(),
     ]);
     const enrolledCourseIds = new Set(enrollments.map((enrollment) => enrollment.courseId));
     const courseMap = new Map(courses.map((course) => [course.id, course]));
@@ -76,6 +84,7 @@ export async function listLearnerLiveClasses(request, response, next) {
         ...item,
         courseTitle: courseMap.get(item.courseId)?.title || 'Deleted course',
         courseImage: courseMap.get(item.courseId)?.image || '',
+        courseType: courseMap.get(item.courseId)?.courseType || 'online',
       }, now));
     response.json({ liveClasses });
   } catch (error) {
@@ -108,7 +117,7 @@ export async function listTeacherLiveClasses(request, response, next) {
 
     const [classes, courses] = await Promise.all([
       database.collection('live_classes').find().sort({ scheduledAt: 1, id: -1 }).toArray(),
-      database.collection('courses').find({}, { projection: { id: 1, title: 1, instructor: 1 } }).toArray(),
+      database.collection('courses').find({}, { projection: { id: 1, title: 1, instructor: 1, courseType: 1 } }).toArray(),
     ]);
     const courseMap = new Map(courses.map((course) => [course.id, course]));
     const now = new Date();
@@ -126,6 +135,7 @@ export async function listTeacherLiveClasses(request, response, next) {
       .map((item) => serializeLiveClass({
         ...item,
         courseTitle: courseMap.get(item.courseId)?.title || 'Deleted course',
+        courseType: courseMap.get(item.courseId)?.courseType || 'online',
       }, now));
 
     response.json({ liveClasses });
@@ -149,6 +159,7 @@ export async function createLiveClass(request, response, next) {
       id: await nextCatalogId('live-classes'),
       ...normalized.value,
       courseTitle: assignment.course.title,
+      courseType: assignment.course.courseType || 'online',
       status: 'scheduled',
       createdBy: request.admin.email,
       createdAt: now,
@@ -156,6 +167,9 @@ export async function createLiveClass(request, response, next) {
     };
     await database.collection('live_classes').insertOne(liveClass);
     await recordAdminAction(request, 'live_class.created', 'live_class', liveClass.id, { title: liveClass.title });
+    await queueLiveClassEmailNotifications(database, liveClass, assignment.course.title, 'scheduled')
+      .then(() => processLiveClassEmailQueue(database, 20))
+      .catch((error) => console.error(`Could not queue live-class email notifications: ${error.message}`));
     response.status(201).json({ liveClass: serializeLiveClass(liveClass) });
   } catch (error) {
     next(error);
@@ -183,6 +197,7 @@ export async function updateLiveClass(request, response, next) {
       ...existing,
       ...normalized.value,
       courseTitle: assignment.course.title,
+      courseType: assignment.course.courseType || 'online',
       updatedAt: new Date(),
     };
     await liveClasses.updateOne(
@@ -190,6 +205,13 @@ export async function updateLiveClass(request, response, next) {
       { $set: { ...normalized.value, courseTitle: updated.courseTitle, updatedAt: updated.updatedAt } },
     );
     await recordAdminAction(request, 'live_class.updated', 'live_class', id, { title: updated.title });
+    const scheduleChanged = ['title', 'description', 'teacher', 'scheduledAt', 'durationMinutes', 'meetingUrl', 'attendanceUrl']
+      .some((field) => String(existing[field] ?? '') !== String(updated[field] ?? ''));
+    if (scheduleChanged) {
+      await queueLiveClassEmailNotifications(database, updated, assignment.course.title, 'rescheduled')
+        .then(() => processLiveClassEmailQueue(database, 20))
+        .catch((error) => console.error(`Could not queue rescheduled live-class email notifications: ${error.message}`));
+    }
     response.json({ liveClass: serializeLiveClass(updated) });
   } catch (error) {
     next(error);
@@ -209,6 +231,13 @@ export async function cancelLiveClass(request, response, next) {
 
     await liveClasses.updateOne({ id }, { $set: { status: 'cancelled', updatedAt: new Date() } });
     await recordAdminAction(request, 'live_class.cancelled', 'live_class', id, { title: liveClass.title });
+    const course = await database.collection('courses').findOne(
+      { id: Number(liveClass.courseId) },
+      { projection: { title: 1 } },
+    );
+    await queueLiveClassEmailNotifications(database, { ...liveClass, status: 'cancelled' }, course?.title || liveClass.courseTitle || 'Course', 'cancelled')
+      .then(() => processLiveClassEmailQueue(database, 20))
+      .catch((error) => console.error(`Could not queue cancelled live-class email notifications: ${error.message}`));
     response.json({ id, status: 'cancelled' });
   } catch (error) {
     next(error);

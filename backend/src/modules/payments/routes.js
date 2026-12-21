@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { requireAdminRoles } from '../admin-auth/controller.js';
 import {
-  createPaymentOrder, getOrderReceipt, learnerOrders, listOrders, markPaymentFailed, refundPayment, verifyPaymentSignature,
+  createPaymentOrder, getOrderReceipt, learnerOrders, listOrders, markPaymentFailed, quotePaymentTax, refundPayment, verifyPaymentSignature,
 } from './controller.js';
 import {
   downloadLearnerBillingPdf,
@@ -11,6 +11,7 @@ import {
 
 const router = Router();
 
+router.post('/quote', quotePaymentTax);
 router.post('/create-order', createPaymentOrder);
 router.post('/verify-signature', verifyPaymentSignature);
 router.get('/my-orders', learnerOrders);

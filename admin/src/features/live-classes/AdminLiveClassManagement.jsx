@@ -3,6 +3,8 @@ import {
   CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, LoaderCircle, Pencil, Plus, Search, Trash2, X,
 } from 'lucide-react';
 import { apiRequest } from '../../services/api.js';
+import { formatCourseTitle } from '../../utils/courseTitle.js';
+import CourseTitle from '../../components/CourseTitle.jsx';
 
 const EMPTY_FORM = {
   title: '',
@@ -222,7 +224,7 @@ function ClassEditor({ courses, initialClass, saving, error, onClose, onSave }) 
               <span className="relative block">
                 <select className={`${fieldClass} appearance-none pr-10`} name="courseId" onChange={updateField} required value={form.courseId}>
                   <option value="">Choose a course</option>
-                  {courses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}
+                  {courses.map((course) => <option key={course.id} value={course.id}>{formatCourseTitle(course.title, course)}</option>)}
                 </select>
                 <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
               </span>
@@ -369,7 +371,7 @@ function LiveClassRow({ liveClass, onEdit, onCancel, onDelete }) {
       <td className="min-w-[220px] px-4 py-3.5">
         <div className="min-w-0">
           <strong className="block truncate text-sm font-semibold text-slate-800">{liveClass.title}</strong>
-          <span className="mt-1 block max-w-[260px] truncate text-xs text-slate-500">{liveClass.courseTitle}</span>
+          <span className="mt-1 block max-w-[260px] truncate text-xs text-slate-500"><CourseTitle title={liveClass.courseTitle} course={liveClass} /></span>
         </div>
       </td>
       <td className="whitespace-nowrap px-4 py-3.5">
@@ -401,7 +403,7 @@ function LiveClassCard({ liveClass, onEdit, onCancel, onDelete }) {
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="m-0 truncate text-sm font-semibold text-slate-800">{liveClass.title}</h3>
-          <p className="m-0 mt-1 truncate text-xs text-slate-500">{liveClass.courseTitle}</p>
+          <p className="m-0 mt-1 truncate text-xs text-slate-500"><CourseTitle title={liveClass.courseTitle} course={liveClass} /></p>
         </div>
         <ClassStatus status={liveClass.currentStatus} />
       </div>

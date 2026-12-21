@@ -1,3 +1,5 @@
+import { formatCourseTitle } from '../utils/courseTitle.js';
+
 const CART_STORAGE_KEY = 'scs_cart';
 const SAVED_STORAGE_KEY = 'scs_saved_courses';
 const CART_UPDATED_EVENT = 'scs-cart-updated';
@@ -58,11 +60,18 @@ export function addToCart(course) {
     return cart;
   }
 
+  const price = normalizePrice(course.price);
+  const rawOriginalPrice = course.originalPrice ?? course.oldPrice;
+  const originalPrice = rawOriginalPrice === undefined || rawOriginalPrice === null || rawOriginalPrice === ''
+    ? Number.NaN
+    : Number(String(rawOriginalPrice).replace(/[^\d.]/g, ''));
   const item = {
     id,
     productType: course.productType || 'course',
-    title: course.title,
-    price: normalizePrice(course.price),
+    title: formatCourseTitle(course.title, course),
+    courseType: course.courseType || 'online',
+    price,
+    ...(Number.isFinite(originalPrice) && originalPrice > price ? { originalPrice } : {}),
     image: course.image || '',
     duration: course.duration || '',
     category: course.category || course.type || 'Professional training',

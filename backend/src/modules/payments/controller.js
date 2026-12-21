@@ -10,12 +10,19 @@ import {
   isInstallmentEligible,
 } from './installments.js';
 import {
+  calculateConfiguredTax,
   createImmutablePurchaseSnapshot,
   ensureBillingWork,
   getBillingSettings,
   isBillingEnabled,
   validateBillingDetails,
 } from './billing-service.js';
+
+const indianStateCodes = new Set([
+  '01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12',
+  '13', '14', '15', '16', '17', '18', '19', '20', '21', '22', '23', '24',
+  '26', '27', '29', '30', '31', '32', '33', '34', '35', '36', '37', '38',
+]);
 
 function makeError(message, statusCode) {
   const error = new Error(message);
@@ -54,14 +61,23 @@ async function applyInstallmentPayment(database, order) {
     throw makeError('The next installment is not due yet.', 409);
   }
 
-  const expectedMinor = getInstallmentAmountMinor(totalMinor - paidMinor);
-  if (Number(order.amountMinor) !== expectedMinor) {
+  const expectedBaseMinor = getInstallmentAmountMinor(totalMinor - paidMinor);
+  const orderBaseMinor = Number(order.installmentBaseAmountMinor ?? order.amountMinor);
+  const expectedGrossMinor = Number(order.taxSummary?.grossMinor ?? order.amountMinor);
+  if (orderBaseMinor !== expectedBaseMinor || expectedGrossMinor !== Number(order.amountMinor)) {
     throw makeError('The installment amount does not match the outstanding balance.', 409);
   }
 
+  const paidGrossBeforeMinor = Number(enrollment?.installmentPaidGrossMinor ?? paidMinor);
+  if (!Number.isSafeInteger(paidGrossBeforeMinor) || paidGrossBeforeMinor < 0
+    || Number(order.installmentPaidMinorBefore ?? paidMinor) !== paidMinor
+    || Number(order.installmentPaidGrossMinorBefore ?? paidGrossBeforeMinor) !== paidGrossBeforeMinor) {
+    throw makeError('The installment payment history is invalid.', 409);
+  }
   const paidAt = order.paidAt || new Date();
   const dueAt = getNextInstallmentDueAt(paidAt);
-  const paidAfterMinor = paidMinor + expectedMinor;
+  const paidAfterMinor = paidMinor + expectedBaseMinor;
+  const paidGrossAfterMinor = paidGrossBeforeMinor + Number(order.amountMinor);
   const remainingAfterMinor = totalMinor - paidAfterMinor;
   const updateFilter = {
     userId: order.userId,
@@ -84,13 +100,18 @@ async function applyInstallmentPayment(database, order) {
           installmentTotalMinor: totalMinor,
           purchasePlanId: order.purchasePlanId || null,
         },
-        $inc: { installmentPaidMinor: expectedMinor },
+        $inc: {
+          installmentPaidMinor: expectedBaseMinor,
+          installmentPaidGrossMinor: Number(order.amountMinor),
+        },
         $addToSet: { installmentPaymentOrderIds: paymentOrderId },
         $set: {
           purchasePlanId: order.purchasePlanId || enrollment?.purchasePlanId || null,
           nextInstallmentDueAt: remainingAfterMinor === 0 ? null : dueAt,
           paidBeforeMinor: paidMinor,
           paidAfterMinor,
+          paidGrossBeforeMinor,
+          paidGrossAfterMinor,
           remainingAfterMinor,
           updatedAt: paidAt,
         },
@@ -148,17 +169,58 @@ async function paymentSummary(database, order) {
     const totalMinor = Number(enrollment?.installmentTotalMinor || order.installmentTotalMinor || 0);
     const paidMinor = Number(enrollment?.installmentPaidMinor || 0);
     const remainingMinor = Math.max(0, totalMinor - paidMinor);
+    const nextBaseAmountMinor = remainingMinor ? getInstallmentAmountMinor(remainingMinor) : 0;
+    const nextTax = nextBaseAmountMinor && order.taxSummary?.taxApplicable
+      ? calculateConfiguredTax(nextBaseAmountMinor, 0, {
+        tax: {
+          registrationStatus: 'registered',
+          rateBasisPoints: order.taxSummary.rateBasisPoints,
+          priceBasis: order.taxSummary.priceBasis,
+        },
+      })
+      : { taxMinor: 0, grossMinor: nextBaseAmountMinor };
     summary.installment = {
       amount: Number(order.amount || 0),
       number: Number(order.installmentNumber || 1),
       total: totalMinor / 100,
       paid: paidMinor / 100,
       remaining: remainingMinor / 100,
-      nextAmount: remainingMinor ? getInstallmentAmountMinor(remainingMinor) / 100 : 0,
+      nextAmount: nextTax.grossMinor / 100,
+      nextTax: nextTax.taxMinor / 100,
       nextDueAt: enrollment?.nextInstallmentDueAt || null,
     };
   }
   return summary;
+}
+
+async function findCurrentPendingInstallmentOrder(database, userId, courseId, baseAmountMinor, taxSummary) {
+  const orders = database.collection('orders');
+  const pendingOrder = await orders.findOne({
+    userId,
+    installmentCourseId: courseId,
+    installmentPlan: true,
+    status: 'pending',
+  });
+  if (!pendingOrder) return null;
+  const taxMatches = ['stateCode', 'configured', 'taxApplicable', 'rateBasisPoints', 'priceBasis', 'taxableMinor', 'taxMinor', 'grossMinor']
+    .every((key) => pendingOrder.taxSummary?.[key] === taxSummary[key]);
+  if (Number(pendingOrder.installmentBaseAmountMinor) === baseAmountMinor
+    && Number(pendingOrder.amountMinor) === taxSummary.grossMinor
+    && taxMatches) {
+    return pendingOrder;
+  }
+  await orders.updateOne(
+    { _id: pendingOrder._id, status: 'pending' },
+    {
+      $set: {
+        status: 'superseded',
+        failureReason: 'The installment tax quote changed before payment was completed.',
+        supersededAt: new Date(),
+      },
+      $unset: { installmentSettlementPending: '' },
+    },
+  );
+  return null;
 }
 
 function getRazorpayInstance() {
@@ -172,6 +234,29 @@ function getRazorpayInstance() {
 
 async function getLearner(request) {
   return getAuthenticatedUser(request.get('authorization')?.replace(/^Bearer\s+/i, ''));
+}
+
+export async function quotePaymentTax(request, response, next) {
+  try {
+    const stateCode = String(request.body?.stateCode || '');
+    if (!indianStateCodes.has(stateCode)) throw makeError('Select a valid state or union territory.', 400);
+    const paymentMode = String(request.body?.paymentMode || 'full');
+    if (!['full', 'installment'].includes(paymentMode)) throw makeError('Choose a valid payment method.', 400);
+    const subtotalMinor = Number(request.body?.subtotalMinor);
+    const discountMinor = Number(request.body?.discountMinor || 0);
+    if (!Number.isSafeInteger(subtotalMinor) || subtotalMinor < 0
+      || !Number.isSafeInteger(discountMinor) || discountMinor < 0) {
+      throw makeError('Checkout subtotal and discount are invalid.', 400);
+    }
+    const billingSettings = await getBillingSettings();
+    const tax = calculateConfiguredTax(subtotalMinor, discountMinor, billingSettings);
+    if (!tax.configured && tax.grossMinor > 0) {
+      throw makeError('Checkout tax is not configured. Please contact support before purchasing.', 503);
+    }
+    response.json({ stateCode, ...tax, totalMinor: tax.grossMinor });
+  } catch (error) {
+    next(error);
+  }
 }
 
 function allocateOrderCourseAmounts(order) {
@@ -315,10 +400,15 @@ export async function createPaymentOrder(request, response, next) {
     if (!['full', 'installment'].includes(paymentMode)) {
       throw makeError('Choose a valid payment method.', 400);
     }
+    const stateCode = String(request.body?.stateCode || '');
+    if (!indianStateCodes.has(stateCode)) throw makeError('Select a valid state or union territory.', 400);
     const billingEnabled = isBillingEnabled();
     let billingDetails = null;
     if (request.body?.billingDetails !== undefined || billingEnabled) {
       billingDetails = validateBillingDetails(request.body?.billingDetails);
+      if (billingDetails.stateCode !== stateCode) {
+        throw makeError('Billing address state must match the selected checkout state.', 400);
+      }
     }
     const courseIds = Array.isArray(request.body?.courseIds)
       ? [...new Set(request.body.courseIds.map(Number))]
@@ -408,8 +498,33 @@ export async function createPaymentOrder(request, response, next) {
         ? Math.round(applicableSubtotal * coupon.value / 100)
         : Math.min(applicableSubtotal, coupon.value);
     }
-    const amount = paymentMode === 'installment' ? installmentAmountMinor / 100 : Math.max(0, subtotal - discount);
-    const courseAmount = paymentMode === 'installment' ? amount : Math.max(0, courseSubtotal - discount);
+    const billingSettings = await getBillingSettings();
+    const taxAmounts = calculateConfiguredTax(
+      paymentMode === 'installment' ? installmentAmountMinor : Math.round(subtotal * 100),
+      paymentMode === 'installment' ? 0 : Math.round(discount * 100),
+      billingSettings,
+    );
+    if (!taxAmounts.configured && taxAmounts.grossMinor > 0) {
+      throw makeError('Checkout tax is not configured. Please contact support before purchasing.', 503);
+    }
+    const taxSummary = {
+      stateCode,
+      configured: taxAmounts.configured,
+      taxApplicable: taxAmounts.taxApplicable,
+      rateBasisPoints: taxAmounts.rateBasisPoints,
+      priceBasis: taxAmounts.priceBasis,
+      taxableMinor: taxAmounts.taxableMinor,
+      taxMinor: taxAmounts.taxMinor,
+      grossMinor: taxAmounts.grossMinor,
+    };
+    const installmentRemainingAfterMinor = paymentMode === 'installment'
+      ? installmentRemainingMinor - installmentAmountMinor
+      : 0;
+    const installmentRemainingGrossMinor = paymentMode === 'installment'
+      ? calculateConfiguredTax(installmentRemainingAfterMinor, 0, billingSettings).grossMinor
+      : 0;
+    const amount = taxAmounts.grossMinor / 100;
+    const courseAmount = paymentMode === 'installment' ? installmentAmountMinor / 100 : Math.max(0, courseSubtotal - discount);
     const courseItems = courses.map((course) => ({
       courseId: course.id,
       title: course.title,
@@ -438,9 +553,11 @@ export async function createPaymentOrder(request, response, next) {
         itemTitles,
         courseItems,
         mockInterviewItems,
+        taxSummary,
         subtotal,
         discount,
         courseAmount,
+        stateCode,
         couponCode: coupon?.code || '',
         amount: 0,
         currency: 'INR',
@@ -470,17 +587,19 @@ export async function createPaymentOrder(request, response, next) {
           mockInterviewIds: order.mockInterviewIds,
           courseTitles: order.courseTitles,
           itemTitles: order.itemTitles,
+          tax: taxSummary,
         },
       });
     }
 
     if (paymentMode === 'installment') {
-      const pendingOrder = await database.collection('orders').findOne({
-        userId: user._id,
-        installmentCourseId: courseIds[0],
-        installmentPlan: true,
-        status: 'pending',
-      });
+      const pendingOrder = await findCurrentPendingInstallmentOrder(
+        database,
+        user._id,
+        courseIds[0],
+        installmentAmountMinor,
+        taxSummary,
+      );
       if (pendingOrder) {
         return response.status(201).json({
           keyId: process.env.RAZORPAY_KEY_ID,
@@ -489,6 +608,7 @@ export async function createPaymentOrder(request, response, next) {
             subtotal,
             discount: 0,
             amount: pendingOrder.amount,
+            tax: pendingOrder.taxSummary,
             courseTitles: pendingOrder.courseTitles,
             itemTitles: pendingOrder.itemTitles,
             installment: {
@@ -532,6 +652,8 @@ export async function createPaymentOrder(request, response, next) {
       itemTitles,
       courseItems,
       mockInterviewItems,
+      taxSummary,
+      stateCode,
       purchasePlanId: paymentMode === 'installment'
         ? (installmentEnrollment?.purchasePlanId || `plan_${crypto.randomUUID()}`)
         : `purchase_${crypto.randomUUID()}`,
@@ -544,6 +666,9 @@ export async function createPaymentOrder(request, response, next) {
         installmentCourseId: courseIds[0],
         installmentTotalMinor,
         installmentPaidMinorBefore: installmentPaidMinor,
+        installmentPaidGrossMinorBefore: Number(installmentEnrollment?.installmentPaidGrossMinor ?? installmentPaidMinor),
+        installmentBaseAmountMinor: installmentAmountMinor,
+        installmentRemainingGrossMinor,
         installmentNumber: (installmentEnrollment?.installmentPaymentOrderIds?.length || 0) + 1,
         installmentSettlementPending: true,
       } : {}),
@@ -569,13 +694,12 @@ export async function createPaymentOrder(request, response, next) {
         throw makeError('Your next installment is not due yet. Reload the course to see the due date.', 409);
       }
       if (!Number.isSafeInteger(currentRemainingMinor) || currentRemainingMinor <= 0
-        || getInstallmentAmountMinor(currentRemainingMinor) !== order.amountMinor) {
+        || getInstallmentAmountMinor(currentRemainingMinor) !== order.installmentBaseAmountMinor) {
         throw makeError('Your installment balance changed. Reload the course and try again.', 409);
       }
       order.installmentNumber = (currentEnrollment?.installmentPaymentOrderIds?.length || 0) + 1;
     }
     if (billingDetails) {
-      const billingSettings = await getBillingSettings();
       order.billingDetails = billingDetails;
       order.purchaseSnapshot = createImmutablePurchaseSnapshot(order, billingDetails, billingSettings);
       order.purchaseSnapshot.configVersion = billingSettings.version || 1;
@@ -584,12 +708,13 @@ export async function createPaymentOrder(request, response, next) {
       await database.collection('orders').insertOne(order);
     } catch (error) {
       if (error.code !== 11000 || paymentMode !== 'installment') throw error;
-      const pendingOrder = await database.collection('orders').findOne({
-        userId: user._id,
-        installmentCourseId: courseIds[0],
-        installmentPlan: true,
-        status: 'pending',
-      });
+      const pendingOrder = await findCurrentPendingInstallmentOrder(
+        database,
+        user._id,
+        courseIds[0],
+        installmentAmountMinor,
+        taxSummary,
+      );
       if (!pendingOrder) throw error;
       return response.status(201).json({
         keyId: process.env.RAZORPAY_KEY_ID,
@@ -598,8 +723,16 @@ export async function createPaymentOrder(request, response, next) {
           subtotal,
           discount: 0,
           amount: pendingOrder.amount,
+          tax: pendingOrder.taxSummary,
           courseTitles: pendingOrder.courseTitles,
           itemTitles: pendingOrder.itemTitles,
+          installment: {
+            amount: pendingOrder.amount,
+            number: pendingOrder.installmentNumber,
+            total: installmentTotalMinor / 100,
+            remaining: installmentRemainingMinor / 100,
+            nextDueAt: installmentEnrollment?.nextInstallmentDueAt || null,
+          },
         },
       });
     }
@@ -618,6 +751,7 @@ export async function createPaymentOrder(request, response, next) {
         subtotal,
         discount,
         amount,
+        tax: taxSummary,
         courseTitles: order.courseTitles,
         itemTitles: order.itemTitles,
         ...(order.installmentPlan ? {

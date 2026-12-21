@@ -8,13 +8,12 @@ import ReactCrop, { centerCrop, makeAspectCrop } from 'react-image-crop';
 import 'react-image-crop/dist/ReactCrop.css';
 import { apiRequest, downloadAdminFile, getAdminBlob } from '../services/api.js';
 import { getAdminToken } from '../auth/adminSession.js';
+import { formatCourseTitle } from '../utils/courseTitle.js';
+import CourseTitle from '../components/CourseTitle.jsx';
 
 const AdminLiveClassManagement = lazy(() => import('../features/live-classes/AdminLiveClassManagement.jsx'));
 
-/* ------------------------------------------------------------------ */
-/*  Constants                                                          */
-/* ------------------------------------------------------------------ */
-
+ 
 const emptyCourse = {
   title: '', cardDescription: '', category: 'Design', level: '',
   courseType: 'online', duration: '', hours: '', lessons: 0,
@@ -1817,21 +1816,13 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
                         <img alt="" className="block h-auto w-full bg-slate-100" loading="lazy" src={course.image} />
                         <div className="flex flex-1 flex-col p-3">
                           <div className="mb-2 flex items-start justify-between gap-2">
-                            <h3 className="m-0 line-clamp-2 min-h-9 font-[Manrope,sans-serif] text-sm font-bold leading-[18px] text-slate-900" title={course.title}>{course.title}</h3>
+                            <h3 className="m-0 line-clamp-2 min-h-9 font-[Manrope,sans-serif] text-sm font-bold leading-[18px] text-slate-900" title={formatCourseTitle(course.title, course)}><CourseTitle title={course.title} course={course} /></h3>
                             <Badge tone={statusTone(course.status || 'published')}>{course.status || 'published'}</Badge>
                           </div>
                           <dl className="m-0 grid gap-1.5 text-sm">
                             <div className="flex min-w-0 items-start justify-between gap-2">
                               <dt className="text-xs font-medium text-slate-500">Level</dt>
                               <dd className="m-0 text-right text-xs font-semibold text-slate-800">{course.level}</dd>
-                            </div>
-                            <div className="flex items-center justify-between gap-2">
-                              <dt className="text-xs font-medium text-slate-500">Course mode</dt>
-                              <dd className="m-0">
-                                <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-700">
-                                  {course.courseType === 'offline' ? 'Offline' : 'Online'}
-                                </span>
-                              </dd>
                             </div>
                             <div className="flex items-center justify-between gap-2">
                               <dt className="text-xs font-medium text-slate-500">Duration</dt>
@@ -2033,7 +2024,7 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
                                 <div className="flex min-w-0 items-center gap-3">
                                   <img alt="" className="size-10 shrink-0 bg-slate-100 object-cover" loading="lazy" src={course.image} />
                                   <span className="min-w-0">
-                                    <span className="block truncate font-semibold text-slate-900" title={course.title}>{course.title}</span>
+                                    <span className="block truncate font-semibold text-slate-900" title={formatCourseTitle(course.title, course)}><CourseTitle title={course.title} course={course} /></span>
                                     <span className="block truncate text-xs text-slate-500">ID: {course.id}</span>
                                   </span>
                                 </div>
@@ -3552,7 +3543,7 @@ function CourseDetailsManager({ courses, onRefresh }) {
                     onClick={() => openCourseDetails(course.id)}
                     type="button"
                   >
-                    {course.title}
+                    <CourseTitle title={course.title} course={course} />
                   </button>
                   <div className="mt-0.5 text-xs text-slate-500">{[course.category, course.level].filter(Boolean).join(' · ') || 'Course'}</div>
                 </Cell>
@@ -3586,7 +3577,7 @@ function CourseDetailsManager({ courses, onRefresh }) {
       <header className="flex flex-wrap items-center gap-3">
         <button className={softButtonClass} onClick={returnToCourseList} type="button"><ChevronLeft size={16} />All courses</button>
         <div className="min-w-0 flex-1">
-          <h2 className="m-0 truncate font-[Manrope,sans-serif] text-xl font-bold text-slate-900">{selectedCourse.title}</h2>
+          <h2 className="m-0 truncate font-[Manrope,sans-serif] text-xl font-bold text-slate-900"><CourseTitle title={selectedCourse.title} course={selectedCourse} /></h2>
           <p className="m-0 mt-0.5 text-xs text-slate-500">Use Add or Update to edit a section, then save all changes with the button below.</p>
         </div>
         <Badge tone={statusTone(selectedCourse.status || 'published')}>{selectedCourse.status || 'published'}</Badge>
@@ -3835,6 +3826,13 @@ function AdminOperationsPage({ courses, learners, onRefresh, panel, onPanelChang
   const [settings, setSettings] = useState({ supportEmail: '', integrations: {} });
   const [editingSupportEmail, setEditingSupportEmail] = useState(false);
   const [settingsCategory, setSettingsCategory] = useState('');
+  const [billingEnvironment, setBillingEnvironment] = useState('test');
+  const [billingReadiness, setBillingReadiness] = useState(null);
+  const [billingTaxForm, setBillingTaxForm] = useState({
+    registrationStatus: '',
+    ratePercent: '',
+    priceBasis: 'exclusive',
+  });
   const [admins, setAdmins] = useState([]);
   const [adminForm, setAdminForm] = useState({ email: '', password: '', name: '', role: 'course_manager' });
   const [accountEmail, setAccountEmail] = useState('');
@@ -3895,6 +3893,7 @@ function AdminOperationsPage({ courses, learners, onRefresh, panel, onPanelChang
       if (['owner', 'finance'].includes(role)) requests.push(loadOrders());
       if (['owner', 'course_manager', 'finance'].includes(role)) requests.push(loadCoupons());
       if (['owner', 'course_manager'].includes(role)) requests.push(loadPromotions());
+      if (role === 'owner') requests.push(loadSettings());
     }
     if (panel === 'content') requests.push(loadContent());
     if (panel === 'support') {
@@ -4017,7 +4016,16 @@ function AdminOperationsPage({ courses, learners, onRefresh, panel, onPanelChang
     try {
       const data = await apiRequest('/api/admin/platform/settings');
       const supportEmail = data.settings?.supportEmail || '';
+      const tax = data.billing?.tax || {};
+      const rateBasisPoints = Number(tax.rateBasisPoints);
       setSettings({ supportEmail, integrations: data.integrations || {} });
+      setBillingEnvironment(data.billing?.environment || 'test');
+      setBillingReadiness(data.billingReadiness || null);
+      setBillingTaxForm({
+        registrationStatus: tax.registrationStatus || '',
+        ratePercent: Number.isSafeInteger(rateBasisPoints) ? String(rateBasisPoints / 100) : '',
+        priceBasis: tax.priceBasis || 'exclusive',
+      });
       setEditingSupportEmail(!supportEmail);
     } catch (requestError) { if (requestError.status !== 403) setError(requestError.message); }
   }
@@ -4221,6 +4229,24 @@ function AdminOperationsPage({ courses, learners, onRefresh, panel, onPanelChang
       body: JSON.stringify({ settings: { supportEmail: settings.supportEmail } }),
     }), 'Platform settings saved.', loadSettings);
     if (result) setEditingSupportEmail(false);
+  }
+
+  async function saveBillingTaxSettings(event) {
+    event.preventDefault();
+    const rateBasisPoints = billingTaxForm.registrationStatus === 'registered'
+      ? Math.round(Number(billingTaxForm.ratePercent) * 100)
+      : 0;
+    await perform(() => apiRequest('/api/admin/platform/settings/billing-tax', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        tax: {
+          registrationStatus: billingTaxForm.registrationStatus,
+          rateBasisPoints,
+          priceBasis: billingTaxForm.priceBasis,
+        },
+      }),
+    }), 'Checkout tax settings saved.', loadSettings);
   }
 
   async function requestEmailOtp(event) {
@@ -4479,7 +4505,7 @@ function AdminOperationsPage({ courses, learners, onRefresh, panel, onPanelChang
                             tabIndex={transferCourseMenuOpen ? 0 : -1}
                             type="button"
                           >
-                            <span className="truncate">{course.title}</span>
+                            <span className="truncate"><CourseTitle title={course.title} course={course} /></span>
                             {String(course.id) === transferCourseId && <Check aria-hidden="true" className="shrink-0" size={16} />}
                           </button>
                         ))}
@@ -4541,7 +4567,7 @@ function AdminOperationsPage({ courses, learners, onRefresh, panel, onPanelChang
                     <label className="flex min-w-0 items-center justify-between gap-2 bg-white px-2.5 py-2 text-xs font-medium text-slate-600">
                       <span className="shrink-0">Course</span>
                       <select className="min-w-0 flex-1 border-0 bg-transparent p-0 text-left text-xs text-slate-900 outline-none focus:ring-0" onChange={(event) => setFilters({ ...filters, courseId: event.target.value })} value={filters.courseId}>
-                        <option value="">All courses</option>{courses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}
+                        <option value="">All courses</option>{courses.map((course) => <option key={course.id} value={course.id}>{formatCourseTitle(course.title, course)}</option>)}
                       </select>
                     </label>
                     <label className="flex min-w-0 items-center justify-between gap-2 bg-white px-2.5 py-2 text-xs font-medium text-slate-600">
@@ -4597,7 +4623,7 @@ function AdminOperationsPage({ courses, learners, onRefresh, panel, onPanelChang
 
           <div className="grid gap-4 xl:grid-cols-2">
             <DataTable className="!rounded-none" compact headers={['Course', 'Category', 'Enrollments']} title="Popular courses">
-              {(analytics?.popularCourses || []).map((item) => <tr key={item.courseId}><Cell className="font-semibold text-slate-900">{item.title}</Cell><Cell>{item.category}</Cell><Cell>{item.enrollments}</Cell></tr>)}
+              {(analytics?.popularCourses || []).map((item) => <tr key={item.courseId}><Cell className="font-semibold text-slate-900"><CourseTitle title={item.title} course={item} /></Cell><Cell>{item.category}</Cell><Cell>{item.enrollments}</Cell></tr>)}
               {!analytics?.popularCourses?.length && <EmptyRow cols={3}>No popular courses in the selected range.</EmptyRow>}
             </DataTable>
             <DataTable className="!rounded-none" compact headers={['Learner', 'Email or phone', 'Joined']} title="Recent sign-ups">
@@ -4623,7 +4649,7 @@ function AdminOperationsPage({ courses, learners, onRefresh, panel, onPanelChang
           <div className="space-y-4">
             <Card title="Course structure">
               <div className="space-y-4">
-                <label className={labelClass}>Course<select className={inputClass} onChange={(event) => setSelectedCourseId(event.target.value)} value={selectedCourseId}><option value="">Choose a course</option>{courses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select></label>
+                <label className={labelClass}>Course<select className={inputClass} onChange={(event) => setSelectedCourseId(event.target.value)} value={selectedCourseId}><option value="">Choose a course</option>{courses.map((course) => <option key={course.id} value={course.id}>{formatCourseTitle(course.title, course)}</option>)}</select></label>
                 {selectedCourse && <p className="m-0 flex items-center gap-2 rounded-lg bg-violet-50 px-3 py-2 text-xs leading-5 text-violet-800">Status: <Badge tone={statusTone(selectedCourse.status || 'published')}>{selectedCourse.status || 'published'}</Badge></p>}
                 {selectedCourse && <p className="m-0 text-xs leading-5 text-slate-500">Use the Courses page to publish, draft, or archive a course.</p>}
                 <form className="space-y-3 border-t border-slate-100 pt-4" onSubmit={createSection}>
@@ -4801,7 +4827,7 @@ function AdminOperationsPage({ courses, learners, onRefresh, panel, onPanelChang
             <Card className="!rounded-none" description="Select a learner from the list first" title="Grant course access">
               <form className="space-y-4" onSubmit={manualEnroll}>
                 <Field className="!rounded-none" label="Learner ID (select a learner)" onChange={(learnerId) => setLearnerForm({ ...learnerForm, learnerId })} required value={learnerForm.learnerId} />
-                <label className={labelClass}>Published course<select className={`${inputClass} !rounded-none`} onChange={(event) => setLearnerForm({ ...learnerForm, courseId: event.target.value })} required value={learnerForm.courseId}><option value="">Select a course</option>{courses.filter((course) => course.status === 'published' || !course.status).map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select></label>
+                <label className={labelClass}>Published course<select className={`${inputClass} !rounded-none`} onChange={(event) => setLearnerForm({ ...learnerForm, courseId: event.target.value })} required value={learnerForm.courseId}><option value="">Select a course</option>{courses.filter((course) => course.status === 'published' || !course.status).map((course) => <option key={course.id} value={course.id}>{formatCourseTitle(course.title, course)}</option>)}</select></label>
                 <button className={`${buttonClass} !rounded-none w-full`}>Enroll learner</button>
               </form>
             </Card>
@@ -4826,6 +4852,63 @@ function AdminOperationsPage({ courses, learners, onRefresh, panel, onPanelChang
       {panel === 'payments' && (
         <div className="space-y-6">
           <div className="grid gap-6 xl:grid-cols-2">
+            {role === 'owner' && (
+              <Card description={`Controls checkout tax for the ${billingEnvironment} environment`} icon={Wallet} sharpCorners title="Checkout tax configuration">
+                <form className="space-y-4" onSubmit={saveBillingTaxSettings}>
+                  <label className={labelClass}>
+                    Tax registration status
+                    <select
+                      className={`${inputClass} !rounded-none`}
+                      onChange={(event) => setBillingTaxForm((current) => ({
+                        ...current,
+                        registrationStatus: event.target.value,
+                        ratePercent: event.target.value === 'not_registered' ? '0' : current.ratePercent,
+                      }))}
+                      required
+                      value={billingTaxForm.registrationStatus}
+                    >
+                      <option value="">Select registration status</option>
+                      <option value="registered">Registered</option>
+                      <option value="not_registered">Not registered</option>
+                    </select>
+                  </label>
+                  <Field
+                    disabled={billingTaxForm.registrationStatus !== 'registered'}
+                    label="Tax rate (%)"
+                    max="100"
+                    min="0"
+                    onChange={(ratePercent) => setBillingTaxForm({ ...billingTaxForm, ratePercent })}
+                    required={billingTaxForm.registrationStatus === 'registered'}
+                    step="0.01"
+                    type="number"
+                    value={billingTaxForm.ratePercent}
+                  />
+                  <label className={labelClass}>
+                    Course price basis
+                    <select
+                      className={`${inputClass} !rounded-none`}
+                      onChange={(event) => setBillingTaxForm({ ...billingTaxForm, priceBasis: event.target.value })}
+                      required
+                      value={billingTaxForm.priceBasis}
+                    >
+                      <option value="exclusive">Tax added to course price</option>
+                      <option value="inclusive">Tax included in course price</option>
+                    </select>
+                  </label>
+                  <p className="m-0 text-xs leading-5 text-slate-500">
+                    For full-payment checkouts, the configured rate is included in totals and the Razorpay charge after a learner selects a state. Confirm your applicable tax rate before saving.
+                  </p>
+                  {billingReadiness && !billingReadiness.ready && (
+                    <p className="m-0 text-xs leading-5 text-amber-700">
+                      Checkout tax is saved separately; invoice readiness also requires tax category, seller, and document settings.
+                    </p>
+                  )}
+                  <button className={`${buttonClass} !rounded-none`} disabled={busy || !billingTaxForm.registrationStatus}>
+                    {busy ? 'Saving…' : 'Save tax settings'}
+                  </button>
+                </form>
+              </Card>
+            )}
             <Card description="Offer a percentage or fixed discount" icon={BadgePercent} sharpCorners title="Create discount coupon">
               <OperationsForm onSubmit={createCoupon}>
                 <Field className="!rounded-none" label="Coupon code" onChange={(code) => setCouponForm({ ...couponForm, code: code.toUpperCase() })} required value={couponForm.code} />
@@ -4840,7 +4923,7 @@ function AdminOperationsPage({ courses, learners, onRefresh, panel, onPanelChang
             <Card description="Show a banner for a course during a time window" icon={Megaphone} sharpCorners title="Schedule promotion">
               <OperationsForm onSubmit={schedulePromotion}>
                 <Field className="!rounded-none" label="Promotion title" onChange={(title) => setPromotionForm({ ...promotionForm, title })} required value={promotionForm.title} />
-                <label className={labelClass}>Course<select className={`${inputClass} !rounded-none`} onChange={(event) => setPromotionForm({ ...promotionForm, courseId: event.target.value })} required value={promotionForm.courseId}><option value="">Select course</option>{courses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select></label>
+                <label className={labelClass}>Course<select className={`${inputClass} !rounded-none`} onChange={(event) => setPromotionForm({ ...promotionForm, courseId: event.target.value })} required value={promotionForm.courseId}><option value="">Select course</option>{courses.map((course) => <option key={course.id} value={course.id}>{formatCourseTitle(course.title, course)}</option>)}</select></label>
                 <Field className="!rounded-none" label="Starts" onChange={(startsAt) => setPromotionForm({ ...promotionForm, startsAt })} required type="date" value={promotionForm.startsAt} />
                 <Field className="!rounded-none" label="Ends" onChange={(endsAt) => setPromotionForm({ ...promotionForm, endsAt })} required type="date" value={promotionForm.endsAt} />
                 <div className="sm:col-span-2">

@@ -1,5 +1,7 @@
 import React from 'react';
 import { ArrowRight, Clock3, MoreHorizontal, ShoppingCart, Star } from 'lucide-react';
+import { formatCourseTitle } from '../../../utils/courseTitle.js';
+import CourseTitle from '../../landing/components/CourseTitle.jsx';
 
 function CourseCard({ course, onAddToCart, onBuyNow, onContinue }) {
   const durationFacts = [
@@ -15,7 +17,7 @@ function CourseCard({ course, onAddToCart, onBuyNow, onContinue }) {
       <div className="course-image-wrap relative">
         <img className="course-image object-contain bg-slate-100" src={course.image} alt="" loading="lazy" />
         <span className={`course-category ${course.color}`}>{course.category}</span>
-        <button className="course-more" aria-label={`More about ${course.title}`} onClick={onAddToCart}>
+        <button className="course-more" aria-label={`More about ${formatCourseTitle(course.title, course)}`} onClick={onAddToCart}>
           <MoreHorizontal size={18} />
         </button>
       </div>
@@ -27,7 +29,7 @@ function CourseCard({ course, onAddToCart, onBuyNow, onContinue }) {
           <span className="level-dot">·</span>
           <span>{course.level}</span>
         </div>
-        <h3>{course.title}</h3>
+        <h3><CourseTitle title={course.title} course={course} /></h3>
         {durationFacts.length > 0 && (
           <div className="course-facts">
             {durationFacts.map(([label, value]) => (

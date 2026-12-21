@@ -6,6 +6,7 @@ import {
 import Navbar from '../../landing/components/Navbar.jsx';
 import Footer from '../../landing/components/Footer.jsx';
 import { getJson } from '../../../services/api.js';
+import CourseTitle from '../../landing/components/CourseTitle.jsx';
 
 function sameDay(first, second) {
   return first.getFullYear() === second.getFullYear()
@@ -137,7 +138,7 @@ function ClassCard({ item, onDetails }) {
           )}
       </div>
       <div className="flex flex-1 flex-col p-4">
-        <p className="m-0 text-[13px] font-bold uppercase tracking-[.08em] text-[#7A1F2B]">{item.courseTitle || 'Course'}</p>
+        <p className="m-0 text-[13px] font-bold uppercase tracking-[.08em] text-[#7A1F2B]"><CourseTitle title={item.courseTitle || 'Course'} course={item} /></p>
         <div className="mt-1.5 flex items-start justify-between gap-2">
           <h2 className="m-0 line-clamp-2 font-[Manrope] text-[18px] font-bold leading-[1.3] text-[#112e49]">{item.title}</h2>
           {live && (
@@ -384,7 +385,7 @@ export default function LiveClassesPage() {
           <section className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <p className="m-0 text-xs font-bold uppercase tracking-[.12em] text-[#7A1F2B]">{selected.courseTitle}</p>
+                <p className="m-0 text-xs font-bold uppercase tracking-[.12em] text-[#7A1F2B]"><CourseTitle title={selected.courseTitle} course={selected} /></p>
                 <h2 id="class-details-title" className="mt-2 font-[Manrope] text-xl font-extrabold">{selected.title}</h2>
               </div>
               <button type="button" className="grid size-9 shrink-0 place-items-center rounded-full border border-slate-200 text-slate-600" onClick={() => setSelected(null)} aria-label="Close details"><X size={18} /></button>

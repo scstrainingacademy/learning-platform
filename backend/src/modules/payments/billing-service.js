@@ -125,34 +125,82 @@ export async function saveBillingSettings(environmentName, values, actorEmail) {
   return { ...next, version };
 }
 
+export function calculateConfiguredTax(subtotalMinor, discountMinor, settings) {
+  if (!Number.isSafeInteger(subtotalMinor) || subtotalMinor < 0
+    || !Number.isSafeInteger(discountMinor) || discountMinor < 0) {
+    throw new RangeError('Checkout subtotal and discount must be non-negative safe integers.');
+  }
+  const taxSettings = settings.tax || {};
+  const rateBasisPoints = Number(taxSettings.rateBasisPoints);
+  const priceBasis = taxSettings.priceBasis;
+  const registered = taxSettings.registrationStatus === 'registered';
+  const notRegistered = taxSettings.registrationStatus === 'not_registered';
+  const validRate = Number.isSafeInteger(rateBasisPoints)
+    && rateBasisPoints >= 0
+    && Number.isSafeInteger(10000 + rateBasisPoints);
+  const validPriceBasis = ['exclusive', 'inclusive'].includes(priceBasis);
+  const configured = validPriceBasis && (notRegistered || (registered && validRate));
+  const taxApplicable = registered && rateBasisPoints > 0;
+  const grossMinor = Math.max(0, subtotalMinor - discountMinor);
+  if (!configured || !taxApplicable) {
+    return {
+      configured,
+      taxApplicable: false,
+      rateBasisPoints: configured && registered ? rateBasisPoints : 0,
+      priceBasis: configured ? priceBasis : null,
+      taxableMinor: grossMinor,
+      taxMinor: 0,
+      grossMinor,
+    };
+  }
+  if (priceBasis === 'exclusive') {
+    return {
+      configured,
+      taxApplicable,
+      rateBasisPoints,
+      priceBasis,
+      ...calculateExclusiveTax(grossMinor, rateBasisPoints),
+    };
+  }
+  const taxableMinor = integerMultiplyRound(10000, 10000 + rateBasisPoints, grossMinor);
+  return {
+    configured,
+    taxApplicable,
+    rateBasisPoints,
+    priceBasis,
+    taxableMinor,
+    taxMinor: grossMinor - taxableMinor,
+    grossMinor,
+  };
+}
+
 export function createImmutablePurchaseSnapshot(order, billingDetails, settings) {
-  const subtotalMinor = Math.round(Number(order.subtotal || 0) * 100);
-  const discountMinor = Math.round(Number(order.discount || 0) * 100);
+  const isInstallment = order.installmentPlan === true;
+  const installmentBaseAmountMinor = Number(order.installmentBaseAmountMinor ?? order.amountMinor);
+  const subtotalMinor = isInstallment && Number.isSafeInteger(installmentBaseAmountMinor)
+    ? installmentBaseAmountMinor
+    : Math.round(Number(order.subtotal || 0) * 100);
+  const discountMinor = isInstallment ? 0 : Math.round(Number(order.discount || 0) * 100);
   const amountMinor = order.installmentPlan
     ? Number(order.amountMinor)
     : Math.round(Number(order.amount || 0) * 100);
-  const rateBasisPoints = Number(settings.tax?.rateBasisPoints);
-  let taxableMinor = Math.max(0, subtotalMinor - discountMinor);
-  let taxMinor = 0;
-  let grossMinor = taxableMinor;
+  const hasSavedTaxAmounts = order.taxSummary
+    && Number.isSafeInteger(order.taxSummary.taxableMinor)
+    && Number.isSafeInteger(order.taxSummary.taxMinor)
+    && Number.isSafeInteger(order.taxSummary.grossMinor);
+  const taxAmounts = hasSavedTaxAmounts
+    ? {
+      configured: order.taxSummary.configured === true,
+      taxApplicable: order.taxSummary.taxApplicable === true,
+      rateBasisPoints: Number(order.taxSummary.rateBasisPoints) || 0,
+      priceBasis: order.taxSummary.priceBasis || null,
+      taxableMinor: order.taxSummary.taxableMinor,
+      taxMinor: order.taxSummary.taxMinor,
+      grossMinor: order.taxSummary.grossMinor,
+    }
+    : calculateConfiguredTax(subtotalMinor, discountMinor, settings);
+  const { rateBasisPoints, taxableMinor, taxMinor, grossMinor } = taxAmounts;
   let taxBreakdown = [];
-  if (!order.installmentPlan
-    && settings.tax?.registrationStatus === 'registered'
-    && Number.isSafeInteger(rateBasisPoints)
-    && rateBasisPoints > 0
-    && settings.tax?.priceBasis === 'exclusive') {
-    const tax = calculateExclusiveTax(taxableMinor, rateBasisPoints);
-    taxMinor = tax.taxMinor;
-    grossMinor = tax.grossMinor;
-  } else if (!order.installmentPlan
-    && settings.tax?.registrationStatus === 'registered'
-    && Number.isSafeInteger(rateBasisPoints)
-    && rateBasisPoints > 0
-    && settings.tax?.priceBasis === 'inclusive') {
-    const denominator = 10000 + rateBasisPoints;
-    taxableMinor = integerMultiplyRound(denominator, 10000, taxableMinor);
-    taxMinor = grossMinor - taxableMinor;
-  }
   if (taxMinor > 0) {
     const intraState = String(billingDetails.stateCode || '') === String(settings.seller?.stateCode || '');
     if (intraState) {
@@ -175,7 +223,13 @@ export function createImmutablePurchaseSnapshot(order, billingDetails, settings)
     },
     billingRecipient: billingDetails,
     items: [
-      ...(order.courseItems || []).map((item) => ({ type: 'course', id: item.courseId, description: item.title, quantity: 1, unitPrice: item.price })),
+      ...(order.courseItems || []).map((item) => ({
+        type: isInstallment ? 'course-installment' : 'course',
+        id: item.courseId,
+        description: isInstallment ? `${item.title} - installment ${order.installmentNumber || 1}` : item.title,
+        quantity: 1,
+        unitPrice: isInstallment ? installmentBaseAmountMinor / 100 : item.price,
+      })),
       ...(order.mockInterviewItems || []).map((item) => ({ type: 'mock-interview', id: item.mockInterviewId, description: item.title, quantity: 1, unitPrice: item.price })),
     ],
     currency: order.currency || 'INR',
@@ -193,7 +247,9 @@ export function createImmutablePurchaseSnapshot(order, billingDetails, settings)
       totalMinor: Number(order.installmentTotalMinor),
       number: Number(order.installmentNumber || 1),
       amountMinor: Number(order.amountMinor),
+      baseAmountMinor: installmentBaseAmountMinor,
       paidMinor: Number(order.installmentPaidMinorBefore || 0),
+      paidGrossMinor: Number(order.installmentPaidGrossMinorBefore || 0),
     } : null,
   };
 }

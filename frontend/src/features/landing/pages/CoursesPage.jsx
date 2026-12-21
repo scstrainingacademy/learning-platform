@@ -5,6 +5,8 @@ import Footer from '../components/Footer.jsx';
 import Navbar from '../components/Navbar.jsx';
 import { addToCart, getCart, subscribeToCart } from '../../../services/cart.js';
 import { getJson } from '../../../services/api.js';
+import { formatCourseTitle } from '../../../utils/courseTitle.js';
+import CourseTitle from '../components/CourseTitle.jsx';
 
 function CourseDescription({ description }) {
   const textRef = useRef(null);
@@ -97,15 +99,12 @@ function CourseCard({ course, enrolled = false, isInCart = false, onAddToCart, o
             ? <span className="rounded-full bg-[#f1effb] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#6048b7]">Interview</span>
             : <>
                 <span className="rounded-full bg-[#f1effb] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#6048b7]">{course.level}</span>
-                <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-700">
-                  {course.courseType === 'offline' ? 'Offline' : 'Online'}
-                </span>
               </>}
         </div>}
         <h3 className={`${enrolled ? 'mt-1' : 'mt-2.5'} font-[Manrope] text-[15px] font-bold leading-[1.2] text-[#112e49]`}>
           {enrolled ? 'Continue with your course' : courseDetailsPath
-            ? <Link className="text-inherit no-underline hover:text-[#7A1F2B]" to={courseDetailsPath}>{course.title}</Link>
-            : course.title}
+            ? <Link className="text-inherit no-underline hover:text-[#7A1F2B]" to={courseDetailsPath}><CourseTitle title={course.title} course={course} /></Link>
+            : <CourseTitle title={course.title} course={course} />}
         </h3>
         {!enrolled && (course.productType === 'mock-interview'
           ? <div className="mt-1.5 space-y-0.5 text-xs leading-5 text-[#687789]">
@@ -212,6 +211,7 @@ function CoursesPage() {
   const [cartError, setCartError] = useState('');
   const visibleCatalog = useMemo(() => catalogCourses.map((course) => ({
     ...course,
+    title: formatCourseTitle(course.title, course),
     cartId: `catalog-${course.id}`,
     productType: 'course',
     type: course.category,

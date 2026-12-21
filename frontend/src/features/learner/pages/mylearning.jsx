@@ -4,6 +4,7 @@ import { ArrowRight, BookOpen, LoaderCircle, MoreVertical, Star, X } from 'lucid
 import Navbar from '../../landing/components/Navbar.jsx';
 import Footer from '../../landing/components/Footer.jsx';
 import { deleteJson, getJson, postJson } from '../../../services/api.js';
+import CourseTitle from '../../landing/components/CourseTitle.jsx';
 
 const ratingLabel = (value) => {
   if (value <= 0.5) return 'Poor';
@@ -266,7 +267,7 @@ function MyLearning() {
                     </div>
                     <div className="pt-2.5">
                       <Link className="block no-underline" to={`/courses/${course.id}`}>
-                        <h3 className="m-0 line-clamp-2 font-[Manrope] text-[15px] font-bold leading-[1.3] text-slate-900">{course.title}</h3>
+                        <h3 className="m-0 line-clamp-2 font-[Manrope] text-[15px] font-bold leading-[1.3] text-slate-900"><CourseTitle title={course.title} course={course} /></h3>
                       </Link>
                       {course.installment?.remaining > 0 && <p className="mb-0 mt-2 text-xs text-[#7A1F2B]">
                         ₹{Number(course.installment.remaining).toLocaleString('en-IN')} installment balance · <Link className="font-semibold text-[#7A1F2B]" to={`/courses/${course.id}`}>View payment</Link>

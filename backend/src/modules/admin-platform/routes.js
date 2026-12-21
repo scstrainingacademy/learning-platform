@@ -10,7 +10,7 @@ import {
   createLesson, createManualEnrollment, createPromotion, deleteContent, deleteCourseSection,
   createReview, deleteLesson, deletePromotion, deleteReview, deleteSupportTicket, exportReport, getAnalytics, importCourses,
   listContent, listCourseSections, listCoupons, listPromotions, listPublicContent,
-  listReviews, listReviewsPublic, listSettings, listSupportTickets,
+  listReviews, listReviewsPublic, listSettings, listSupportTickets, saveBillingTaxSettings,
   revokeEnrollment, saveSettings,
   sendCampaign, transferEnrollment, updateContent, uploadBannerImage, validateCoupon,
   updateCoupon, updateCourseSection, updateLesson, updateSupportTicket, verifySupportTicketIdentity,
@@ -98,6 +98,7 @@ adminRouter.delete('/promotions/:id', requireAdminRoles('owner', 'course_manager
 
 adminRouter.get('/settings', requireAdminRoles('owner'), listSettings);
 adminRouter.put('/settings', requireAdminRoles('owner'), saveSettings);
+adminRouter.put('/settings/billing-tax', requireAdminRoles('owner'), saveBillingTaxSettings);
 adminRouter.post('/content-banner-image', requireAdminRoles('owner', 'course_manager', 'support'), bannerImageUpload.single('image'), uploadBannerImage);
 adminRouter.get('/content/:type', requireAdminRoles('owner', 'course_manager', 'support'), listContent);
 adminRouter.post('/content/:type', requireAdminRoles('owner', 'course_manager', 'support'), createContent);
