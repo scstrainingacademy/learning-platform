@@ -191,7 +191,7 @@ function RefundPolicyPage() {
                 <li><strong>Email:</strong> <a href="mailto:support@scstrainingacademy.com">support@scstrainingacademy.com</a></li>
                 <li><strong>Contact Number:</strong> [XX-XXXXXXXXXX]</li>
                 <li><strong>Grievance Officer:</strong> [XXXXXX XXXXX]</li>
-                <li><strong>Support Portal:</strong> <a href="/support">www.scstrainingacademy.com/support</a></li>
+                <li><strong>Support Portal:</strong> <a className="break-all" href="/support">www.scstrainingacademy.com/support</a></li>
               </ul>
             </RefundSection>
           </article>
