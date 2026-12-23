@@ -1,6 +1,6 @@
 # Skillpath — Training Platform
 
-The project is a three-application npm workspace. Frontend and backend source is grouped by feature, while app entry points, shared services, and static assets have dedicated locations:
+The  project is a three-application npm workspace. Frontend and backend source is grouped by feature, while app entry points, shared services, and static assets have dedicated locations:
 
 ```text
 package.json
