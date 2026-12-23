@@ -576,7 +576,7 @@ export async function listPublicContent(_request, response, next) {
       status: 'published',
       $or: [{ publishAt: null }, { publishAt: { $lte: now } }],
     };
-    const [banners, announcements, faqs, promotions] = await Promise.all([
+    const [banners, announcements, faqs, promotions, teachers] = await Promise.all([
       database.collection('banners').find(publishedNow).sort({ createdAt: -1 }).limit(10).toArray(),
       database.collection('announcements').find(publishedNow).sort({ createdAt: -1 }).limit(20).toArray(),
       database.collection('help_content').find({ type: 'faq', ...publishedNow }).sort({ createdAt: 1 }).limit(100).toArray(),
@@ -590,12 +590,14 @@ export async function listPublicContent(_request, response, next) {
         { $sort: { startsAt: 1 } },
         { $limit: 20 },
       ]).toArray(),
+      database.collection('teachers').find({ status: 'published' }).sort({ featuredOrder: 1, createdAt: -1 }).limit(50).toArray(),
     ]);
     response.json({
       banners: banners.map(({ _id, ...item }) => ({ id: String(_id), ...item })),
       announcements: announcements.map(({ _id, ...item }) => ({ id: String(_id), ...item })),
       faqs: faqs.map(({ _id, ...item }) => ({ id: String(_id), ...item })),
       promotions: promotions.map(({ _id, ...item }) => ({ id: String(_id), ...item })),
+      teachers: teachers.map(({ _id, ...item }) => ({ id: String(_id), ...item })),
     });
   } catch (error) {
     next(error);
@@ -653,7 +655,7 @@ export async function listContent(request, response, next) {
   try {
     const database = await initializeCatalog();
     const collectionName = String(request.params.type || '');
-    const collections = { banners: 'banners', announcements: 'announcements', help: 'help_content', templates: 'email_templates' };
+    const collections = { banners: 'banners', announcements: 'announcements', help: 'help_content', templates: 'email_templates', teachers: 'teachers' };
     if (!collections[collectionName]) return sendError(response, 400, 'Unknown content type.');
     const collection = database.collection(collections[collectionName]);
     const filter = collectionName === 'help' ? {} : {};
@@ -694,8 +696,39 @@ export async function uploadBannerImage(request, response, next) {
 export async function createContent(request, response, next) {
   try {
     const collectionName = String(request.params.type || '');
-    const collections = { banners: 'banners', announcements: 'announcements', help: 'help_content', templates: 'email_templates' };
+    const collections = { banners: 'banners', announcements: 'announcements', help: 'help_content', templates: 'email_templates', teachers: 'teachers' };
     if (!collections[collectionName]) return sendError(response, 400, 'Unknown content type.');
+    if (collectionName === 'teachers') {
+      const name = String(request.body?.name || '').trim();
+      const post = String(request.body?.post || '').trim();
+      const experience = String(request.body?.experience || '').trim();
+      const photo = String(request.body?.photo || '').trim();
+      const status = ['draft', 'published', 'archived'].includes(request.body?.status) ? request.body.status : 'draft';
+      if (!name || name.length > 120) return sendError(response, 400, 'Teacher name is required and must be at most 120 characters.');
+      if (!post || post.length > 180) return sendError(response, 400, 'Teacher post is required and must be at most 180 characters.');
+      if (!experience || experience.length > 120) return sendError(response, 400, 'Experience is required and must be at most 120 characters.');
+      if (!photo || !isWebUrl(photo)) return sendError(response, 400, 'A valid teacher photo URL is required.');
+      const featured = request.body?.featured === true;
+      const item = {
+        name,
+        post,
+        experience,
+        photo,
+        featured,
+        featuredOrder: Number.isFinite(Number(request.body?.featuredOrder)) ? Number(request.body.featuredOrder) : 0,
+        title: name,
+        body: post,
+        status,
+        publishAt: parseDate(request.body?.publishAt, 'publishAt') || new Date(),
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        createdBy: request.admin.email,
+      };
+      const database = await initializeCatalog();
+      const result = await database.collection(collections[collectionName]).insertOne(item);
+      await recordAdminAction(request, 'content.created', collectionName, result.insertedId, { title: name });
+      return response.status(201).json({ id: String(result.insertedId), ...item });
+    }
     const title = String(request.body?.title || '').trim();
     const body = String(request.body?.body || '').trim();
     if (!title || title.length > 180 || !body || body.length > 20000) return sendError(response, 400, 'Title and content are required and within the supported size.');
@@ -737,10 +770,34 @@ export async function createContent(request, response, next) {
 export async function updateContent(request, response, next) {
   try {
     const collectionName = String(request.params.type || '');
-    const collections = { banners: 'banners', announcements: 'announcements', help: 'help_content', templates: 'email_templates' };
+    const collections = { banners: 'banners', announcements: 'announcements', help: 'help_content', templates: 'email_templates', teachers: 'teachers' };
     if (!collections[collectionName]) return sendError(response, 400, 'Unknown content type.');
     const _id = safeId(request.params.id, 'Content ID');
     const changes = {};
+    if (collectionName === 'teachers') {
+      if (request.body?.name !== undefined) {
+        const name = String(request.body.name || '').trim();
+        if (!name || name.length > 120) return sendError(response, 400, 'Teacher name is required and must be at most 120 characters.');
+        changes.name = name;
+        changes.title = name;
+      }
+      if (request.body?.post !== undefined) {
+        const post = String(request.body.post || '').trim();
+        if (!post || post.length > 180) return sendError(response, 400, 'Teacher post is required and must be at most 180 characters.');
+        changes.post = post;
+        changes.body = post;
+      }
+      if (request.body?.experience !== undefined) changes.experience = String(request.body.experience || '').trim().slice(0, 120);
+      if (request.body?.photo !== undefined) {
+        const photo = String(request.body.photo || '').trim();
+        if (photo && !isWebUrl(photo)) return sendError(response, 400, 'photo must be an HTTP or HTTPS URL.');
+        changes.photo = photo;
+      }
+      if (request.body?.featured !== undefined) changes.featured = request.body.featured === true;
+      if (request.body?.featuredOrder !== undefined) {
+        changes.featuredOrder = Number.isFinite(Number(request.body.featuredOrder)) ? Number(request.body.featuredOrder) : 0;
+      }
+    }
     if (request.body?.status !== undefined) {
       if (!['draft', 'published', 'archived'].includes(request.body.status)) return sendError(response, 400, 'Invalid content status.');
       changes.status = request.body.status;
@@ -776,7 +833,7 @@ export async function updateContent(request, response, next) {
 export async function deleteContent(request, response, next) {
   try {
     const collectionName = String(request.params.type || '');
-    const collections = { banners: 'banners', announcements: 'announcements', help: 'help_content', templates: 'email_templates' };
+    const collections = { banners: 'banners', announcements: 'announcements', help: 'help_content', templates: 'email_templates', teachers: 'teachers' };
     if (!collections[collectionName]) return sendError(response, 400, 'Unknown content type.');
     const _id = safeId(request.params.id, 'Content ID');
     const database = await initializeCatalog();

@@ -144,7 +144,7 @@ function ImageCropDialog({ file, error, uploading, onCancel, onApply, purpose = 
       if (!blob) throw new Error('Cropped image could not be created.');
       if (blob.size > maxOutputSize) throw new Error(`Cropped image must be smaller than ${Math.floor(maxOutputSize / (1024 * 1024))} MB.`);
       const extension = blob.type === 'image/jpeg' ? 'jpg' : blob.type.split('/')[1] || 'png';
-      const filePrefix = isProfilePhoto ? 'profile-photo' : purpose === 'banner' ? 'banner-crop' : 'cover-crop';
+      const filePrefix = isProfilePhoto ? 'profile-photo' : purpose === 'teacher' ? 'teacher-photo' : purpose === 'banner' ? 'banner-crop' : 'cover-crop';
       await onApply(new File([blob], `${filePrefix}.${extension}`, { type: blob.type }));
     } catch (cropFailure) {
       setCropError(cropFailure.message);
@@ -156,7 +156,7 @@ function ImageCropDialog({ file, error, uploading, onCancel, onApply, purpose = 
       <section className="w-full max-w-3xl overflow-hidden rounded-xl bg-white shadow-2xl">
         <header className="flex items-start justify-between gap-4 border-b border-slate-200 px-5 py-4">
           <div>
-            <h2 className="m-0 text-base font-bold text-slate-900" id="image-crop-title">{isProfilePhoto ? 'Crop and adjust profile photo' : purpose === 'banner' ? 'Crop and adjust banner image' : 'Crop and adjust cover'}</h2>
+                <h2 className="m-0 text-base font-bold text-slate-900" id="image-crop-title">{isProfilePhoto ? 'Crop and adjust profile photo' : purpose === 'teacher' ? 'Crop and adjust teacher photo' : purpose === 'banner' ? 'Crop and adjust banner image' : 'Crop and adjust cover'}</h2>
             <p className="m-0 mt-1 text-xs text-slate-500">{aspect ? 'Course covers use a fixed 16:9 ratio. Resize or move the crop without changing its ratio.' : 'Drag the selection to reposition it, or resize it freely before applying.'}</p>
           </div>
           <button className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" disabled={uploading} onClick={onCancel} type="button" aria-label="Cancel image crop"><X size={18} /></button>
@@ -204,6 +204,7 @@ function getInitialAdminView() {
     'overview',
     'courses',
     'homepage-courses',
+    'teachers',
     'learners',
     'enrollments',
     'live-classes',
@@ -816,6 +817,16 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
   const [imageCropRequest, setImageCropRequest] = useState(null);
   const [imageUploading, setImageUploading] = useState(false);
   const [editingMockInterviewId, setEditingMockInterviewId] = useState(null);
+  const [teachers, setTeachers] = useState([]);
+  const [teacherDrawerOpen, setTeacherDrawerOpen] = useState(false);
+  const [editingTeacherId, setEditingTeacherId] = useState('');
+  const [teacherSaving, setTeacherSaving] = useState(false);
+  const [teacherError, setTeacherError] = useState('');
+  const [teacherPhotoUploading, setTeacherPhotoUploading] = useState(false);
+  const [teacherPhotoMenuOpen, setTeacherPhotoMenuOpen] = useState(false);
+  const [teacherForm, setTeacherForm] = useState({
+    name: '', post: '', experience: '', photo: '', status: 'published', featured: false,
+  });
   const [courseSectionTab, setCourseSectionTab] = useState('courses');
   const [editingSections, setEditingSections] = useState([]);
   const [editingSectionId, setEditingSectionId] = useState('');
@@ -864,7 +875,7 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
       const canManageCatalog = ['owner', 'course_manager'].includes(admin.role);
       const canManageLearners = ['owner', 'course_manager', 'support'].includes(admin.role);
       const canViewEnrollments = ['owner', 'course_manager', 'support', 'finance'].includes(admin.role);
-      const [courseData, mockInterviewData, overviewData, learnerData, enrollmentData, homepageCourses] = await Promise.all([
+      const [courseData, mockInterviewData, overviewData, learnerData, enrollmentData, homepageCourses, teacherData] = await Promise.all([
         canManageCatalog ? apiRequest('/api/courses/admin') : Promise.resolve([]),
         canManageCatalog ? apiRequest('/api/mock-interviews/admin') : Promise.resolve([]),
         apiRequest('/api/admin/overview'),
@@ -873,9 +884,11 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
           : Promise.resolve({ learners: [], page: 1, total: 0 }),
         canViewEnrollments ? apiRequest('/api/admin/enrollments') : Promise.resolve({ enrollments: [] }),
         canManageCatalog ? apiRequest('/api/courses/admin/homepage-featured') : Promise.resolve({ courseIds: [] }),
+        canManageCatalog ? apiRequest('/api/admin/platform/content/teachers') : Promise.resolve({ items: [] }),
       ]);
       setCourses(courseData);
       setMockInterviews(mockInterviewData);
+      setTeachers(teacherData.items || []);
       setHomepageCourseIds(homepageCourses.courseIds);
       setHomepageCourseSelection(homepageCourses.courseIds);
       setOverview(overviewData);
@@ -965,6 +978,104 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
     setEnrollmentLearnerLoading(false);
   };
 
+  const openTeacherDrawer = (teacher = null) => {
+    setEditingTeacherId(teacher?.id || '');
+    setTeacherPhotoMenuOpen(false);
+    setTeacherForm({
+      name: teacher?.name || '',
+      post: teacher?.post || '',
+      experience: teacher?.experience || '',
+      photo: teacher?.photo || '',
+      status: teacher?.status || 'published',
+      featured: teacher?.featured === true,
+    });
+    setTeacherError('');
+    setTeacherDrawerOpen(true);
+  };
+
+  const uploadTeacherPhoto = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+      setTeacherError('Teacher photo must be a JPEG, PNG, or WebP image smaller than 5 MB.');
+      return;
+    }
+    setTeacherError('');
+    setImageCropRequest({ file, target: 'teacher' });
+  };
+
+  const saveTeacher = async (event) => {
+    event.preventDefault();
+    setTeacherSaving(true);
+    setTeacherError('');
+    try {
+      if (teacherForm.featured && !editingTeacherId && teachers.filter((teacher) => teacher.featured).length >= 5) {
+        throw new Error('You can show only 5 teachers on the home page.');
+      }
+      const payload = {
+        ...teacherForm,
+        featuredOrder: teacherForm.featured
+          ? (editingTeacherId
+            ? (teachers.find((teacher) => teacher.id === editingTeacherId)?.featuredOrder || 0)
+            : teachers.filter((teacher) => teacher.featured).length)
+          : 0,
+        publishAt: new Date().toISOString(),
+      };
+      const requestOptions = {
+        method: editingTeacherId ? 'PATCH' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      };
+      const saved = editingTeacherId
+        ? await apiRequest(`/api/admin/platform/content/teachers/${editingTeacherId}`, requestOptions)
+        : await apiRequest('/api/admin/platform/content/teachers', requestOptions);
+      setTeachers((current) => editingTeacherId
+        ? current.map((teacher) => (teacher.id === editingTeacherId ? saved : teacher))
+        : [saved, ...current]);
+      setTeacherDrawerOpen(false);
+      setNotice(editingTeacherId ? 'Teacher updated successfully.' : 'Teacher added successfully.');
+    } catch (saveError) {
+      setTeacherError(saveError.message);
+    } finally {
+      setTeacherSaving(false);
+    }
+  };
+
+  const deleteTeacher = async (teacher) => {
+    if (!window.confirm(`Delete ${teacher.name}?`)) return;
+    try {
+      await apiRequest(`/api/admin/platform/content/teachers/${teacher.id}`, { method: 'DELETE' });
+      setTeachers((current) => current.filter((item) => item.id !== teacher.id));
+      setNotice('Teacher deleted.');
+    } catch (deleteError) {
+      setError(deleteError.message);
+    }
+  };
+
+  const toggleTeacherHomepage = async (teacher) => {
+    const featuredTeachers = teachers.filter((item) => item.featured);
+    if (!teacher.featured && featuredTeachers.length >= 5) {
+      setError('You can show only 5 teachers on the home page.');
+      return;
+    }
+    const nextFeatured = !teacher.featured;
+    const nextOrder = nextFeatured
+      ? featuredTeachers.length
+      : 0;
+    try {
+      const saved = await apiRequest(`/api/admin/platform/content/teachers/${teacher.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ featured: nextFeatured, featuredOrder: nextOrder }),
+      });
+      setTeachers((current) => current.map((item) => (item.id === teacher.id ? saved : item)));
+      setNotice(nextFeatured ? 'Teacher added to the home page.' : 'Teacher removed from the home page.');
+    } catch (saveError) {
+      setError(saveError.message);
+    }
+  };
+
   useEffect(() => {
     refresh();
   }, []);
@@ -979,6 +1090,7 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
       'overview',
       'courses',
       'homepage-courses',
+      'teachers',
       'learners',
       'enrollments',
       ...panels.map(([id]) => `tools:${id}`),
@@ -1049,6 +1161,23 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
       setProfilePhotoFile(file);
       setProfileError('');
       setImageCropRequest(null);
+      return;
+    }
+    if (imageCropRequest.target === 'teacher') {
+      setTeacherPhotoUploading(true);
+      setTeacherError('');
+      try {
+        const formData = new FormData();
+        formData.append('image', file);
+        formData.append('category', 'content');
+        const { url } = await apiRequest('/api/admin/platform/content-banner-image', { method: 'POST', body: formData });
+        setTeacherForm((current) => ({ ...current, photo: url }));
+        setImageCropRequest(null);
+      } catch (uploadError) {
+        setTeacherError(uploadError.message);
+      } finally {
+        setTeacherPhotoUploading(false);
+      }
       return;
     }
     setImageUploading(true);
@@ -1505,7 +1634,7 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
     if (!adminRole) return;
     const allowedViews = [
       'overview',
-      ...(showCatalog ? ['courses', 'homepage-courses'] : []),
+      ...(showCatalog ? ['courses', 'homepage-courses', 'teachers'] : []),
       ...(showLiveClasses ? ['live-classes'] : []),
       ...(showLearners ? ['learners'] : []),
       ...(showEnrollments ? ['enrollments'] : []),
@@ -1515,7 +1644,7 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
   }, [adminRole, pageContent, showCatalog, showLiveClasses, showLearners, showEnrollments, toolPanels, view]);
   const viewTitle = pageContent ? 'Learner profile' : activeToolPanel
     ? activeToolPanel[1]
-    : { overview: 'Dashboard', courses: 'Courses', 'homepage-courses': 'Homepage courses', learners: 'Learners', enrollments: 'Enrollments', 'live-classes': 'Live classes' }[view];
+    : { overview: 'Dashboard', courses: 'Courses', 'homepage-courses': 'Homepage courses', teachers: 'Teachers', learners: 'Learners', enrollments: 'Enrollments', 'live-classes': 'Live classes' }[view];
   const formatCount = (value) => Number(value || 0).toLocaleString('en-IN');
   const recentActivityPageSize = 4;
   const recentActivityPageCount = Math.ceil(overview.recentActivity.length / recentActivityPageSize);
@@ -1582,6 +1711,7 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
           <NavGroup collapsed={sidebarCollapsed} label="Workspace">
             <NavItem active={view === 'overview'} collapsed={sidebarCollapsed} icon={LayoutDashboard} label="Dashboard" onClick={() => goTo('overview')} />
             {showCatalog && <NavItem active={view === 'courses' || view === 'homepage-courses'} collapsed={sidebarCollapsed} count={courses.length} icon={BookOpen} label="Courses" onClick={() => goTo('courses')} />}
+            {showCatalog && <NavItem active={view === 'teachers'} collapsed={sidebarCollapsed} count={teachers.length} icon={UsersRound} label="Teachers" onClick={() => goTo('teachers')} />}
             {showLiveClasses && <NavItem active={view === 'live-classes'} collapsed={sidebarCollapsed} icon={Video} label="Live classes" onClick={() => goTo('live-classes')} />}
             {showLearners && <NavItem active={view === 'learners'} collapsed={sidebarCollapsed} count={overview.learners} icon={Users} label="Learners" onClick={() => goTo('learners')} />}
             {showEnrollments && <NavItem active={view === 'enrollments'} collapsed={sidebarCollapsed} count={overview.enrollments} icon={ClipboardList} label="Enrollments" onClick={() => goTo('enrollments')} />}
@@ -2076,6 +2206,145 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
                   </nav>
                 )}
               </section>
+            </div>
+          )}
+
+          {view === 'teachers' && showCatalog && (
+            <div className="space-y-6">
+              <PageHeader
+                actions={<button className={buttonClass} onClick={() => openTeacherDrawer()} type="button"><Plus size={16} /> Add teacher</button>}
+                description="Add mentor profiles and choose up to five teachers for the home page."
+                title="Teachers"
+              />
+
+              <section className="overflow-hidden border border-slate-200 bg-white shadow-sm">
+                {teachers.length ? (
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[820px] border-collapse text-left text-sm">
+                      <thead className="bg-slate-50 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                        <tr>
+                          <th className="px-4 py-3">Teacher</th>
+                          <th className="px-4 py-3">Post</th>
+                          <th className="px-4 py-3">Experience</th>
+                          <th className="px-4 py-3 text-center">Home page</th>
+                          <th className="px-4 py-3 text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {teachers.map((teacher) => (
+                          <tr className="bg-white transition-colors hover:bg-slate-50" key={teacher.id}>
+                            <td className="px-4 py-3">
+                              <div className="flex items-center gap-3">
+                                <img alt="" className="h-14 w-14 rounded border border-slate-200 object-cover" src={teacher.photo} />
+                                <div>
+                                  <strong className="block text-slate-900">{teacher.name}</strong>
+                                  <Badge tone={statusTone(teacher.status || 'published')}>{teacher.status || 'published'}</Badge>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="px-4 py-3 text-slate-700">{teacher.post || '—'}</td>
+                            <td className="px-4 py-3 text-slate-700">{teacher.experience || '—'}</td>
+                            <td className="px-4 py-3 text-center">
+                              <input
+                                aria-label={`${teacher.featured ? 'Remove' : 'Add'} ${teacher.name} ${teacher.featured ? 'from' : 'to'} home page`}
+                                checked={teacher.featured === true}
+                                className="size-4 cursor-pointer accent-[#7A1F2B]"
+                                onChange={() => toggleTeacherHomepage(teacher)}
+                                type="checkbox"
+                              />
+                            </td>
+                            <td className="px-4 py-3">
+                              <div className="flex justify-end gap-1.5">
+                                <button aria-label={`Edit ${teacher.name}`} className={iconButtonClass} onClick={() => openTeacherDrawer(teacher)} title="Edit teacher" type="button"><Pencil size={15} /></button>
+                                <button aria-label={`Delete ${teacher.name}`} className="grid h-8 w-8 place-items-center rounded-lg border border-slate-200 bg-white text-rose-500 transition hover:border-rose-200 hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-rose-400/20" onClick={() => deleteTeacher(teacher)} title="Delete teacher" type="button"><Trash2 size={15} /></button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <EmptyState description="Add your first professor or mentor profile." icon={UsersRound} title="No teachers yet" />
+                )}
+              </section>
+
+              {teacherDrawerOpen && (
+                <div className="fixed inset-0 z-[80] flex justify-end bg-slate-950/45" role="dialog" aria-modal="true" aria-labelledby="teacher-drawer-title">
+                  <form className="flex h-full w-full max-w-lg flex-col bg-white shadow-2xl" onSubmit={saveTeacher}>
+                    <header className="flex items-start justify-between border-b border-slate-200 px-6 py-5">
+                      <div>
+                        <h2 className="m-0 text-lg font-bold text-slate-900" id="teacher-drawer-title">{editingTeacherId ? 'Edit teacher' : 'Add teacher'}</h2>
+                        <p className="mt-1 text-xs text-slate-500">This profile appears in the Expert Mentors section.</p>
+                      </div>
+                      <button aria-label="Close" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" onClick={() => setTeacherDrawerOpen(false)} type="button"><X size={18} /></button>
+                    </header>
+                    <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
+                      <section className="grid gap-3">
+                        <span className="text-xs font-medium text-slate-600">Teacher photo</span>
+                        <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-slate-50">
+                          {teacherForm.photo ? (
+                            <>
+                              <img alt="Selected teacher preview" className="h-52 w-full object-cover object-top" src={teacherForm.photo} />
+                              <div className="absolute right-3 top-3">
+                                <button
+                                  aria-expanded={teacherPhotoMenuOpen}
+                                  aria-label="Edit teacher photo"
+                                  className="grid size-10 place-items-center rounded-full border border-white/80 bg-white text-slate-700 shadow-lg transition hover:bg-slate-50 hover:text-violet-700"
+                                  onClick={() => setTeacherPhotoMenuOpen((open) => !open)}
+                                  type="button"
+                                >
+                                  <Pencil size={17} />
+                                </button>
+                                {teacherPhotoMenuOpen && (
+                                  <div className="absolute right-0 mt-2 w-44 overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl">
+                                    <label className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-violet-50 hover:text-violet-700">
+                                      <Camera size={15} />
+                                      Update photo
+                                      <input accept="image/jpeg,image/png,image/webp" className="hidden" disabled={teacherPhotoUploading} onChange={(event) => {
+                                        setTeacherPhotoMenuOpen(false);
+                                        uploadTeacherPhoto(event);
+                                      }} type="file" />
+                                    </label>
+                                    <button
+                                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-xs font-semibold text-rose-600 transition hover:bg-rose-50"
+                                      onClick={() => {
+                                        setTeacherForm((current) => ({ ...current, photo: '' }));
+                                        setTeacherPhotoMenuOpen(false);
+                                      }}
+                                      type="button"
+                                    >
+                                      <Trash2 size={15} />
+                                      Delete photo
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
+                            </>
+                          ) : (
+                            <label className="flex h-52 cursor-pointer flex-col items-center justify-center gap-3 border-2 border-dashed border-slate-300 text-slate-500 transition hover:border-violet-400 hover:bg-violet-50/40 hover:text-violet-700">
+                              <span className="grid size-12 place-items-center rounded-full bg-white shadow-sm"><Camera size={22} /></span>
+                              <span className="text-sm font-bold">Choose teacher photo</span>
+                              <span className="text-xs">JPEG, PNG or WebP · Max 5 MB</span>
+                              <input accept="image/jpeg,image/png,image/webp" className="hidden" disabled={teacherPhotoUploading} onChange={uploadTeacherPhoto} type="file" />
+                            </label>
+                          )}
+                        </div>
+                      </section>
+                      <label className={labelClass}><span>Teacher name</span><input className={inputClass} maxLength={120} onChange={(event) => setTeacherForm((current) => ({ ...current, name: event.target.value }))} placeholder="e.g. Murali Manoj" required value={teacherForm.name} /></label>
+                      <label className={labelClass}><span>Post / role</span><input className={inputClass} maxLength={180} onChange={(event) => setTeacherForm((current) => ({ ...current, post: event.target.value }))} placeholder="e.g. Senior Computational Engineer" required value={teacherForm.post} /></label>
+                      <label className={labelClass}><span>Experience</span><input className={inputClass} maxLength={120} onChange={(event) => setTeacherForm((current) => ({ ...current, experience: event.target.value }))} placeholder="e.g. 12+ years in BIM" required value={teacherForm.experience} /></label>
+                      <label className={labelClass}><span>Status</span><select className={inputClass} onChange={(event) => setTeacherForm((current) => ({ ...current, status: event.target.value }))} value={teacherForm.status}><option value="published">Published</option><option value="draft">Draft</option><option value="archived">Archived</option></select></label>
+                      <label className="flex items-center gap-2 text-sm font-medium text-slate-700"><input checked={teacherForm.featured} className="size-4 accent-violet-600" onChange={(event) => setTeacherForm((current) => ({ ...current, featured: event.target.checked }))} type="checkbox" /> Show on home page</label>
+                      {teacherError && <p className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700" role="alert">{teacherError}</p>}
+                    </div>
+                    <footer className="flex justify-end gap-3 border-t border-slate-200 px-6 py-4">
+                      <button className={softButtonClass} onClick={() => setTeacherDrawerOpen(false)} type="button">Cancel</button>
+                      <button className={buttonClass} disabled={teacherSaving || teacherPhotoUploading} type="submit">{teacherSaving ? 'Saving…' : 'Save teacher'}</button>
+                    </footer>
+                  </form>
+                </div>
+              )}
             </div>
           )}
 
@@ -2768,14 +3037,27 @@ function AdminDashboardPage({ onLogout, pageContent = null, initialView }) {
       {imageCropRequest && (
         <ImageCropDialog
           file={imageCropRequest.file}
-          error={imageCropRequest.target === 'admin-profile' ? profileError : error}
-          uploading={imageCropRequest.target === 'admin-profile' ? profileSaving : imageUploading}
-          purpose={imageCropRequest.target === 'admin-profile' ? 'profile-photo' : 'cover'}
+          error={imageCropRequest.target === 'admin-profile'
+            ? profileError
+            : imageCropRequest.target === 'teacher'
+              ? teacherError
+              : error}
+          uploading={imageCropRequest.target === 'admin-profile'
+            ? profileSaving
+            : imageCropRequest.target === 'teacher'
+              ? teacherPhotoUploading
+              : imageUploading}
+          purpose={imageCropRequest.target === 'admin-profile'
+            ? 'profile-photo'
+            : imageCropRequest.target === 'teacher'
+              ? 'teacher'
+              : 'cover'}
           aspect={imageCropRequest.target === 'course' ? COURSE_COVER_ASPECT_RATIO : undefined}
           maxOutputSize={imageCropRequest.target === 'admin-profile' ? PROFILE_PHOTO_MAX_SIZE : undefined}
           onCancel={() => {
             setImageCropRequest(null);
             if (imageCropRequest.target === 'admin-profile') setProfileError('');
+            else if (imageCropRequest.target === 'teacher') setTeacherError('');
             else setError('');
           }}
           onApply={uploadCroppedImage}

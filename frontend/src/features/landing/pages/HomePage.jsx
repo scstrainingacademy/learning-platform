@@ -640,7 +640,7 @@ function HomePage() {
   const [activeGuidanceSlide, setActiveGuidanceSlide] = useState(0);
   const [cartCourseIds, setCartCourseIds] = useState([]);
   const [cartError, setCartError] = useState('');
-  const [publicContent, setPublicContent] = useState({ banners: [], announcements: [], promotions: [] });
+  const [publicContent, setPublicContent] = useState({ banners: [], announcements: [], promotions: [], teachers: [] });
   const [bannerQueue, setBannerQueue] = useState([]);
   const [featuredCoursesError, setFeaturedCoursesError] = useState('');
   const [featuredCourses, setFeaturedCourses] = useState([]);
@@ -978,6 +978,42 @@ function HomePage() {
                 );
               })}
             </div>
+          </div>
+        </section>
+
+        <section className="landing-section !bg-white !px-[clamp(20px,5vw,72px)] !py-[64px] max-[720px]:!px-[20px] max-[720px]:!py-[48px]" aria-labelledby="expert-mentors-heading">
+          <div className="mx-auto max-w-[1540px]">
+            <header className="mb-8 text-center max-[720px]:mb-6">
+              <div className="mb-4 flex items-center justify-center gap-4 text-[12px] font-bold uppercase tracking-[.12em] text-[#60351f]">
+                <span className="h-px w-12 bg-[#a98d7a]" />
+                Expert Mentors
+                <span className="h-px w-12 bg-[#a98d7a]" />
+              </div>
+              <h2 className="mx-auto m-0 max-w-[940px] font-[Manrope] text-[clamp(1.75rem,3.3vw,2.45rem)] font-bold leading-[1.2] tracking-[-.035em] text-[#092744] max-[640px]:text-[clamp(1.5rem,6vw,1.85rem)]" id="expert-mentors-heading">
+                <span className="block">Learn from the minds behind</span>
+                <span className="block">the world's most innovative projects</span>
+              </h2>
+            </header>
+
+            {publicContent.teachers.filter((teacher) => teacher.featured).slice(0, 5).length > 0 ? (
+              <div className="flex flex-nowrap gap-4 overflow-x-auto pb-3 xl:grid xl:grid-cols-5 xl:overflow-visible xl:pb-0">
+                {publicContent.teachers.filter((teacher) => teacher.featured).slice(0, 5).map((teacher) => (
+                  <article className="group flex w-[260px] max-w-none shrink-0 flex-col overflow-hidden rounded-[4px] border border-[#e5ded8] bg-white shadow-[0_5px_18px_rgba(9,39,68,0.08)] transition-[translate,box-shadow,border-color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform hover:-translate-y-1.5 hover:border-[#cdbdaf] hover:shadow-[0_14px_30px_rgba(9,39,68,0.16)] motion-reduce:transition-none xl:w-full xl:shrink" key={teacher.id}>
+                    <div className="h-[340px] overflow-hidden bg-[#f3eee9]">
+                      <img alt={teacher.name} className="h-full w-full object-cover object-top transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.035] motion-reduce:transition-none" loading="lazy" src={teacher.photo} />
+                    </div>
+                    <div className="flex min-h-[72px] flex-col justify-center border-t-[3px] border-[#E97832] bg-[#7A1F2B] px-4 py-2 text-center text-white">
+                      <h3 className="m-0 text-[16px] font-bold leading-[1.3]">{teacher.name}</h3>
+                      <p className="m-0 mt-1 text-[13px] leading-[1.35] text-[#fff3eb]">{teacher.post}</p>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <div className="rounded-[4px] border border-dashed border-[#cdbdaf] bg-[#fbf8f5] px-6 py-10 text-center text-sm text-[#60351f]">
+                Expert mentor profiles will appear here once added by the admin.
+              </div>
+            )}
           </div>
         </section>
 
