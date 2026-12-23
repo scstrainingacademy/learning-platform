@@ -43,6 +43,7 @@ test('derives upcoming, live, completed, and cancelled statuses from the schedul
   assert.equal(getLiveClassStatus(liveClass, new Date('2027-01-15T10:30:00.000Z')), 'live');
   assert.equal(getLiveClassStatus(liveClass, new Date('2027-01-15T11:00:00.000Z')), 'completed');
   assert.equal(getLiveClassStatus({ ...liveClass, status: 'cancelled' }, new Date('2027-01-15T10:30:00.000Z')), 'cancelled');
+  assert.equal(getLiveClassStatus({ ...liveClass, status: 'completed' }, new Date('2027-01-15T10:30:00.000Z')), 'completed');
 });
 
 test('identifies incomplete legacy class records without attempting to serialize them', () => {
@@ -55,4 +56,22 @@ test('identifies incomplete legacy class records without attempting to serialize
     scheduledAt: new Date('2027-01-15T10:00:00.000Z'),
     durationMinutes: 60,
   }), true);
+});
+
+test('requires an assigned teacher for BiggerBlueButton classes', () => {
+  const result = normalizeLiveClassInput({
+    ...validInput,
+    provider: 'bbb',
+    assignedTeacherId: '',
+  });
+  assert.match(result.error, /Assign a teacher/);
+
+  const valid = normalizeLiveClassInput({
+    ...validInput,
+    provider: 'bbb',
+    assignedTeacherId: '507f1f77bcf86cd799439011',
+  });
+  assert.equal(valid.error, undefined);
+  assert.equal(valid.value.provider, 'bbb');
+  assert.equal(valid.value.assignedTeacherId, '507f1f77bcf86cd799439011');
 });

@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import Navbar from '../../landing/components/Navbar.jsx';
 import Footer from '../../landing/components/Footer.jsx';
-import { getJson } from '../../../services/api.js';
+import { getJson, postJson } from '../../../services/api.js';
 import CourseTitle from '../../landing/components/CourseTitle.jsx';
 
 function sameDay(first, second) {
@@ -32,6 +32,7 @@ function formatDate(value) {
 
 function getCurrentClassStatus(item, now) {
   if (item.status === 'cancelled') return 'cancelled';
+  if (item.status === 'completed') return 'completed';
   const start = new Date(item.scheduledAt).getTime();
   const end = start + Number(item.durationMinutes) * 60_000;
   const current = now.getTime();
@@ -189,6 +190,30 @@ export default function LiveClassesPage() {
     return new Date(date.getFullYear(), date.getMonth(), 1);
   });
   const [clock, setClock] = useState(() => new Date());
+  const [joinUrl, setJoinUrl] = useState('');
+  const [joining, setJoining] = useState(false);
+  const [classEnded, setClassEnded] = useState(false);
+
+  const joinClass = async (liveClass) => {
+    setJoining(true);
+    setError('');
+    setClassEnded(false);
+    try {
+      const result = await postJson(`/api/live-classes/${liveClass.id}/join`);
+      if (!result.joinUrl) throw new Error('The classroom join link was not available.');
+      setJoinUrl(result.joinUrl);
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setJoining(false);
+    }
+  };
+
+  const closeDetails = () => {
+    setSelected(null);
+    setJoinUrl('');
+    setClassEnded(false);
+  };
 
   const loadClasses = useCallback(async () => {
     if (!localStorage.getItem('scs_session_token')) {
@@ -228,6 +253,32 @@ export default function LiveClassesPage() {
     const timer = window.setInterval(() => setClock(new Date()), 1000);
     return () => window.clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    if (!selected || !joinUrl) return undefined;
+    let active = true;
+    const pollStatus = async () => {
+      try {
+        const result = await getJson(`/api/live-classes/${selected.id}/status`);
+        if (active && result.state === 'ended') {
+          setJoinUrl('');
+          setClassEnded(true);
+          setClasses((current) => current.map((entry) => entry.id === selected.id
+            ? { ...entry, status: 'completed', currentStatus: 'completed' }
+            : entry));
+          setSelected((current) => current ? { ...current, status: 'completed', currentStatus: 'completed' } : current);
+        }
+      } catch {
+        // Keep the classroom open; a transient status failure is not an end event.
+      }
+    };
+    pollStatus();
+    const timer = window.setInterval(pollStatus, 5000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [selected, joinUrl]);
 
   const now = clock;
   const classesWithStatus = useMemo(() => classes.map((item) => ({
@@ -381,14 +432,14 @@ export default function LiveClassesPage() {
       <Footer />
 
       {selected && (
-        <div className="fixed inset-0 z-[100] grid place-items-center bg-slate-950/50 p-4" role="dialog" aria-modal="true" aria-labelledby="class-details-title" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelected(null); }}>
+        <div className="fixed inset-0 z-[100] grid place-items-center bg-slate-950/50 p-4" role="dialog" aria-modal="true" aria-labelledby="class-details-title" onMouseDown={(event) => { if (event.target === event.currentTarget) closeDetails(); }}>
           <section className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <p className="m-0 text-xs font-bold uppercase tracking-[.12em] text-[#7A1F2B]"><CourseTitle title={selected.courseTitle} course={selected} /></p>
                 <h2 id="class-details-title" className="mt-2 font-[Manrope] text-xl font-extrabold">{selected.title}</h2>
               </div>
-              <button type="button" className="grid size-9 shrink-0 place-items-center rounded-full border border-slate-200 text-slate-600" onClick={() => setSelected(null)} aria-label="Close details"><X size={18} /></button>
+              <button type="button" className="grid size-9 shrink-0 place-items-center rounded-full border border-slate-200 text-slate-600" onClick={closeDetails} aria-label="Close details"><X size={18} /></button>
             </div>
             <div className="mt-5 space-y-3 text-sm text-slate-600">
               <p className="m-0 flex items-center gap-2"><UserRound size={16} /> Teacher: <strong className="text-slate-900">{selected.teacher}</strong></p>
@@ -396,15 +447,38 @@ export default function LiveClassesPage() {
               <p className="m-0 flex items-center gap-2"><Clock3 size={16} /> {formatTime(selected.scheduledAt)} · {selected.durationMinutes} minutes</p>
             </div>
             {selected.currentStatus === 'live' ? (
-              <div className="mt-5 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
-                <CheckCircle2 className="mr-2 inline" size={16} /> Live class is ready. Video integration will be available in the next phase.
-              </div>
+              classEnded ? (
+                <div className="mt-5 rounded-lg border border-slate-200 bg-slate-50 p-4 text-center text-sm font-bold text-slate-700">
+                  <CheckCircle2 className="mx-auto mb-2 block text-slate-500" size={22} />
+                  Class ended
+                </div>
+              ) : joinUrl ? (
+                <div className="mt-5 h-[65vh] overflow-hidden rounded-lg border border-slate-200 bg-slate-950">
+                  <iframe
+                    title={`${selected.title} live classroom`}
+                    src={joinUrl}
+                    className="h-full w-full border-0"
+                    allow="fullscreen; autoplay; clipboard-write; screen-wake-lock"
+                    referrerPolicy="strict-origin-when-cross-origin"
+                  />
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  disabled={joining}
+                  className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#7A1F2B] px-4 py-3 text-sm font-bold text-white disabled:opacity-60"
+                  onClick={() => joinClass(selected)}
+                >
+                  {joining ? <LoaderCircle className="animate-spin" size={17} /> : <Video size={17} />}
+                  {joining ? 'Opening classroom...' : 'Join live classroom'}
+                </button>
+              )
             ) : (
               <div className="mt-5 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">
                 <BookOpen className="mr-2 inline" size={16} /> Please join at the scheduled start time.
               </div>
             )}
-            <button type="button" className="mt-5 w-full rounded-lg bg-[#7A1F2B] px-4 py-2.5 text-sm font-bold text-white" onClick={() => setSelected(null)}>Close</button>
+            <button type="button" className="mt-5 w-full rounded-lg bg-[#7A1F2B] px-4 py-2.5 text-sm font-bold text-white" onClick={closeDetails}>Close</button>
           </section>
         </div>
       )}

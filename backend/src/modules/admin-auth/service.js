@@ -99,7 +99,7 @@ export async function getAdminSession(token) {
   if (session.userId) {
     const adminUser = await (await connectDatabase()).collection('admin_users').findOne({ _id: session.userId, status: 'active' });
     if (!adminUser) return null;
-    return { email: adminUser.email, role: adminUser.role, id: String(adminUser._id) };
+    return { email: adminUser.email, role: adminUser.role, id: String(adminUser._id), name: String(adminUser.name || '').trim() };
   }
   const configuredUsers = getConfiguredAdmins();
   const sourceEmail = session.sourceEmail
@@ -293,12 +293,23 @@ function getAdminProfileIdentity(admin) {
 export async function getAdminProfile(admin) {
   const identityKey = getAdminProfileIdentity(admin);
   const database = await connectDatabase();
+  let accountName = '';
+  if (admin.id) {
+    const { ObjectId } = await import('mongodb');
+    if (ObjectId.isValid(admin.id)) {
+      const account = await database.collection('admin_users').findOne(
+        { _id: new ObjectId(admin.id) },
+        { projection: { name: 1 } },
+      );
+      accountName = String(account?.name || '').trim();
+    }
+  }
   const profile = await database.collection('admin_profiles').findOne(
     { identityKey },
     { projection: { name: 1, photoUrl: 1, photoStoragePath: 1 } },
   );
   return {
-    name: profile?.name || '',
+    name: accountName || profile?.name || '',
     photoUrl: (profile?.photoStoragePath || profile?.photoUrl)
       ? '/api/admin-auth/account/profile/photo'
       : '',

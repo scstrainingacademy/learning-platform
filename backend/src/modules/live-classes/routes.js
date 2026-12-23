@@ -2,7 +2,8 @@ import { Router } from 'express';
 import { requireAdminRoles } from '../admin-auth/controller.js';
 import {
   cancelLiveClass, createLiveClass, deleteLiveClass, getLiveClassOptions, listLearnerLiveClasses,
-  listLiveClasses, updateLiveClass,
+  listLiveClasses, updateLiveClass, startLiveClass, joinLiveClass, statusLiveClass, endLiveClass,
+  bbbRecordingWebhook, getLiveClassAttendance, saveRecordingProgress,
 } from './controller.js';
 import { listTeacherLiveClasses } from './controller.js';
 
@@ -15,5 +16,12 @@ router.post('/admin', requireAdminRoles('owner', 'course_manager'), createLiveCl
 router.put('/admin/:id', requireAdminRoles('owner', 'course_manager'), updateLiveClass);
 router.post('/admin/:id/cancel', requireAdminRoles('owner', 'course_manager'), cancelLiveClass);
 router.delete('/admin/:id', requireAdminRoles('owner', 'course_manager'), deleteLiveClass);
+router.post('/:id/start', requireAdminRoles('teacher', 'owner', 'course_manager'), startLiveClass);
+router.post('/:id/join', joinLiveClass);
+router.get('/:id/status', statusLiveClass);
+router.post('/:id/end', requireAdminRoles('teacher', 'owner', 'course_manager'), endLiveClass);
+router.post('/webhooks/recording-ready', bbbRecordingWebhook);
+router.get('/:id/attendance', getLiveClassAttendance);
+router.put('/recordings/:id/progress', saveRecordingProgress);
 
 export default router;

@@ -32,6 +32,8 @@ export default function TeacherDashboard({ onLogout }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [now, setNow] = useState(Date.now());
+  const [activeJoinUrl, setActiveJoinUrl] = useState('');
+  const [actionLoading, setActionLoading] = useState({});
 
   useEffect(() => {
     let active = true;
@@ -41,7 +43,10 @@ export default function TeacherDashboard({ onLogout }) {
       apiRequest('/api/live-classes/teacher'),
     ]).then(([session, account, result]) => {
       if (!active) return;
-      setProfile({ email: session.admin.email, name: account.name || '' });
+      setProfile({
+        email: session.admin.email,
+        name: session.admin.name || account.name || '',
+      });
       setClasses(result.liveClasses || []);
     }).catch((requestError) => {
       if (active) setError(requestError.message);
@@ -58,7 +63,11 @@ export default function TeacherDashboard({ onLogout }) {
   const classesWithStatus = useMemo(() => classes.map((item) => {
     const start = new Date(item.scheduledAt).getTime();
     const end = start + Number(item.durationMinutes) * 60_000;
-    const status = item.status === 'cancelled' ? 'cancelled' : now < start ? 'upcoming' : now < end ? 'live' : 'completed';
+    const status = item.status === 'completed'
+      ? 'completed'
+      : item.status === 'cancelled'
+        ? 'cancelled'
+        : now < start ? 'upcoming' : now < end ? 'live' : 'completed';
     return { ...item, currentStatus: status };
   }), [classes, now]);
 
@@ -76,6 +85,34 @@ export default function TeacherDashboard({ onLogout }) {
   }), [classesWithStatus]);
 
   const displayName = profile.name || profile.email.split('@')[0] || 'Teacher';
+  const startOrRejoin = async (item) => {
+    setActionLoading((current) => ({ ...current, [item.id]: 'start' }));
+    setError('');
+    try {
+      await apiRequest(`/api/live-classes/${item.id}/start`, { method: 'POST' });
+      const joined = await apiRequest(`/api/live-classes/${item.id}/join`, { method: 'POST' });
+      if (!joined.joinUrl) throw new Error('The provider join link was not available.');
+      setActiveJoinUrl(joined.joinUrl);
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setActionLoading((current) => ({ ...current, [item.id]: '' }));
+    }
+  };
+  const endClass = async (item) => {
+    if (!window.confirm(`End "${item.title}" for everyone?`)) return;
+    setActionLoading((current) => ({ ...current, [item.id]: 'end' }));
+    setError('');
+    try {
+      await apiRequest(`/api/live-classes/${item.id}/end`, { method: 'POST' });
+      setActiveJoinUrl('');
+      setClasses((current) => current.map((entry) => entry.id === item.id ? { ...entry, status: 'completed' } : entry));
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setActionLoading((current) => ({ ...current, [item.id]: '' }));
+    }
+  };
 
   return (
     <main className="min-h-screen bg-[#f5f7fb] px-4 py-6 font-sans text-slate-900 sm:px-8">
@@ -123,8 +160,16 @@ export default function TeacherDashboard({ onLogout }) {
             {visible.map((item) => (
               <article className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm" key={item.id}>
                 <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
-                  <div>
-                    <div className="mb-2 flex flex-wrap items-center gap-2">
+                  <div className="flex min-w-0 flex-1 gap-4">
+                    {item.courseImage ? (
+                      <img src={item.courseImage} alt="" className="h-24 w-36 shrink-0 rounded-lg object-cover" />
+                    ) : (
+                      <div className="grid h-24 w-36 shrink-0 place-items-center rounded-lg bg-violet-50 text-violet-700">
+                        <Video size={24} />
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <div className="mb-2 flex flex-wrap items-center gap-2">
                       <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${item.currentStatus === 'live' ? 'bg-rose-50 text-rose-700' : item.currentStatus === 'completed' ? 'bg-emerald-50 text-emerald-700' : item.currentStatus === 'cancelled' ? 'bg-slate-100 text-slate-600' : 'bg-sky-50 text-sky-700'}`}>
                         {item.currentStatus === 'live' && <Radio size={12} />}
                         {item.currentStatus === 'live' ? 'Live now' : item.currentStatus[0].toUpperCase() + item.currentStatus.slice(1)}
@@ -133,6 +178,8 @@ export default function TeacherDashboard({ onLogout }) {
                     </div>
                     <h2 className="m-0 text-lg font-bold">{item.title}</h2>
                     <p className="m-0 mt-1 text-sm text-slate-500">{item.courseTitle}</p>
+                    {item.courseDescription && <p className="m-0 mt-2 line-clamp-2 max-w-xl text-sm text-slate-600">{item.courseDescription}</p>}
+                    </div>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {item.attendanceUrl ? (
@@ -142,13 +189,37 @@ export default function TeacherDashboard({ onLogout }) {
                     ) : (
                       <button className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-400" disabled type="button">Attendance link unavailable</button>
                     )}
-                    {item.meetingUrl && !['completed', 'cancelled'].includes(item.currentStatus) ? (
+                    {item.provider === 'bbb' && !['completed', 'cancelled'].includes(item.currentStatus) ? (
+                      <button
+                        className="inline-flex items-center gap-2 rounded-lg bg-[#762f3b] px-3 py-2 text-sm font-semibold text-white hover:bg-[#632630] disabled:opacity-60"
+                        disabled={Boolean(actionLoading[item.id]) || Date.now() < new Date(item.scheduledAt).getTime()}
+                        onClick={() => startOrRejoin(item)}
+                        type="button"
+                        title={Date.now() < new Date(item.scheduledAt).getTime() ? `Available at ${formatTime(item.scheduledAt)}` : undefined}
+                      >
+                        <Video size={16} />{actionLoading[item.id] === 'start'
+                          ? 'Opening...'
+                          : Date.now() < new Date(item.scheduledAt).getTime()
+                            ? `Starts at ${formatTime(item.scheduledAt)}`
+                            : item.currentStatus === 'live' ? 'Start Class' : 'Start'}
+                      </button>
+                    ) : item.meetingUrl && !['completed', 'cancelled'].includes(item.currentStatus) ? (
                       <a className="inline-flex items-center gap-2 rounded-lg bg-[#762f3b] px-3 py-2 text-sm font-semibold text-white hover:bg-[#632630]" href={item.meetingUrl} rel="noreferrer" target="_blank">
                         <Video size={16} />Join meeting
                       </a>
                     ) : (
                       <button className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-400" disabled type="button">
                         <Video size={16} />Meeting unavailable
+                      </button>
+                    )}
+                    {item.provider === 'bbb' && item.currentStatus === 'live' && (
+                      <button
+                        className="inline-flex items-center gap-2 rounded-lg border border-rose-300 px-3 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-60"
+                        disabled={Boolean(actionLoading[item.id])}
+                        onClick={() => endClass(item)}
+                        type="button"
+                      >
+                        End for everyone
                       </button>
                     )}
                   </div>
@@ -167,6 +238,26 @@ export default function TeacherDashboard({ onLogout }) {
           </div>
         )}
       </div>
+      {activeJoinUrl && (
+        <div className="fixed inset-0 z-[100] grid place-items-center bg-slate-950/70 p-2 sm:p-4" role="dialog" aria-modal="true" aria-label="Live classroom">
+          <section className="relative h-[calc(100vh-16px)] w-full max-w-[1400px] overflow-hidden rounded-xl bg-white shadow-2xl sm:h-[calc(100vh-32px)]">
+            <button
+              type="button"
+              onClick={() => setActiveJoinUrl('')}
+              className="absolute right-3 top-3 z-10 rounded-md bg-slate-950/75 px-3 py-2 text-xs font-bold text-white"
+            >
+              Leave classroom
+            </button>
+            <iframe
+              title="SCS Academy live classroom"
+              src={activeJoinUrl}
+              className="h-full w-full border-0"
+              allow="fullscreen; autoplay; clipboard-write; camera; microphone; display-capture"
+              referrerPolicy="strict-origin-when-cross-origin"
+            />
+          </section>
+        </div>
+      )}
     </main>
   );
 }

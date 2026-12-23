@@ -17,6 +17,15 @@ import liveClassRoutes from './modules/live-classes/routes.js';
 const app = express();
 app.set('trust proxy', 1);
 
+app.use((_request, response, next) => {
+  response.setHeader(
+    'Content-Security-Policy',
+    "default-src 'self'; frame-src 'self' https://biggerbluebutton.com https://*.biggerbluebutton.com https://scstrainingacademy.com https://admin.scstrainingacademy.com",
+  );
+  response.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), fullscreen=(self), display-capture=(self)');
+  next();
+});
+
 function parseAllowedOrigins(value) {
   return String(value || '')
     .split(',')

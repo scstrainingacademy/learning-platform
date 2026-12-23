@@ -20,7 +20,14 @@ export async function currentAdmin(request, response, next) {
   try {
     const admin = await getAdminSession(bearerToken(request));
     if (!admin) return response.status(401).json({ error: 'Your admin session has expired. Please sign in again.' });
-    return response.json({ admin: { email: admin.email, role: admin.role } });
+    const profile = await getAdminProfile(admin);
+    return response.json({
+      admin: {
+        email: admin.email,
+        role: admin.role,
+        name: String(admin.name || profile.name || '').trim(),
+      },
+    });
   } catch (error) {
     return next(error);
   }

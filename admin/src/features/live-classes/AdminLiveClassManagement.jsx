@@ -10,6 +10,8 @@ const EMPTY_FORM = {
   title: '',
   courseId: '',
   teacher: '',
+  provider: 'bbb',
+  assignedTeacherId: '',
   scheduledAt: '',
   durationMinutes: '',
   description: '',
@@ -118,12 +120,14 @@ function ClassStatus({ status }) {
   );
 }
 
-function ClassEditor({ courses, initialClass, saving, error, onClose, onSave }) {
+function ClassEditor({ courses, teachers, accountTeachers, initialClass, saving, error, onClose, onSave }) {
   const [form, setForm] = useState(() => initialClass
     ? {
         title: initialClass.title,
         courseId: String(initialClass.courseId),
         teacher: initialClass.teacher,
+        provider: 'bbb',
+        assignedTeacherId: initialClass.assignedTeacherId || '',
         scheduledAt: localDateTimeValue(initialClass.scheduledAt),
         durationMinutes: String(initialClass.durationMinutes),
         description: initialClass.description || '',
@@ -233,13 +237,44 @@ function ClassEditor({ courses, initialClass, saving, error, onClose, onSave }) 
               Teacher (optional)
               <span className="relative block">
                 <select className={`${fieldClass} appearance-none pr-10`} name="teacher" onChange={updateField} value={form.teacher}>
-                  <option value="">{selectedCourse ? 'No teacher assigned' : 'Choose a course first'}</option>
-                  {selectedCourse?.instructor && <option value={selectedCourse.instructor}>{selectedCourse.instructor}</option>}
+                  <option value="">No teacher assigned</option>
+                  {teachers.map((teacher) => <option key={`${teacher.id || teacher.name}-${teacher.email}`} value={teacher.name}>{teacher.name}</option>)}
                 </select>
                 <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
               </span>
               <span className="mt-1 block text-[11px] font-normal text-slate-400">You can schedule a class without assigning a teacher.</span>
             </label>
+            <label className={labelClass}>
+              Meeting provider
+              <span className="relative block">
+                <input className={`${fieldClass} bg-slate-50`} readOnly value="BiggerBlueButton" />
+              </span>
+            </label>
+            {form.provider === 'bbb' && (
+              <label className={labelClass}>
+                Assigned BiggerBlueButton teacher
+                <span className="relative block">
+                  <select
+                    className={`${fieldClass} appearance-none pr-10`}
+                    name="assignedTeacherId"
+                    onChange={(event) => {
+                      const teacher = teachers.find((item) => item.id === event.target.value);
+                      setForm((current) => ({
+                        ...current,
+                        assignedTeacherId: event.target.value,
+                        teacher: teacher?.name || teacher?.email || '',
+                      }));
+                    }}
+                    required
+                    value={form.assignedTeacherId}
+                  >
+                    <option value="">Choose a teacher account</option>
+                    {accountTeachers.map((teacher) => <option key={teacher.id} value={teacher.id}>{teacher.name || teacher.email}</option>)}
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+                </span>
+              </label>
+            )}
             <div className={labelClass}>
               <span>Date and start time</span>
               <span className="relative mt-1.5 block">
@@ -427,6 +462,8 @@ function LiveClassCard({ liveClass, onEdit, onCancel, onDelete }) {
 export default function AdminLiveClassManagement() {
   const [classes, setClasses] = useState([]);
   const [courses, setCourses] = useState([]);
+  const [teachers, setTeachers] = useState([]);
+  const [accountTeachers, setAccountTeachers] = useState([]);
   const [incompleteCount, setIncompleteCount] = useState(0);
   const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState('');
@@ -447,6 +484,8 @@ export default function AdminLiveClassManagement() {
         apiRequest('/api/live-classes/admin'),
       ]);
       setCourses(options.courses);
+      setTeachers(options.teachers || []);
+      setAccountTeachers(options.accountTeachers || []);
       setClasses(result.liveClasses);
       setIncompleteCount(result.incompleteCount || 0);
     } catch (requestError) {
@@ -619,7 +658,7 @@ export default function AdminLiveClassManagement() {
         {!loading && <footer className="border-t border-slate-200 px-4 py-2.5 text-xs text-slate-500">{visibleClasses.length} {visibleClasses.length === 1 ? 'class' : 'classes'}</footer>}
       </section>
 
-      {editorOpen && <ClassEditor courses={courses} error={editorError} initialClass={editingClass} onClose={closeEditor} onSave={saveClass} saving={saving} />}
+      {editorOpen && <ClassEditor courses={courses} teachers={teachers} accountTeachers={accountTeachers} error={editorError} initialClass={editingClass} onClose={closeEditor} onSave={saveClass} saving={saving} />}
     </div>
   );
 }
